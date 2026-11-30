@@ -420,11 +420,13 @@ in front of them.
       the free branch**. On Pro, originals live in a private Supabase
       bucket and T0.1 is off the critical path. Capture itself is
       §15f's C7/C8/C8F, and it is not built.
-- [ ] T5.6 Put payment details on file **whichever way T5.2 goes**
+- [x] T5.6 Put payment details on file **whichever way T5.2 goes**
       (design §11d). This costs nothing and is the difference between a
       five-minute and a one-hour recovery at 9pm on a Saturday.
       **[both] by 2026-12-11.** On Pro it is what the upgrade on 01-22
       needs.
+      **Done 2026-11-30**, as reported by the organizer, who added the
+      details to the Supabase account. No charge until the upgrade.
 - [ ] T5.7 If the free path is chosen: write the monitoring regime into
       the run book — which meters, read morning and evening by a named
       person, and the pre-agreed 60%-by-midpoint upgrade trigger
