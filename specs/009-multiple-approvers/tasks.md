@@ -75,12 +75,12 @@ trusted people.
 
 Deployable on its own. Nothing here depends on Phases 2-5.
 
-- [ ] T1.1 **One module owns a photo decision.** Move the three write
+- [x] T1.1 **One module owns a photo decision.** Move the three write
       sites (`ReviewQueue.tsx:56-77`, `PhotoManager.tsx:332-335`,
       `PhotoManager.tsx:371-374`) behind a single helper that takes the
       expected current status and reports `applied` / `alreadyDecided`.
       Design §6 (US-36).
-- [ ] T1.2 **Expected-status precondition on every status write**:
+- [x] T1.2 **Expected-status precondition on every status write**:
       `.eq("status", expected).select("id")`, with zero rows meaning
       somebody else decided first. Covers approve, reject, restore, and
       "add to slideshow" (which carries `status = 'approved'`). Delete
@@ -89,11 +89,11 @@ Deployable on its own. Nothing here depends on Phases 2-5.
       2 had already been decided by someone else" — from the row count
       returned by the filtered update, not from the size of the
       selection. Design §6 (US-36, third clause).
-- [ ] T1.4 **Review queue tells the reviewer and moves on**: on a
+- [x] T1.4 **Review queue tells the reviewer and moves on**: on a
       refused write, show "already decided by someone else" (with what
       it was decided as, read back from the row) before advancing, and
       do not count it in the reviewer's own tally. Design §6, §7c.
-- [ ] T1.5 **Keyset paging in `ReviewQueue`** replacing
+- [x] T1.5 **Keyset paging in `ReviewQueue`** replacing
       `.range(items.length, …)`: order by `(created_at, id)`, fetch
       rows strictly after the last one held. Design §7a (US-37, first
       clause).
@@ -104,7 +104,7 @@ Deployable on its own. Nothing here depends on Phases 2-5.
       opens and bound the walk at or before it; drop the
       "stop after N steps" rule. Design §7b. **Amends Feature 004
       design §4** — make that amendment in the same change, not after.
-- [ ] T1.8 **Two figures in the progress indicator**: the reviewer's
+- [x] T1.8 **Two figures in the progress indicator**: the reviewer's
       own session tally (local) and the number of the batch still
       waiting (server count, refreshed on the existing poll/realtime,
       never incremented from payloads — `specs/PROJECT.md`, Realtime).
@@ -113,7 +113,7 @@ Deployable on its own. Nothing here depends on Phases 2-5.
       own tally, a plain statement that others may have decided some of
       it, the count of photos that have arrived since the horizon, and
       a path back through the ones this reviewer skipped. Design §7c.
-- [ ] T1.10 **`ReviewQueue` subscribes to realtime** on
+- [x] T1.10 **`ReviewQueue` subscribes to realtime** on
       `event_id=eq.<id>`, dropping decided rows from the batch and
       handling the displayed photo being decided elsewhere. The
       subscription is the fast path; T1.2's precondition remains the
@@ -124,22 +124,57 @@ Deployable on its own. Nothing here depends on Phases 2-5.
       confirm first-wins and the second is told; decide ~15 photos in
       one while the other pages, and confirm no pending photo is
       skipped. Record what was and was not covered.
-- [ ] T1.12 Build, lint, deploy. Confirm single-reviewer review is
+- [x] T1.12 Build, lint, deploy. Confirm single-reviewer review is
       unchanged in feel: approve/reject/skip, keyboard shortcuts,
       exit-to-grid, and the empty-queue state.
 
-**Status, 2026-11-30: T1.1–T1.10 implemented and reviewed, not yet
-verified live.** Built test-first, ending at 82 tests over the pure
+**Status, 2026-11-30: deployed to production as `448bb7c`. Live run 1
+done; T1.3, T1.6, T1.7 and T1.9 wait on run 2.** Built test-first, ending at 82 tests over the pure
 logic in `src/lib/review/`, with Vitest added for the purpose. The
 reviewed tree is `c0a2ea0`. It took three cold-review rounds: the
 first found a refused decision that looked exactly like success, with
 its notice off-screen; the second found a "Load more" defect the first
 fix round introduced, which brought a photo decided mid-request back as
 a pending card; the third returned go. The keyset filter strings were
-also run against live PostgREST with real `timestamptz` values. The
-tasks above stay unchecked until T1.11's two-browser test, run by the
-organizer because it needs an owner session. Per the constitution, a
-task is ticked only when actually verified.
+also run against live PostgREST with real `timestamptz` values. Tasks
+are ticked only once seen working live, per the constitution. The
+organizer runs the live tests because they need an owner session.
+
+**Live run 1, 2026-11-30** (organizer; laptop as reviewer A, phone as
+reviewer B, both signed in as the owner; Wood Badge with moderation on
+and 25 test photos). Airplane mode on the phone was used to make it miss
+a realtime update, so it acted on a stale screen. All four tests passed:
+- *Same photo, review queue, live:* A approved; B moved on unprompted
+  with "Already decided by someone else (approved)." Verifies T1.10.
+- *Same photo, review queue, stale:* B offline, A rejected, B back
+  online without reloading, B approved: refused with "Already decided by
+  someone else (rejected)." and moved on. Verifies T1.2 and T1.4.
+- *Grid, stale, single photo:* B offline, A approved from Needs review,
+  B rejected the same card: refused, notice at the bottom of the
+  viewport (the round-1 off-screen defect). Verifies T1.1's grid path.
+- *Queue paging across its own decisions:* A decided 15 then 5 more in
+  one session, crossing the 10-photo batch boundary; the session ended
+  with all 20 decided and nothing left behind. Verifies T1.5.
+- *Single reviewer:* A/R/→ keys, on-screen buttons, "still waiting"
+  counting down, the go-through-skipped path, a tally of 20 decided and
+  0 skipped, exit-to-grid, and "Nothing to review". Verifies T1.8, T1.12.
+
+Not covered, because **below 1024px wide the dashboard has no
+selection and no "Load more"** (Needs review shows 2 cards and a link
+to one-at-a-time; Slideshow 6; Library 4, read-only). The test steps
+assumed the phone had the desktop grid. So run 1 did not exercise bulk
+refusal (T1.3) or Needs review "Load more" under concurrent decisions
+(T1.6), and no photo arrived mid-session (T1.7's horizon, T1.9's
+arrivals count). Run 2 covers these with the laptop on the desktop
+grid and the phone as the deciding reviewer.
+
+Design reviews requested by the organizer after run 1, to follow run 2,
+in this order:
+1. **Mobile layout of review and manage**, starting with the back-to-grid
+   control in the review queue ("hard to navigate" on a phone).
+   Co-approvers (Phase 3+) will mostly be on phones.
+2. **"Load more" in Needs review**: no "Load more" on phones, and the
+   drained-grid gap below.
 
 Known gaps, accepted for now and none blocking:
 - The **component wiring is untested**: the logic is tested, but four
@@ -151,6 +186,15 @@ Known gaps, accepted for now and none blocking:
   Neither case harms data.
 - **No `error.tsx`**: a review page that fails to load shows Next's
   generic error page. Honest, but unfriendly.
+- **A drained Needs review grid looks empty** (found 2026-11-30 while
+  reading the code after run 1; not yet seen live). Realtime removes
+  cards decided elsewhere but never fetches replacements
+  (`reconcileSection` in `sections.ts`). If others decide every card the
+  grid holds, the section renders "Nothing waiting on you." while its
+  header still counts pending photos, and the "Load more" bar
+  disappears with the cards because it sits inside the non-empty
+  branch. Only a reload recovers. Rare with one reviewer, likely with
+  several. This goes to the "Load more" design review, not a quiet fix.
 
 - [ ] T1.13 **Slideshow and Library "Load more" still page with
       `.range()`**, so they have the same skipped-row defect as Needs
