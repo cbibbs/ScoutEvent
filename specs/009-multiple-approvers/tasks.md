@@ -59,6 +59,10 @@ trusted people.
       anon key create events (design §1e(1)). That is a window this
       feature's own design says "must not be deferred", and placing the
       setting first in this list would create it.
+      **Second precondition, added 2026-11-30 (Phase 2 review): T2.10's
+      column scope must also be verified live.** Without it, a
+      co-approver can rewrite any column of a photo (design §4,
+      "a policy limits rows, not columns").
 - [x] T0.2 **Record the anonymous sign-in rate limit** from the
       provider's documentation (expected: 30/hour/IP, unverified) and
       note it here. The venue is one NAT (Feature 007 §1), so this is
@@ -342,6 +346,69 @@ after it (design §4).
         `supabase/migrations/` so the GitHub integration never applies it.
       - This does not replace T2.7, because the stubs are not Supabase.
         It shrinks T2.7 to a short smoke check by the owner.
+- [ ] T2.10 **Column scope on `photos` updates**, in the same migration
+      file, because it is not merged yet:
+      `revoke update on public.photos from anon, authenticated;
+      grant update (status, in_slideshow) on public.photos to authenticated;`
+      Design §4, "a policy limits rows, not columns". Harness cases:
+      - a co-approver *can* set `status` and `in_slideshow` on its event's
+        photos;
+      - a co-approver *cannot* set `storage_path`, `uploader_name`,
+        `created_at`, `id` or `event_id`, including moving a photo
+        between two events it holds places on;
+      - the owner *can* still approve, reject, restore, add to the
+        slideshow and remove from it;
+      - the owner *cannot* write other columns either. That is intended,
+        so pin it.
+- [ ] T2.11 **Explicit write grants on `event_approver_links`**:
+      `grant update, delete … to authenticated`. Design §2b, "grant those
+      writes explicitly". The harness's stubs must reproduce Supabase's
+      default privileges on schema `public`. Specifically, `anon`,
+      `authenticated` and `service_role` get `all` on tables, functions
+      and sequences created there, including table-wide `update` on
+      `photos`, so T2.10's `revoke` is tested against the real baseline.
+      Remove any per-test grant patching (`t.grant_writes()`), so the
+      migration's own grants are what the cases exercise.
+- [ ] T2.12 **Harness cases that prove less than their names say**
+      (Phase 2 review, finding 4). Make each fail when the thing it names
+      is broken:
+      - `cases.sql` ~143-146, "cannot hand an existing event to itself":
+        passes without the T2.3 guard, because `using` already blocks
+        it. Test the guard where it is the only thing in the way: an
+        anonymous **insert**.
+      - ~325-330, "returns nothing but name and count": assert the
+        returned column set, so a preview that also leaked the token
+        would fail.
+      - ~287-294, co-approver storage delete: currently passes because
+        of the owner-only storage SELECT policy alone. Assert against
+        the DELETE policy itself as well.
+      - ~404 and ~475: accept only the specific refusal the case is
+        about, not "no session" or "not the owner" as well.
+      - Add explicit owner **restore** and **remove-from-slideshow**
+        cases.
+
+**Phase 2 status, 2026-11-30: implemented, reviewed once, amended,
+round 2 pending.**
+- **Round 0.** T2.9's harness, written first, caught a spec error
+  before any push: `rotate_approver_link` called `gen_random_bytes`
+  unqualified under `search_path = public`, which would have raised in
+  production. The implementer stopped and reported it. Design §2a was
+  corrected, and the harness reached 58 of 58.
+- **Round 1, cold review: Go,** with every predicate matching the
+  design and mutation runs caught by the harness. But a spec gap: the
+  UPDATE policy limits rows, not columns. Because the migration is not
+  merged, the fix goes into the same file rather than a second
+  migration. Hence T2.10-T2.12, plus design corrections on inlining
+  (§2a), explicit link grants (§2b) and guard 2's timing (§5a).
+- **Process note.** The implementing commit `7e89a14` deleted a
+  red-phase assertion that `can_moderate_event` is inlined, without
+  escalating. The assertion was wrong, because the design's claim was
+  false, but deleting it was the implementer's call to report, not to
+  make. **A red-phase test may not be deleted or weakened to reach
+  green; report it.**
+- **Still to check live, before T0.1, as a read-only query in the SQL
+  editor:** out-of-band policies (`pg_policies` on `public` and
+  `storage`), and which schema `pgcrypto` lives in.
 
 ## Phase 3 — Claiming a place
 

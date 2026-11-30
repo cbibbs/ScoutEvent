@@ -444,6 +444,23 @@ Three details that matter:
   it a per-row function call over 1500-row queries. Safety is preserved
   by schema-qualifying every name inside it. It works for a co-approver
   because `event_approvers` lets a caller read their own row (§2b).
+
+  > **Corrected 2026-11-30 (Phase 2 review): it is not inlined.**
+  > Postgres inlines a scalar SQL function only when its body is a
+  > simple expression. `exists (select …)` disqualifies it whatever its
+  > `SET` clause. `EXPLAIN` on the T2.9 harness shows one call per row
+  > in both the `photos` SELECT and UPDATE policies. Measured on 1,500
+  > photos for a pending-count query: 0.4 ms with the old inline
+  > predicate, 17 ms as owner, and 21 ms as co-approver.
+  > **Accepted:** at about 1,100 photos per event and a 30-second poll,
+  > tens of milliseconds a query is not a constraint.
+  > `security invoker` with no `SET` clause stays. It is still correct:
+  > it evaluates as the caller, and every name is qualified. Only the
+  > performance argument for it was wrong.
+  > If this ever matters, the provider's recommended form is a
+  > set-returning `moderated_event_ids()` used as
+  > `event_id in (select …)`, evaluated once per query instead of once
+  > per row. Not adopted now, because nothing measured needs it.
 - The other three are `security definer` **with** `set search_path`,
   as `submit_photo()` already is, because they must act on rows the
   caller cannot otherwise see.
@@ -504,6 +521,20 @@ The owner changing `place_limit` is an ordinary `update` on
 `event_approver_links` under the policy above — no function needed.
 "Stop sharing entirely" is an ordinary `delete` of that row, and
 memberships cascade.
+
+> **Added 2026-11-30 (Phase 2 review): grant those writes explicitly.**
+> The two owner actions above need `update` and `delete` on
+> `event_approver_links`. The first migration granted only `select` and
+> relied on Supabase's default privileges for the rest. That is the same
+> "normally" this section refuses to leave the projector depending on.
+> The migration therefore also grants
+> `update, delete on public.event_approver_links to authenticated`; the
+> owner-only policy still decides which rows. No `insert` grant is
+> needed, because issuing a link goes through `rotate_approver_link`,
+> which runs as its owner. `event_approvers` keeps `select` only.
+> The T2.9 harness must reproduce Supabase's default privileges on
+> `public` rather than patching grants in per test. Otherwise a grant the
+> migration forgot is masked by the harness supplying it.
 
 ## 3. Claiming a place (US-33)
 
@@ -607,6 +638,50 @@ rather than casting the folder name to `uuid`, since a cast would
 *error* on any non-UUID path instead of denying — stays exactly as
 Feature 007 §3 left it, with no new predicate threaded through it.
 
+> **Corrected 2026-11-30 (Phase 2 review): a policy limits rows, not
+> columns.** Rows #4-5 let a co-approver update *which* photos, but as
+> first written, not *which columns*. A co-approver could rewrite
+> `storage_path`, `uploader_name`, `created_at`, `id`, or move a photo
+> between two events they hold places on through `event_id`. The review
+> reproduced the damaging case at the SQL level:
+> 1. a stranger with a forwarded link points a rejected junk row's
+>    `storage_path` at a good photo's object;
+> 2. the owner later deletes the junk;
+> 3. `deletePhotos.ts` removes the good photo's file, then the junk row.
+>
+> A blanket `PATCH {"storage_path": …}` would also cut every row off
+> from its image, beyond repair, because object names are random UUIDs
+> unrelated to photo ids. That breaks requirements.md's "a leaked link
+> grants nothing irreversible" and US-34's ban on deleting "a photograph
+> or its stored image".
+>
+> **Fix: column-level privileges.**
+> ```sql
+> revoke update on public.photos from anon, authenticated;
+> grant  update (status, in_slideshow) on public.photos to authenticated;
+> ```
+> - The `revoke` is required. Supabase's default privileges grant
+>   table-wide `update`, and a column grant adds nothing while a table
+>   grant stands.
+> - Both statements are idempotent.
+> - It binds the owner too, and takes nothing away: the application's
+>   only `photos` writes are the patches in `src/lib/review/actions.ts`,
+>   which touch exactly `status` and `in_slideshow`. Uploads go through
+>   `submit_photo()`, a `security definer` function running as its
+>   owner, which the grant does not affect.
+> - **Any future feature that writes another `photos` column through the
+>   API must add that column to the grant, deliberately.**
+>
+> *Rejected:*
+> - A trigger refusing other-column changes from non-owners: more code,
+>   evaluated per row, and it would preserve an owner path nothing uses.
+> - A separate co-approver UPDATE policy: policies cannot restrict
+>   columns, which is the whole problem.
+>
+> **This must be live and verified before T0.1**, alongside the
+> `is_anonymous` guard. Until anonymous sign-ins are on, no co-approver
+> can exist.
+
 **`events` stays owner-only, and that is the whole of §0 expressed in
 SQL.** A co-approver has no UPDATE path to `events`, so settings, the
 photo limit, the moderation toggle and `uploads_paused` are closed to
@@ -652,6 +727,31 @@ given session**, and the code can read the session's own
 table. That is worth stating because the alternative implementation —
 run both queries and merge — would reintroduce the rejected combined
 list the moment either guard was weakened.
+
+> **Qualified 2026-11-30 (Phase 2 review): guard 2 is checked when a
+> place is claimed, not afterwards.**
+> - The provider lets an anonymous user become a permanent one by adding
+>   an email address and verifying it.
+> - A converted user keeps its `event_approvers` rows. Its token then
+>   carries `is_anonymous = false`, so it can also create events. That is
+>   the combined state above, reached after the fact.
+>
+> **Accepted**, because conversion needs a verification email, and
+> without custom SMTP the project's mail goes only to team members
+> (`specs/PROJECT.md`, auth email row). A stranger holding a link cannot
+> receive one. That is the same gate that keeps strangers from signing
+> in at all.
+>
+> **Revisit if custom SMTP is ever turned on** (`CONSTITUTION.md` open
+> decision 6). The fix then would be to delete a user's memberships when
+> its `is_anonymous` turns false, or to disable conversion.
+>
+> Separately, and **true before this feature**: US-35's "shall not
+> disclose" holds in the interface, not the data API. `events` is
+> readable by anyone holding the public key (`using (true)`), because
+> the public slideshow looks an event up by slug, so event names are
+> enumerable. Out of scope here; recorded so nobody reads US-35 as an
+> API guarantee.
 
 ### 5b. What happens to an owner who opens their own approver link
 
