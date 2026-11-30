@@ -191,44 +191,46 @@ US-6: only the owning organizer).
 
 - Reuses the same oldest-first paginated query as the grid; shows one
   photo at a time, full-size, with Approve/Reject/Skip.
-> **Amended by Feature 009 design §7 (US-37).** Everything in this
-> section below was written for one reviewer and is wrong for four.
-> `sessionTotal` as a *count* is replaced by a **horizon** — the
-> `(created_at, id)` of the newest pending photo when the session
-> opens — and the session walks pending photos at or before it, in
-> keyset order. That keeps this section's actual intent (uploads
-> arriving mid-session stay out; the session terminates) while fixing
-> what a count cannot: photos decided by *other* reviewers drop out of
-> the walk instead of shifting it. "N of TOTAL" becomes two labelled
-> figures — the reviewer's own tally, and how many of the batch are
-> still waiting (server count, live). "Stop advancing after
-> `sessionTotal` items" is withdrawn; the session ends when nothing in
-> the batch is still pending. Read the three bullets below with that
-> substitution.
+> **Amended by Feature 009 design §7 (US-37), and built 2026-11-30.**
+> This section was first written for one reviewer: a `sessionTotal`
+> count fixed when the session opened, "N of TOTAL" progress, and "stop
+> advancing after `sessionTotal` items". A count is wrong once several
+> people review: photos decided by someone else shifted the paged window
+> and pending photos were silently skipped. The bullets below describe
+> the behaviour as built. They keep the original intent: uploads
+> arriving mid-session stay out, and the session ends.
 
-- **Snapshot, not live.** On open, `sessionTotal` is set once to the
-  pending count at that moment (from §3's count, or the first page's
-  `count`). The "N of TOTAL" progress uses this fixed `sessionTotal` for
-  the session's lifetime — it does **not** grow if more photos are
-  uploaded while the organizer is mid-session. This mirrors §3's
-  INSERT rule for the grid: a new upload never silently reshapes a view
-  already in progress. Practically: the organizer reaches new uploads by
-  exiting and reopening "Review one at a time" (or via the grid), which
-  starts a fresh session with a fresh snapshot.
-- An action (Approve/Reject/Skip) advances to the next pending photo in
-  the already-fetched batch, paging forward with the same query from §1
-  as needed — but **only up to `sessionTotal` items**. Once that many
-  photos have been stepped through, stop advancing even if the
-  underlying query would return more rows (those rows are uploads that
-  arrived after the snapshot, not part of this session).
-- Approve/Reject behave as in Feature 002/003 (same patch, single
-  photo). Skip leaves the photo `pending` and unmodified, and moves to
-  the next photo without counting as decided.
-- **Completion state**: once the organizer has stepped through
-  `sessionTotal` photos, show a completion screen — "Reviewed N of
-  TOTAL" broken down as approved/rejected vs. skipped (e.g. "45
-  decided · 2 skipped — skipped photos are still in Needs Review"), with
-  a single "Back to grid" action. No auto-redirect.
+- **A horizon, not a count.** On open, the session records the
+  `(created_at, id)` of the newest pending photo, and walks pending
+  photos at or before it, oldest first. Uploads arriving afterwards stay
+  out of this session; the reviewer reaches them by exiting and
+  reopening review, which starts a fresh session with a fresh horizon.
+  This mirrors §3's INSERT rule for the grid: a new upload never
+  silently reshapes a view already in progress.
+- **Keyset paging.** Each page fetches rows strictly after the last one
+  held, ordered by `(created_at, id)` with ties broken by `id`. Photos
+  decided by other reviewers drop out of the walk instead of shifting
+  it. This replaces `.range(items.length, …)` over a shrinking pending
+  set, which skipped photos.
+- **Two progress figures.** The reviewer's own tally, kept locally, and
+  how many of the batch are still waiting: a server count, refreshed on
+  the existing poll and realtime, never incremented from payloads. The
+  progress bar tracks the second.
+- **First decision wins.** Approve and Reject carry the photo's expected
+  status as a precondition. If another reviewer decided it first, the
+  write is refused and this reviewer is told it was already decided by
+  someone else, and how. It does not count in their tally. Skip leaves
+  the photo `pending` and unmodified, and moves on without counting as
+  decided.
+- **Realtime.** The queue subscribes to the event's photo changes. A
+  photo in the batch that stops being pending is dropped; if it is the
+  one on screen, the reviewer is told and moves on. The precondition,
+  not the subscription, is the guarantee.
+- **Completion state.** The session ends when nothing at or before the
+  horizon is still pending, whoever decided it. The screen shows the
+  reviewer's own tally, says that others may have decided some of the
+  batch, shows how many photos have arrived since the horizon, and
+  offers to go through any this reviewer skipped. No auto-redirect.
 
 ## 5. Thumbnails — deferred, two options for later
 

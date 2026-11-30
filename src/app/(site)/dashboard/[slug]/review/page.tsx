@@ -1,8 +1,13 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ReviewQueue } from "@/components/manage/ReviewQueue";
-import { NEEDS_REVIEW_PAGE_SIZE } from "@/components/manage/constants";
-import type { Event, Photo } from "@/lib/supabase/types";
+import {
+  countPendingThrough,
+  fetchPendingPage,
+  newestPendingCursor,
+} from "@/lib/review/keyset";
+import { REVIEW_BATCH } from "@/lib/review/session";
+import type { Event } from "@/lib/supabase/types";
 
 export default async function ReviewOneAtATimePage({
   params,
@@ -26,24 +31,30 @@ export default async function ReviewOneAtATimePage({
     notFound();
   }
 
-  // The count taken here becomes the session's fixed "of TOTAL" snapshot —
-  // it does not grow if more photos are uploaded mid-session (design.md
-  // §4 of specs/004-photo-library-at-scale).
-  const { data: photos, count } = await supabase
-    .from("photos")
-    .select("*", { count: "exact" })
-    .eq("event_id", event.id)
-    .eq("status", "pending")
-    .order("created_at", { ascending: true })
-    .range(0, NEEDS_REVIEW_PAGE_SIZE - 1)
-    .returns<Photo[]>();
+  // The session is fixed by a horizon, not a count: the newest pending photo
+  // right now (Feature 009 design §7b). The walk covers pending photos at or
+  // before it, so later uploads are excluded and photos decided by other
+  // reviewers drop out instead of shifting the window.
+  const horizon = await newestPendingCursor(supabase, event.id);
+  const page = horizon
+    ? await fetchPendingPage(supabase, {
+        eventId: event.id,
+        horizon,
+        limit: REVIEW_BATCH,
+      })
+    : null;
+  const photos = page && page.ok ? page.rows : [];
+  const batchTotal = horizon
+    ? ((await countPendingThrough(supabase, event.id, horizon)) ?? photos.length)
+    : 0;
 
   return (
     <ReviewQueue
       eventId={event.id}
       eventSlug={event.slug}
-      initialPhotos={photos ?? []}
-      sessionTotal={count ?? 0}
+      initialPhotos={photos}
+      horizon={horizon}
+      batchTotal={batchTotal}
     />
   );
 }
