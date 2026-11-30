@@ -128,6 +128,38 @@ Deployable on its own. Nothing here depends on Phases 2-5.
       unchanged in feel: approve/reject/skip, keyboard shortcuts,
       exit-to-grid, and the empty-queue state.
 
+**Status, 2026-11-30: T1.1–T1.10 implemented and reviewed, not yet
+verified live.** Built test-first, ending at 82 tests over the pure
+logic in `src/lib/review/`, with Vitest added for the purpose. The
+reviewed tree is `c0a2ea0`. It took three cold-review rounds: the
+first found a refused decision that looked exactly like success, with
+its notice off-screen; the second found a "Load more" defect the first
+fix round introduced, which brought a photo decided mid-request back as
+a pending card; the third returned go. The keyset filter strings were
+also run against live PostgREST with real `timestamptz` values. The
+tasks above stay unchecked until T1.11's two-browser test, run by the
+organizer because it needs an owner session. Per the constitution, a
+task is ticked only when actually verified.
+
+Known gaps, accepted for now and none blocking:
+- The **component wiring is untested**: the logic is tested, but four
+  component-level mutations still leave every test passing. The "Load
+  more" defect lived there.
+- A **lost response**: if a write commits but its reply is lost, "Couldn't
+  save" can stay on screen above the next photo, and if the write truly
+  failed and someone else then decides that photo, no notice appears.
+  Neither case harms data.
+- **No `error.tsx`**: a review page that fails to load shows Next's
+  generic error page. Honest, but unfriendly.
+
+- [ ] T1.13 **Slideshow and Library "Load more" still page with
+      `.range()`**, so they have the same skipped-row defect as Needs
+      Review had: a row decided between pages shifts the window. T1.6
+      named only Needs Review, and design §7a's "same defect, same fix"
+      covers these too. Move both onto `fetchPendingPage`-style keyset
+      paging. Follow-up, not on the session 1 critical path: these
+      sections are browsed, not worked through as a queue.
+
 ## Phase 2 — The migration (the ten predicates)
 
 One file, `supabase/migrations/<ts>_multiple_approvers.sql`. It is the
