@@ -339,7 +339,7 @@ begin
                  where e.id = p_event_id and e.organizer_id = auth.uid()) then
     raise exception 'not the owner of this event';
   end if;
-  v_token := translate(encode(gen_random_bytes(24), 'base64'), '+/=', '-_');
+  v_token := translate(encode(extensions.gen_random_bytes(24), 'base64'), '+/=', '-_');
   insert into public.event_approver_links (event_id, token)
     values (p_event_id, v_token)
     on conflict (event_id) do update
@@ -347,6 +347,27 @@ begin
   delete from public.event_approvers where event_id = p_event_id;
   return v_token;
 end $$;
+```
+
+> **Corrected 2026-11-30: `extensions.gen_random_bytes`, schema-qualified.**
+> An earlier revision called `gen_random_bytes` unqualified. On Supabase,
+> `pgcrypto` is installed in the `extensions` schema, and this function
+> pins `search_path = public`, so the call cannot resolve: the first
+> "Create a reviewer link" would have raised `function
+> gen_random_bytes(integer) does not exist` in production. T2.9's harness,
+> which installs `pgcrypto` in `extensions` as Supabase does, caught it
+> before any push, and the implementer stopped and reported it instead of
+> changing the design. *Rejected:* widening the function's `search_path`
+> to `public, extensions`. Under `security definer`, every extra schema
+> on the path is a place a same-named object could shadow the intended
+> one, and a qualified name says exactly which function is meant. *Also
+> rejected:* `gen_random_uuid()` (in core, needing no extension) as the
+> token source. It would work, but it changes the token's shape and its
+> randomness argument for no gain once the qualified call works. **Rule
+> for every later function:** a `security definer` function that pins
+> `search_path` calls extension functions by `extensions.<name>`.
+
+```sql
 
 -- Anonymous-readable, so the claim page can name the event before
 -- anything is consumed. Returns zero rows for an unrecognized token.
