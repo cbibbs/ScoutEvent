@@ -111,7 +111,9 @@ supabase.from("photos").delete().in("id", Array.from(selectedIds));
 > leaving every file in the bucket — `remove()` returns
 > `{ data: [], error: null }` when it deletes nothing, so "no error"
 > is not success (Feature 007 §3's correction box). The approve /
-> reject / slideshow sketches above are unaffected and still correct.
+> reject / slideshow sketches above were unaffected by this
+> correction, but are superseded for a different reason: see the next
+> note.
 >
 > Delete is now: **files first, rows only for the files confirmed
 > gone**, per photo, in chunks rather than one unbounded request. The
@@ -126,9 +128,23 @@ supabase.from("photos").delete().in("id", Array.from(selectedIds));
 > is confirmed gone and why that confirmation breaks when Feature 006
 > makes the bucket private.
 
+> **The approve / reject / slideshow sketch above is superseded,
+> 2026-11-30, by Feature 009 Phase 1** (Feature 009 design §6, US-36).
+> An update keyed only on `id` let a second reviewer's decision
+> silently overwrite the first. Every status write now carries the
+> photo's expected current status as a precondition:
+> `.in("id", ids).eq("status", expected).select("id")`. The rows that
+> come back are the ones actually changed, so a bulk action, like a
+> bulk delete, is **partially successful by design**. It reports how
+> many it applied and how many someone else had already decided, and
+> "cleared on a successful bulk action" means cleared of the ids that
+> were applied. Every status write, single or bulk, goes through one
+> helper, `src/lib/review/decidePhoto.ts`; a write that bypasses it
+> defeats the guarantee.
+
 Same patch shapes as the existing single-photo actions (design.md §2 of
-Feature 002) — a bulk action is that same patch applied to many rows at
-once, not new semantics. Needs Review and Slideshow show selection
+Feature 002), carrying the same expected-status precondition: a bulk
+action is that same guarded write applied to many rows at once. Needs Review and Slideshow show selection
 checkboxes by default — both are task-focused sections ("get through
 this queue" / "get this off the screen"), not browsing views. Slideshow's
 bulk action is "Remove from slideshow selected" (`in_slideshow: false`

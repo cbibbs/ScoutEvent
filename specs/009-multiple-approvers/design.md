@@ -1153,6 +1153,7 @@ behaviour must amend that earlier spec. All of the following are
 | `specs/003` US-10 / design §1 | "in principle another organizer" is now real; "no RLS changes needed — the organizer's existing SELECT policy" is now the membership policy |
 | `specs/004` US-14 | Snapshot semantics: fixed *batch*, live *remaining*, private tally (§7) |
 | `specs/004` design §1 and §4 | `.range()` paging on a shrinking filter replaced with keyset paging (§7a); `sessionTotal` replaced with a horizon (§7b) |
+| `specs/004` design §2 | Bulk status writes carry the expected-status precondition and report partial application, like bulk delete (§6). Omitted from this table when it was written; added 2026-11-30 after review found §2 still described an unguarded bulk update as "still correct" |
 | `specs/006` design §6 | The mirrored `storage.objects` predicate's organizer branch becomes `can_moderate_event` (§11) |
 | `specs/007` US-22 / US-23 | The actor is the **owner**, explicitly, now that "organizer" is ambiguous |
 | `specs/008` T-0 | Closed: E = 2027-02-05 confirmed. **Corrected 2026-11-30: only the month was confirmed. Re-confirmed properly that day: two sessions (Feature 008 T-0)** |
