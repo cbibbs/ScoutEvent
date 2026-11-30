@@ -295,6 +295,19 @@ Supabase's GitHub integration applies pending migrations from
 `supabase/migrations/`, and Vercel builds and deploys the code. Neither
 waits for the other, and neither is aware the other exists.
 
+**How to tell the Supabase half is actually live.** The Integrations
+settings page (Settings → Integrations → GitHub) holds the repository,
+working directory, production branch and a "Deploy to production"
+toggle, and it shows all of them filled in and switched on *before* the
+integration has been enabled. Enabling is a separate button on the same
+page. Until it is pressed nothing listens to GitHub at all: on
+2026-11-30 four pushes to `main` went by with the settings page looking
+complete, and Supabase did nothing, posted no check run and recorded no
+deployment. The reliable signal is **Branching → GitHub connection**,
+which read "Not connected" the whole time. Check that line, not the
+settings form, and after a push look for a Supabase check run on the
+commit as proof something is listening.
+
 Before this, migrations were pasted into the Supabase SQL Editor by
 hand while code went to Vercel from a CLI run on a developer's machine.
 That cost real time twice: Feature 007's migration sat unapplied long
