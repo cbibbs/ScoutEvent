@@ -59,17 +59,42 @@ trusted people.
       anon key create events (design §1e(1)). That is a window this
       feature's own design says "must not be deferred", and placing the
       setting first in this list would create it.
-- [ ] T0.2 **Record the anonymous sign-in rate limit** from the
+- [x] T0.2 **Record the anonymous sign-in rate limit** from the
       provider's documentation (expected: 30/hour/IP, unverified) and
       note it here. The venue is one NAT (Feature 007 §1), so this is
       a limit 2-4 staff share. Design §1e(4). Do not test it by
       exhausting it on the live project.
-- [ ] T0.3 Confirm the shape of the anonymous claim in the issued JWT
+      **Done 2026-11-30:** 30 requests per hour per IP address, with
+      burst capacity equal to the limit, adjustable in the dashboard
+      (Authentication → Rate Limits) or through the Management API's
+      `rate_limit_anonymous_users`. It applies to `/auth/v1/signup`
+      called without an email or phone number. Source: the provider's
+      anonymous-sign-ins and rate-limits documentation. Recorded in
+      `specs/PROJECT.md`.
+- [x] T0.3 Confirm the shape of the anonymous claim in the issued JWT
       (`is_anonymous`), since the `events` guard in T2.3 depends on
       the exact claim name. Design §1e(1).
-- [ ] T0.4 Confirm anonymous users count toward MAU and record the
+      **Done 2026-11-30, from the documentation:** "JWTs for these
+      users will have an `is_anonymous` claim which you can use to
+      distinguish in RLS policies". Anonymous users use the
+      `authenticated` role. The documentation's own example is
+      `with check ((select (auth.jwt()->>'is_anonymous')::boolean) is false)`.
+      T2.3's `coalesce(…, false) = false` is the **more permissive**
+      of the two: a token without the claim passes as permanent, where
+      `is false` would refuse it. They agree in practice, because the
+      provider puts the claim on every session token, anonymous ones
+      included, so an anonymous session can never lack it. The spec's
+      form stays. T0.1's scratch-tab check will see a real issued
+      token.
+- [x] T0.4 Confirm anonymous users count toward MAU and record the
       current free allowance alongside the other figures in
       `specs/PROJECT.md`. Design §1e(2).
+      **Resolved 2026-11-30, without confirmation:** the MAU
+      documentation does not mention anonymous users. Its counting rule
+      ("distinct users who sign in or refresh their token") implies
+      they count, so treat them as counting. The allowances are Free
+      50,000 and Pro 100,000, against a handful of co-approvers, so it
+      is not a constraint. Recorded in `specs/PROJECT.md`.
 
 ## Phase 1 — Concurrency correctness (no migration needed)
 
