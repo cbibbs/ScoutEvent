@@ -129,7 +129,8 @@ Deployable on its own. Nothing here depends on Phases 2-5.
       exit-to-grid, and the empty-queue state.
 
 **Status, 2026-11-30: deployed to production as `448bb7c`. Live run 1
-done; T1.3, T1.6, T1.7 and T1.9 wait on run 2.** Built test-first, ending at 82 tests over the pure
+done. T1.3, T1.6, T1.7 and T1.9 wait on automated component tests (see
+below); there will be no manual run 2.** Built test-first, ending at 82 tests over the pure
 logic in `src/lib/review/`, with Vitest added for the purpose. The
 reviewed tree is `c0a2ea0`. It took three cold-review rounds: the
 first found a refused decision that looked exactly like success, with
@@ -165,11 +166,24 @@ to one-at-a-time; Slideshow 6; Library 4, read-only). The test steps
 assumed the phone had the desktop grid. So run 1 did not exercise bulk
 refusal (T1.3) or Needs review "Load more" under concurrent decisions
 (T1.6), and no photo arrived mid-session (T1.7's horizon, T1.9's
-arrivals count). Run 2 covers these with the laptop on the desktop
-grid and the phone as the deciding reviewer.
+arrivals count).
 
-Design reviews requested by the organizer after run 1, to follow run 2,
-in this order:
+**Decided 2026-11-30 (organizer): no manual run 2.** Repeating
+two-device tests by hand costs more than it buys at this point in the
+schedule. These four paths are already covered at the logic level by
+the unit tests. Their component wiring gets **automated component tests**
+(jsdom, the in-memory `modelSupabase`, and a fake realtime channel that
+can withhold an event to simulate a stale screen). Those tests are
+written test-first as part of the "Load more" design-review change,
+which edits the same code. The tasks are ticked when those tests pass.
+The staff-weekend dry run (F008 C18) is the next hands-on multi-device
+check. *Rejected:* a manual run 2 now, which would take organizer time
+from the 12-18 items (F008 C5, C7). Also rejected: Playwright end-to-end,
+which needs an owner sign-in and a non-production database, and this
+project has neither.
+
+Design reviews requested by the organizer after run 1, queued in this
+order:
 1. **Mobile layout of review and manage**, starting with the back-to-grid
    control in the review queue ("hard to navigate" on a phone).
    Co-approvers (Phase 3+) will mostly be on phones.
