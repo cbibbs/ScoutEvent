@@ -1,20 +1,31 @@
-# Feature 008: Event Readiness — the February Wood Badge Course
+# Feature 008: Event Readiness — the Wood Badge Course
 
 Builds on Features 001-007. This is the first feature whose subject is
 an actual event rather than a capability.
 
+> **Re-planned 2026-11-30.** First written 2026-10-04 for one three-day
+> event on a placeholder date. Three things have changed since. The
+> course is **two sessions a month apart**. The decision gate this
+> feature set for 2026-11-20 passed with nothing measured. And the
+> deploy pipeline, which was the real bottleneck, now works. The dates
+> are below, under "The dates, and how the first one hardened". The
+> gate is US-24, the second session is the new US-40, and design §15
+> holds the plan itself.
+
 ## Problem
 
-A Wood Badge course is committed for **February** — roughly four months
-out. It is the first use of this app by people who are not its author,
-and it is larger than anything the app has ever carried:
+The Wood Badge course is the first use of this app by people who are
+not its author, and it is larger than anything the app has ever
+carried:
 
-| Input (from the organizer) | Figure |
+| Input (from the organizer; re-confirmed 2026-11-30) | Figure |
 |---|---|
-| People opening the live slideshow as viewers | 50-80 |
-| Photos across the course | 1500+ |
-| People able to review photos | 2-4, working concurrently from their own devices |
-| Retention needed after the course | ~2 weeks, then the photos may be deleted |
+| Session 1 (**S1**) | Fri 2027-02-05 to Sun 2027-02-07 |
+| Session 2 (**S2**) | Fri 2027-03-05 to Sun 2027-03-07, 26 days after S1 ends |
+| People viewing the slideshow | 50-80. **Whether they watch the room's screen or open it on their own phones is not known.** Earlier revisions of this feature read the figure as phones (design §2b), and that reading is an assumption. See design §15c, Q3 |
+| Photos across the course | 1500+, both sessions together |
+| People able to review photos | 2-4, working concurrently from their own devices, often during presentations they have already heard |
+| Retention needed after the course | About two weeks after S2, so to **about 2027-03-21 (R)**. The organizer bulk-downloads to their own storage first. S1's photographs are therefore held about six weeks |
 | Audience | Adult leaders. Photographs of minors are not the primary concern here |
 
 Everything this project has shipped so far has been exercised at single
@@ -29,7 +40,9 @@ the platform's free allowances, or does it need a paid plan for the
 event months?** The organizer's position is "free, but decide once we
 have test numbers." So the job here is to **produce the numbers that
 decide it** — not to assume an answer in either direction, and not to
-discover the answer during the course.
+discover the answer during the course. No test numbers existed by the
+gate. On 2026-11-30 the organizer asked to see the plan both ways
+before deciding (US-24, design §11 and §15).
 
 Two things make getting this wrong expensive rather than merely
 annoying:
@@ -42,14 +55,34 @@ annoying:
   irritation and a ruined course, and nothing in this project currently
   knows which it is.
 
-### A date to confirm before anything else
+### The dates, and how the first one hardened
 
-The brief says "February 2026, four months out". Today is 2026-10-04,
-so those two statements cannot both be true; four months out is
-**February 2027**. This spec is written against February 2027 and uses
-**E** for the first day of the course, anchored for planning at
-**2027-02-05**. *Confirm the real dates before the schedule in
-`tasks.md` is acted on* — every deadline in it is derived from E.
+On 2026-10-04 the brief said "February 2026, four months out". Both
+could not be true, and four months out was February 2027. The planner
+needed a day to count back from, **picked 2027-02-05 as a
+placeholder**, called it E, and labelled it as a placeholder. A task
+(T-0) required it to be confirmed before any date was acted on.
+
+T-0 was ticked that same day. The organizer had confirmed
+**"February 2027": the month, not the day.** The tick nonetheless
+recorded "E = 2027-02-05, exactly as this file was anchored", and
+Feature 009 repeated it as "confirmed". From then on, every date in
+both features was derived from a day nobody had chosen. It turns out to
+be the real first day of S1, which is luck, not confirmation. And the
+confirmation missed something larger than the day: **the course is two
+sessions.** That changes storage, retention, idle-pause exposure,
+which billing months are involved, and the run book.
+
+Confirmed by the organizer on 2026-11-30. These are the only dates this
+feature now uses:
+
+- **S1**: session 1, Fri 2027-02-05 to Sun 2027-02-07.
+- **S2**: session 2, Fri 2027-03-05 to Sun 2027-03-07.
+- **R**: end of retention, about 2027-03-21.
+
+"E" survives in older text as S1's first day. The reusable lesson: a
+confirmation covers exactly what the other person said. A tick should
+quote their words, not repeat the planner's own number back as theirs.
 
 ### A note on EARS subjects
 
