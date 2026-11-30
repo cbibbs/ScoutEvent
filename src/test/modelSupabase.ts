@@ -1,0 +1,120 @@
+// An in-memory model of the `photos` table that actually applies filters,
+// ordering, limits and updates, so tests exercise the production query code
+// against realistic result sets (unlike fakeSupabase, which only records).
+// Supports exactly the query shapes this codebase uses on `photos`.
+
+type Row = Record<string, unknown> & { id: string };
+type Pred = (r: Row) => boolean;
+
+function cmp(a: unknown, b: unknown): number {
+  return String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0;
+}
+
+// Parses `created_at.gt.X,and(created_at.eq.X,id.gt.Y)` style filters.
+function parseOr(expr: string): Pred {
+  const terms: string[] = [];
+  let depth = 0;
+  let cur = "";
+  for (const ch of expr) {
+    if (ch === "(") depth++;
+    if (ch === ")") depth--;
+    if (ch === "," && depth === 0) {
+      terms.push(cur);
+      cur = "";
+    } else cur += ch;
+  }
+  terms.push(cur);
+  const preds = terms.map(parseTerm);
+  return (r) => preds.some((p) => p(r));
+}
+function parseTerm(t: string): Pred {
+  if (t.startsWith("and(") && t.endsWith(")")) {
+    const inner = t.slice(4, -1).split(",").map(parseTerm);
+    return (r) => inner.every((p) => p(r));
+  }
+  const [col, op, ...rest] = t.split(".");
+  const val = rest.join(".");
+  return (r) => {
+    const c = cmp(r[col], val);
+    switch (op) {
+      case "gt": return c > 0;
+      case "lt": return c < 0;
+      case "lte": return c <= 0;
+      case "gte": return c >= 0;
+      case "eq": return c === 0;
+      default: throw new Error(`model: unsupported op ${op}`);
+    }
+  };
+}
+
+export function createModelDb(initial: Row[], opts: { failReads?: boolean } = {}) {
+  const table: Row[] = initial.map((r) => ({ ...r }));
+  const state = { failReads: opts.failReads ?? false };
+
+  const db = {
+    from(name: string) {
+      if (name !== "photos") throw new Error(`model: unknown table ${name}`);
+      let mode: "select" | "update" = "select";
+      let patch: Record<string, unknown> = {};
+      let head = false;
+      let wantCount = false;
+      const preds: Pred[] = [];
+      const orders: { col: string; asc: boolean }[] = [];
+      let lim: number | null = null;
+      let returning = false;
+
+      const run = () => {
+        if (state.failReads && mode === "select")
+          return { data: null, error: { message: "read failed" }, count: null };
+        let rows = table.filter((r) => preds.every((p) => p(r)));
+        if (mode === "update") {
+          for (const r of rows) Object.assign(r, patch);
+          return { data: returning ? rows.map((r) => ({ ...r })) : null, error: null, count: null };
+        }
+        const count = rows.length;
+        for (const o of [...orders].reverse())
+          rows = [...rows].sort((a, b) => (o.asc ? 1 : -1) * cmp(a[o.col], b[o.col]));
+        // stable multi-key sort: apply keys last-to-first
+        if (lim !== null) rows = rows.slice(0, lim);
+        return {
+          data: head ? null : rows.map((r) => ({ ...r })),
+          error: null,
+          count: wantCount ? count : null,
+        };
+      };
+
+      const b: Record<string, unknown> = {
+        select(_cols?: string, o?: { count?: string; head?: boolean }) {
+          if (mode === "update") returning = true;
+          else {
+            head = !!o?.head;
+            wantCount = !!o?.count;
+          }
+          return b;
+        },
+        update(p: Record<string, unknown>) { mode = "update"; patch = p; return b; },
+        eq(c: string, v: unknown) { preds.push((r) => r[c] === v); return b; },
+        neq(c: string, v: unknown) { preds.push((r) => r[c] !== v); return b; },
+        in(c: string, vs: unknown[]) { preds.push((r) => vs.includes(r[c])); return b; },
+        or(e: string) { preds.push(parseOr(e)); return b; },
+        order(col: string, o?: { ascending?: boolean }) {
+          orders.push({ col, asc: o?.ascending !== false });
+          return b;
+        },
+        limit(n: number) { lim = n; return b; },
+        returns() { return b; },
+        maybeSingle() {
+          const r = run();
+          return Promise.resolve(
+            r.error ? r : { ...r, data: (r.data as unknown[] | null)?.[0] ?? null },
+          );
+        },
+        then(ok: (v: unknown) => unknown, bad?: (e: unknown) => unknown) {
+          return Promise.resolve(run()).then(ok, bad);
+        },
+      };
+      return b;
+    },
+  };
+  return { db, table, state };
+}
