@@ -33,6 +33,19 @@ export type Photo = {
   created_at: string;
 };
 
+export type EventApproverLink = {
+  event_id: string;
+  token: string;
+  place_limit: number;
+  created_at: string;
+};
+
+export type EventApprover = {
+  event_id: string;
+  approver_id: string;
+  claimed_at: string;
+};
+
 // Minimal hand-written Database type (kept in sync with
 // supabase/migrations by hand for this project's size — see
 // specs/001-photo-collection-slideshow/design.md §2). Shaped to match
@@ -55,6 +68,20 @@ export type Database = {
         Update: Partial<Photo>;
         Relationships: [];
       };
+      event_approver_links: {
+        Row: EventApproverLink;
+        Insert: Partial<EventApproverLink> & Pick<EventApproverLink, "event_id" | "token">;
+        Update: Partial<EventApproverLink>;
+        Relationships: [];
+      };
+      // No client writes: every insert/delete goes through the functions
+      // below (Feature 009 design §2b), so no Insert/Update shape is offered.
+      event_approvers: {
+        Row: EventApprover;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -71,6 +98,18 @@ export type Database = {
       event_photo_count: {
         Args: { p_event_id: string };
         Returns: number;
+      };
+      rotate_approver_link: {
+        Args: { p_event_id: string };
+        Returns: string;
+      };
+      approver_link_preview: {
+        Args: { p_token: string };
+        Returns: { event_name: string; places_remaining: number }[];
+      };
+      claim_approver_place: {
+        Args: { p_token: string };
+        Returns: { event_id: string; event_slug: string }[];
       };
     };
   };

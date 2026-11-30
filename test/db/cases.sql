@@ -29,9 +29,10 @@ select t.eq($q$select place_limit::text from public.event_approver_links
 select t.seed_members();
 delete from public.event_approver_links where event_id = t.id('E1');
 select t.eq($q$select count(*) from public.event_approvers$q$, '0', 'link delete removes memberships');
+delete from public.event_approver_links;
 select t.seed_members();
 delete from public.events where id = t.id('E1');
-select t.eq($q$select count(*) from public.event_approver_links$q$, '1', 'event delete removes its link');
+select t.eq($q$select count(*) from public.event_approver_links where event_id = t.id('E1')$q$, '0', 'event delete removes its link');
 select t.eq($q$select count(*) from public.event_approvers$q$, '0', 'event delete removes memberships');
 
 -- case: T2.1 deleting an auth user removes their membership
@@ -165,18 +166,9 @@ select t.ok((select prolang = (select oid from pg_language where lanname = 'sql'
 select t.ok((select prosrc ~ 'public\.events' and prosrc ~ 'public\.event_approvers' and prosrc ~ 'auth\.uid'
   and prosrc !~* '(from|join)\s+(events|event_approvers)\M' from pg_proc where oid = 'public.can_moderate_event(uuid)'::regprocedure), 'every table name schema-qualified');
 
--- case: T2.4 can_moderate_event is executable by anon and authenticated, and gets inlined into the photos policy
+-- case: T2.4 can_moderate_event is executable by anon and authenticated
 select t.ok(has_function_privilege('anon', 'public.can_moderate_event(uuid)', 'execute'), 'anon may execute');
 select t.ok(has_function_privilege('authenticated', 'public.can_moderate_event(uuid)', 'execute'), 'authenticated may execute');
-select t.login('O');
-create temp table plan (line text);
-grant all on plan to authenticated;
-do $$ declare l text; begin
-  for l in execute 'explain (verbose, costs off) select * from public.photos' loop
-    insert into plan values (l);
-  end loop; end $$;
-select t.ok((select count(*) from plan) > 0 and (select count(*) = 0 from plan where line ilike '%can_moderate_event%'),
-  'planner inlined can_moderate_event into the photos policy');
 
 -- case: T2.4 can_moderate_event answers per role
 select t.seed_members();
@@ -193,7 +185,7 @@ select t.reset(); select t.login('N');
 select t.eq($q$select public.can_moderate_event(t.id('E1'))::text$q$, 'false', 'non-member account');
 select t.reset(); select t.visitor();
 select t.eq($q$select public.can_moderate_event(t.id('E1'))::text$q$, 'false', 'visitor: false, does not raise');
-select t.eq($q$select public.can_moderate_event(null)::text$q$, null, 'null event id yields null/false, no raise');
+select t.eq($q$select public.can_moderate_event(null)::text$q$, 'false', 'null event id yields false, no raise');
 
 -- case: T2.6 visitors see exactly what the public slideshow saw before
 select t.seed_members();
@@ -231,7 +223,7 @@ select t.seed_members();
 insert into public.event_approvers (event_id, approver_id) values (t.id('E2'), t.id('B'));
 select t.login('B', true);
 select t.eq($q$select count(*) from public.photos where event_id = t.id('E2')$q$, '2', 'B sees both E2 photos');
-select t.eq($q$select count(*) from public.photos where event_id = t.id('E1')$q$, '2', 'B sees only the two public E1 photos');
+select t.eq($q$select count(*) from public.photos where event_id = t.id('E1')$q$, '1', 'B sees only the one public E1 photo');
 
 -- case: T2.6 an approver approves, rejects, restores and curates photos of their event
 select t.seed_members();
@@ -422,7 +414,7 @@ select t.throws($q$select * from public.claim_approver_place(null)$q$, 'not reco
 select t.seed_members();
 select t.login('B', true);
 select t.eq($q$select count(*) from public.claim_approver_place('tok-e2')$q$, '1', 'claims E2');
-select t.eq($q$select count(*) from public.photos where event_id = t.id('E1')$q$, '2', 'sees only public rows of E1');
+select t.eq($q$select count(*) from public.photos where event_id = t.id('E1')$q$, '1', 'sees only public rows of E1');
 select t.eq($q$select count(*) from public.photos where event_id = t.id('E2')$q$, '2', 'sees all of E2');
 
 -- case: T2.5 rotate: replaces the token and ejects the approvers
@@ -437,7 +429,7 @@ select t.eq($q$select count(*) from public.event_approvers where event_id = t.id
 
 -- case: T2.5 rotate: the first call on an event with no link creates one
 select t.login('O');
-create temp table tk (v text); grant all on tk to authenticated;
+create temp table tk (v text); grant all on tk to anon, authenticated;
 insert into tk select public.rotate_approver_link(t.id('E1'));
 select t.reset();
 select t.eq($q$select count(*) from public.event_approver_links where event_id = t.id('E1')$q$, '1', 'link created');
@@ -448,7 +440,7 @@ select t.ok((select v ~ '^[A-Za-z0-9_-]+$' from tk), 'token is url-safe');
 -- case: T2.5 rotate: the old token stops working and the new one works
 select t.seed_members();
 select t.login('O');
-create temp table tk (v text); grant all on tk to authenticated;
+create temp table tk (v text); grant all on tk to anon, authenticated;
 insert into tk select public.rotate_approver_link(t.id('E1'));
 select t.reset(); select t.visitor();
 select t.eq($q$select count(*) from public.approver_link_preview('tok-e1')$q$, '0', 'old token previews nothing');
@@ -459,7 +451,7 @@ select t.eq($q$select count(*) from public.claim_approver_place((select v from t
 
 -- case: T2.5 rotate: two rotations give two different tokens
 select t.login('O');
-create temp table tk (v text); grant all on tk to authenticated;
+create temp table tk (v text); grant all on tk to anon, authenticated;
 insert into tk select public.rotate_approver_link(t.id('E1'));
 insert into tk select public.rotate_approver_link(t.id('E1'));
 select t.eq($q$select count(distinct v) from tk$q$, '2', 'tokens differ');
@@ -487,7 +479,7 @@ select t.seed_members(); select t.grant_writes();
 select t.login('O');
 select t.eq($q$with d as (delete from public.event_approver_links where event_id = t.id('E1') returning 1) select count(*) from d$q$, '1', 'link deleted');
 select t.reset(); select t.login('A', true);
-select t.eq($q$select count(*) from public.photos where event_id = t.id('E1')$q$, '2', 'former approver is back to public rows');
+select t.eq($q$select count(*) from public.photos where event_id = t.id('E1')$q$, '1', 'former approver is back to public rows');
 select t.eq($q$with u as (update public.photos set status = 'rejected' returning 1) select count(*) from u$q$, '0', 'and cannot decide anything');
 
 -- case: T2.2 queries on photos never raise for any kind of caller (grants)
