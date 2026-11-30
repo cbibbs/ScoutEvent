@@ -6,8 +6,10 @@ to a remote database and removes its cluster, including when a run fails.
 
 - `stubs.sql`: stand-ins for what Supabase provides (roles, `auth`, `storage`,
   `pgcrypto` in an `extensions` schema). Not Supabase: T2.7 stays a live check.
-  Default privileges for new `public` tables are deliberately not reproduced,
-  so a new table has only the grants its migration writes.
+  Supabase's default privileges on `public` are reproduced (`all` for `anon`,
+  `authenticated`, `service_role` on new tables, functions and sequences), so
+  the cases exercise the migration's own grants and revokes against the real
+  baseline. No per-test grant patching.
 - `helpers.sql`, `fixtures.sql`: the `t` schema (`t.login`, `t.visitor`,
   `t.eq`, `t.throws`...) and two events with photos of every status.
 - `cases.sql`: one case per `-- case:` line, each in its own transaction that

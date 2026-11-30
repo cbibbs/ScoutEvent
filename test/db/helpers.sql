@@ -108,13 +108,4 @@ begin
     values (t.id('E1'), t.id('A'))$q$;
 end $$;
 
--- Stand-in for the write grants Supabase's default privileges would
--- hand out, so cases can show that it is RLS, not a missing grant,
--- that stops a write.
-create or replace function t.grant_writes() returns void language plpgsql as $$
-begin
-  execute 'grant insert, update, delete on public.event_approver_links,
-           public.event_approvers to anon, authenticated';
-end $$;
-
 grant execute on all functions in schema t to anon, authenticated;

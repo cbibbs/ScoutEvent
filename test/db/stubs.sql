@@ -58,20 +58,21 @@ end $$;
 
 create publication supabase_realtime;
 
--- Table privileges. Supabase's default privileges would also hand anon
--- and authenticated every right on tables created later in public;
--- that is deliberately NOT reproduced, so a table the migration creates
--- has only the grants the migration itself writes.
+-- Table privileges. Reproduces Supabase's default privileges on schema
+-- public: anon, authenticated and service_role get ALL on every table,
+-- function and sequence created there later (including table-wide UPDATE
+-- on photos). Cases therefore exercise the migration's own grants and
+-- revokes against the real baseline, and a grant the migration forgot is
+-- not masked by the harness supplying it (design 009 §2b, T2.11).
+-- Must come before any migration runs.
+alter default privileges in schema public
+  grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public
+  grant all on functions to anon, authenticated, service_role;
+alter default privileges in schema public
+  grant all on sequences to anon, authenticated, service_role;
+
 grant usage on schema public, auth, storage, extensions
   to anon, authenticated, service_role;
 grant execute on all functions in schema auth to anon, authenticated, service_role;
 grant execute on all functions in schema storage to anon, authenticated, service_role;
--- Supabase also grants EXECUTE on new public functions to anon,
--- authenticated and service_role by default.
-alter default privileges in schema public grant execute on functions
-  to anon, authenticated, service_role;
-
--- Tables that exist before the migration under test get what Supabase
--- would have given them.
-alter default privileges for role postgres in schema public
-  grant all on tables to service_role;

@@ -53,7 +53,7 @@ select t.eq($q$select count(*) from pg_policies where schemaname='public'
   and tablename='event_approvers' and cmd <> 'SELECT'$q$, '0', 'event_approvers has no write policy');
 
 -- case: T2.2 link row: the owner reads, changes and deletes it
-select t.seed_members(); select t.grant_writes();
+select t.seed_members();
 select t.login('O');
 select t.eq($q$select token from public.event_approver_links where event_id = t.id('E1')$q$, 'tok-e1', 'owner reads own link token');
 select t.eq($q$select count(*) from public.event_approver_links$q$, '1', 'owner sees only their own link, not the other event''s');
@@ -65,7 +65,6 @@ select t.reset();
 select t.eq($q$select count(*) from public.event_approvers$q$, '0', 'memberships went with the link');
 
 -- case: T2.2 link row: an owner cannot create a link on someone else's event
-select t.grant_writes();
 select t.login('O');
 select t.throws($q$insert into public.event_approver_links (event_id, token)
   values (t.id('E2'), 'stolen')$q$, 'row-level security', 'insert on another owner''s event refused');
@@ -84,7 +83,7 @@ select t.reset(); select t.visitor();
 select t.eq($q$select count(*) from public.event_approver_links$q$, '0', 'visitor reads zero rows and does not raise');
 
 -- case: T2.2 link row: approver cannot change or delete it
-select t.seed_members(); select t.grant_writes();
+select t.seed_members();
 select t.login('A', true);
 select t.eq($q$with u as (update public.event_approver_links set place_limit = 20
   where event_id = t.id('E1') returning 1) select count(*) from u$q$, '0', 'approver cannot raise place_limit');
@@ -108,7 +107,7 @@ select t.reset(); select t.visitor();
 select t.eq($q$select count(*) from public.event_approvers$q$, '0', 'visitor reads zero rows and does not raise');
 
 -- case: T2.2 memberships: nobody can write them directly, even with table grants
-select t.seed_members(); select t.grant_writes();
+select t.seed_members();
 select t.login('O');
 select t.throws($q$insert into public.event_approvers (event_id, approver_id)
   values (t.id('E1'), t.id('B'))$q$, 'row-level security', 'owner cannot insert a membership');
@@ -141,9 +140,16 @@ select t.eq($q$with u as (update public.events set uploads_paused = true, photo_
 select t.eq($q$with d as (delete from public.events where slug = 'mine' returning 1) select count(*) from d$q$, '1', 'account deletes own event');
 
 -- case: T2.3 an anonymous session cannot hand an existing event to itself
+-- The update is already stopped by the policy's USING clause, so it does
+-- not exercise the is_anonymous guard. The insert does: organizer_id =
+-- auth.uid() holds, so the guard is the only thing in the way.
 select t.login('X', true);
 select t.eq($q$with u as (update public.events set organizer_id = t.id('X') where id = t.id('E1') returning 1)
   select count(*) from u$q$, '0', 'cannot take over an event');
+select t.throws($q$insert into public.events (organizer_id, name, slug)
+  values (t.id('X'), 'Grabbed', 'grabbed')$q$, 'row-level security', 'anonymous insert naming itself organizer is refused by the guard alone');
+select t.reset();
+select t.eq($q$select count(*) from public.events where slug = 'grabbed'$q$, '0', 'nothing was created');
 
 -- case: T2.3 an approver cannot touch the event row (settings, Stop, delete)
 select t.seed_members();
@@ -241,6 +247,11 @@ select t.eq($q$select status from public.photos where id = t.id('p_pending')$q$,
 
 -- case: T2.6 an approver cannot update photos of other events, nor move one there
 select t.seed_members();
+-- T2.10 now refuses event_id writes at the column grant, before RLS runs.
+-- Re-grant the column inside this rolled-back transaction so the RLS
+-- WITH CHECK is still what this case tests; the grant-level refusal is
+-- pinned by the T2.10 cases.
+grant update (event_id) on public.photos to authenticated;
 select t.login('A', true);
 select t.eq($q$with u as (update public.photos set status = 'rejected'
   where id = t.id('q_pending') returning 1) select count(*) from u$q$, '0', 'cannot decide a photo of another event');
@@ -258,9 +269,15 @@ select t.eq($q$with u as (update public.photos set status = 'rejected' returning
 select t.reset(); select t.login('X', true);
 select t.eq($q$with u as (update public.photos set status = 'rejected' returning 1) select count(*) from u$q$, '0', 'non-member anonymous session');
 select t.reset(); select t.visitor();
-select t.eq($q$with u as (update public.photos set status = 'rejected' returning 1) select count(*) from u$q$, '0', 'visitor');
+-- Changed by T2.10: anon has no update privilege on photos at all, so a
+-- visitor is refused outright rather than matching zero rows.
+select t.throws($q$update public.photos set status = 'rejected'$q$, 'permission denied for table photos', 'visitor');
+select t.reset();
+select t.eq($q$select count(*) from public.photos where status = 'rejected'$q$, '1', 'only the fixture''s own rejected photo');
 
 -- case: T2.7 the owner still reviews and curates their own photos
+-- As above: re-grant event_id here so the RLS WITH CHECK is what is tested.
+grant update (event_id) on public.photos to authenticated;
 select t.login('O');
 select t.eq($q$with u as (update public.photos set status = 'approved', in_slideshow = true
   where event_id = t.id('E1') returning 1) select count(*) from u$q$, '4', 'bulk approve all four');
@@ -289,6 +306,19 @@ select t.seed_members();
 select t.login('A', true);
 select t.eq($q$select count(*) from storage.objects$q$, '0', 'approver reads no storage objects');
 select t.eq($q$with d as (delete from storage.objects where bucket_id = 'photos' returning 1) select count(*) from d$q$, '0', 'approver deletes no storage objects');
+select t.eq($q$with d as (delete from storage.objects where name = t.id('E1')::text || '/p1.jpg' returning 1) select count(*) from d$q$, '0', 'not even one of their event''s');
+select t.reset();
+select t.eq($q$select count(*) from storage.objects$q$, '3', 'all three objects still exist');
+
+-- case: T2.6 the storage DELETE policy itself refuses an approver, even if SELECT would let them see the object
+-- The owner-only SELECT policy normally hides every object from an
+-- approver, which alone makes a delete match nothing. A probe SELECT
+-- policy removes that cover so the DELETE policy is what is tested.
+select t.seed_members();
+create policy t_probe_select on storage.objects for select to authenticated using (true);
+select t.login('A', true);
+select t.eq($q$select count(*) from storage.objects$q$, '3', 'probe: the approver can now see all objects');
+select t.eq($q$with d as (delete from storage.objects where bucket_id = 'photos' returning 1) select count(*) from d$q$, '0', 'approver still deletes no storage objects');
 select t.eq($q$with d as (delete from storage.objects where name = t.id('E1')::text || '/p1.jpg' returning 1) select count(*) from d$q$, '0', 'not even one of their event''s');
 select t.reset();
 select t.eq($q$select count(*) from storage.objects$q$, '3', 'all three objects still exist');
@@ -328,6 +358,10 @@ update public.event_approver_links set place_limit = 1 where event_id = t.id('E1
 insert into public.event_approvers (event_id, approver_id) values (t.id('E1'), t.id('B'));
 select t.visitor();
 select t.eq($q$select places_remaining::text from public.approver_link_preview('tok-e1')$q$, '0', 'floor at zero when over-full');
+select t.eq($q$select string_agg(k, ',' order by k) from (select jsonb_object_keys(to_jsonb(p)) k
+  from public.approver_link_preview('tok-e1') p) s$q$, 'event_name,places_remaining', 'the returned column set is exactly name and count (no token, no event id)');
+select t.eq($q$select string_agg(a, ',' order by a) from pg_proc p, unnest(p.proargnames) a
+  where p.oid = 'public.approver_link_preview(text)'::regprocedure and a <> 'p_token'$q$, 'event_name,places_remaining', 'and the declared output columns are the same two');
 
 -- case: T2.5 function grants: claim and rotate are for authenticated only, preview and can_moderate for both
 select t.ok(has_function_privilege('anon', 'public.approver_link_preview(text)', 'execute'), 'anon previews');
@@ -401,7 +435,7 @@ select t.seed_members();
 select set_config('request.jwt.claims', '{}', true);
 select t.throws($q$select * from public.claim_approver_place('tok-e1')$q$, 'no session', 'empty claims refused');
 select t.visitor();
-select t.throws($q$select * from public.claim_approver_place('tok-e1')$q$, 'permission denied|no session', 'visitor refused');
+select t.throws($q$select * from public.claim_approver_place('tok-e1')$q$, 'permission denied for function claim_approver_place', 'visitor refused by the missing execute grant, not by a session check');
 
 -- case: T2.5 claim: unrecognized token
 select t.seed_members();
@@ -472,10 +506,10 @@ select t.eq($q$select count(*) from public.event_approvers$q$, '1', 'membership 
 
 -- case: T2.5 rotate: a visitor cannot call it
 select t.visitor();
-select t.throws($q$select public.rotate_approver_link(t.id('E1'))$q$, 'permission denied|not the owner', 'visitor refused');
+select t.throws($q$select public.rotate_approver_link(t.id('E1'))$q$, 'permission denied for function rotate_approver_link', 'visitor refused by the missing execute grant, not by the owner check');
 
 -- case: T2.5 stop sharing: the owner deletes the link and the approver loses access at once
-select t.seed_members(); select t.grant_writes();
+select t.seed_members();
 select t.login('O');
 select t.eq($q$with d as (delete from public.event_approver_links where event_id = t.id('E1') returning 1) select count(*) from d$q$, '1', 'link deleted');
 select t.reset(); select t.login('A', true);
@@ -488,3 +522,74 @@ select t.visitor(); select t.scalar('select count(*) from public.photos');
 select t.reset(); select t.login('N'); select t.scalar('select count(*) from public.photos');
 select t.reset(); select t.login('X', true); select t.scalar('select count(*) from public.photos');
 select t.reset(); select t.login('A', true); select t.scalar('select count(*) from public.photos');
+
+-- case: T2.7 the owner restores a rejected photo and removes a shown one from the slideshow
+select t.login('O');
+select t.eq($q$with u as (update public.photos set status = 'pending'
+  where id = t.id('p_rejected') returning 1) select count(*) from u$q$, '1', 'restore a rejected photo');
+select t.eq($q$with u as (update public.photos set in_slideshow = false
+  where id = t.id('p_shown') returning 1) select count(*) from u$q$, '1', 'remove from the slideshow');
+select t.eq($q$with u as (update public.photos set in_slideshow = true
+  where id = t.id('p_hidden') returning 1) select count(*) from u$q$, '1', 'add to the slideshow');
+select t.reset();
+select t.eq($q$select status from public.photos where id = t.id('p_rejected')$q$, 'pending', 'restore persisted');
+select t.eq($q$select in_slideshow::text from public.photos where id = t.id('p_shown')$q$, 'false', 'removal persisted');
+select t.eq($q$select in_slideshow::text from public.photos where id = t.id('p_hidden')$q$, 'true', 'addition persisted');
+
+-- case: T2.10 photos update privileges are column-level: status and in_slideshow for authenticated, nothing for anon
+select t.ok(not has_table_privilege('authenticated', 'public.photos', 'update'), 'no table-wide update for authenticated');
+select t.ok(not has_table_privilege('anon', 'public.photos', 'update'), 'no table-wide update for anon');
+select t.ok(has_column_privilege('authenticated', 'public.photos', 'status', 'update'), 'status updatable');
+select t.ok(has_column_privilege('authenticated', 'public.photos', 'in_slideshow', 'update'), 'in_slideshow updatable');
+select t.ok(not has_column_privilege('anon', 'public.photos', 'status', 'update'), 'anon cannot update status');
+select t.ok(not has_column_privilege('anon', 'public.photos', 'in_slideshow', 'update'), 'anon cannot update in_slideshow');
+select t.eq($q$select count(*) from information_schema.column_privileges
+  where table_schema='public' and table_name='photos' and privilege_type='UPDATE'
+  and grantee in ('anon','authenticated')$q$, '2', 'exactly two (column, role) update grants exist');
+
+-- case: T2.10 a co-approver can set status and in_slideshow on their event's photos
+select t.seed_members();
+select t.login('A', true);
+select t.eq($q$with u as (update public.photos set status = 'approved', in_slideshow = true
+  where id = t.id('p_pending') returning 1) select count(*) from u$q$, '1', 'approve and show');
+select t.eq($q$with u as (update public.photos set status = 'rejected', in_slideshow = false
+  where id = t.id('p_shown') returning 1) select count(*) from u$q$, '1', 'reject and hide');
+select t.reset();
+select t.eq($q$select status || '/' || in_slideshow from public.photos where id = t.id('p_pending')$q$, 'approved/true', 'persisted');
+
+-- case: T2.10 a co-approver cannot set storage_path, uploader_name, created_at, id or event_id, not even to move a photo between two events they hold places on
+select t.seed_members();
+insert into public.event_approvers (event_id, approver_id) values (t.id('E2'), t.id('A'));
+select t.login('A', true);
+select t.throws($q$update public.photos set storage_path = t.id('E1')::text || '/p2.jpg'
+  where id = t.id('p_pending')$q$, 'permission denied for table photos', 'storage_path refused');
+select t.throws($q$update public.photos set uploader_name = 'someone' where id = t.id('p_pending')$q$,
+  'permission denied for table photos', 'uploader_name refused');
+select t.throws($q$update public.photos set created_at = now() where id = t.id('p_pending')$q$,
+  'permission denied for table photos', 'created_at refused');
+select t.throws($q$update public.photos set id = gen_random_uuid() where id = t.id('p_pending')$q$,
+  'permission denied for table photos', 'id refused');
+select t.throws($q$update public.photos set event_id = t.id('E2') where id = t.id('p_pending')$q$,
+  'permission denied for table photos', 'move to another event they hold a place on refused');
+select t.throws($q$update public.photos set status = 'approved', storage_path = 'x' where id = t.id('p_pending')$q$,
+  'permission denied for table photos', 'a permitted column does not carry a forbidden one along');
+select t.reset();
+select t.eq($q$select event_id::text || '|' || storage_path from public.photos where id = t.id('p_pending')$q$,
+  t.id('E1')::text || '|' || t.id('E1')::text || '/p1.jpg', 'row unchanged');
+
+-- case: T2.10 the owner cannot write other photos columns either (intended)
+select t.login('O');
+select t.throws($q$update public.photos set storage_path = 'x' where id = t.id('p_pending')$q$,
+  'permission denied for table photos', 'owner: storage_path refused');
+select t.throws($q$update public.photos set uploader_name = 'x' where id = t.id('p_pending')$q$,
+  'permission denied for table photos', 'owner: uploader_name refused');
+select t.throws($q$update public.photos set event_id = t.id('E1') where id = t.id('p_pending')$q$,
+  'permission denied for table photos', 'owner: event_id refused even to the same value');
+select t.eq($q$with u as (update public.photos set status = 'approved' where id = t.id('p_pending') returning 1)
+  select count(*) from u$q$, '1', 'owner: status still fine');
+
+-- case: T2.10 the column scope does not break submit_photo or anything that reads photos
+select t.login('O');
+select t.eq($q$select count(*) from public.photos where event_id = t.id('E1')$q$, '4', 'owner still reads every column of their photos');
+select t.reset(); select t.visitor();
+select t.eq($q$select count(*) from public.photos where status = 'approved'$q$, '2', 'visitor still reads');

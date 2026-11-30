@@ -59,6 +59,14 @@ alter table public.event_approvers enable row level security;
 grant select on public.event_approver_links to anon, authenticated;
 grant select on public.event_approvers to anon, authenticated;
 
+-- The owner's two direct writes (change place_limit, stop sharing) need
+-- update and delete. Granted explicitly rather than left to Supabase's
+-- default privileges (design §2b, added 2026-11-30); the owner-only policy
+-- below still decides which rows. No insert grant: issuing a link goes
+-- through rotate_approver_link, which runs as its owner. event_approvers
+-- keeps select only.
+grant update, delete on public.event_approver_links to authenticated;
+
 drop policy if exists "owners manage their approver link" on public.event_approver_links;
 create policy "owners manage their approver link"
   on public.event_approver_links for all to authenticated
@@ -103,9 +111,10 @@ create policy "organizers manage their own events"
 -- ---------------------------------------------------------------------
 -- T2.4 can_moderate_event (design §2a)
 --
--- stable, security invoker, NO SET clause, every name schema-qualified, so
--- the planner can inline it into the policy expressions. It works for a
--- co-approver because event_approvers lets a caller read their own row.
+-- stable, security invoker, NO SET clause, every name schema-qualified. It
+-- is not inlined by the planner (design §2a, corrected 2026-11-30): it is
+-- called per row, which is accepted. It works for a co-approver because
+-- event_approvers lets a caller read their own row.
 -- ---------------------------------------------------------------------
 
 create or replace function public.can_moderate_event(p_event_id uuid)
@@ -230,3 +239,21 @@ create policy "organizers update photos on their events"
   to authenticated
   using (public.can_moderate_event(photos.event_id))
   with check (public.can_moderate_event(photos.event_id));
+
+-- ---------------------------------------------------------------------
+-- T2.10 Column scope on photos updates (design §4, corrected 2026-11-30)
+--
+-- A policy limits rows, not columns. Without this a co-approver could
+-- rewrite storage_path, uploader_name, created_at, id or event_id on any
+-- photo of an event they hold a place on. The revoke is required: Supabase
+-- grants table-wide update by default and a column grant adds nothing while
+-- a table grant stands. It binds the owner too; the application only ever
+-- writes status and in_slideshow (src/lib/review/actions.ts), and uploads go
+-- through submit_photo(), which runs as its owner.
+--
+-- Any future feature that writes another photos column through the API must
+-- add that column to this grant, deliberately.
+-- ---------------------------------------------------------------------
+
+revoke update on public.photos from anon, authenticated;
+grant update (status, in_slideshow) on public.photos to authenticated;
