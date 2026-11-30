@@ -10,6 +10,7 @@ import {
   cursorOf,
   fetchPendingPage,
   loadMorePending,
+  mergeLoaded,
   newestPendingCursor,
 } from "./keyset";
 import type { Photo } from "@/lib/supabase/types";
@@ -137,14 +138,46 @@ describe("production paging against a model database (T1.5, fix 3)", () => {
     expect(await countPendingSince(asDb(m.db), "e1", horizon)).toBe(1);
   });
 
-  it("loadMorePending continues after the last held row and never repeats one", async () => {
+  it("loadMorePending returns only the newly fetched rows", async () => {
     const m = createModelDb(mk(10, (i) => `2026-11-30T10:00:0${i}+00:00`));
     const first = await fetchPendingPage(asDb(m.db), { eventId: "e1", limit: 4 });
     if (!first.ok) throw new Error("x");
     const more = await loadMorePending(asDb(m.db), "e1", first.rows, 4);
-    expect(more.ok && more.items.map((x) => x.id)).toEqual([
-      "id-00", "id-01", "id-02", "id-03", "id-04", "id-05", "id-06", "id-07",
-    ]);
+    expect(more.ok && more.rows.map((x) => x.id)).toEqual(["id-04", "id-05", "id-06", "id-07"]);
+  });
+
+  it("a held row removed while the request was in flight does not come back (N1)", async () => {
+    const m = createModelDb(mk(20, (i) => `2026-11-30T10:00:${String(i).padStart(2, "0")}+00:00`));
+    const first = await fetchPendingPage(asDb(m.db), { eventId: "e1", limit: 8 });
+    if (!first.ok) throw new Error("x");
+    let held = first.rows;
+    const pending = loadMorePending(asDb(m.db), "e1", held, 8);
+    // approved while the request is in flight
+    m.table.find((r) => r.id === "id-02")!.status = "approved";
+    held = held.filter((p) => p.id !== "id-02"); // realtime removes it locally
+    const more = await pending;
+    if (!more.ok) throw new Error("x");
+    held = mergeLoaded(held, more.rows);
+    const idsHeld = held.map((p) => p.id);
+    expect(idsHeld).not.toContain("id-02");
+    expect(idsHeld).toEqual(
+      ["id-00", "id-01", "id-03", "id-04", "id-05", "id-06", "id-07", "id-08", "id-09", "id-10", "id-11", "id-12", "id-13", "id-14", "id-15"],
+    );
+  });
+
+  it("a later load more continues past the real last row, even if the last request added nothing", async () => {
+    const m = createModelDb(mk(8, (i) => `2026-11-30T10:00:0${i}+00:00`));
+    const first = await fetchPendingPage(asDb(m.db), { eventId: "e1", limit: 8 });
+    if (!first.ok) throw new Error("x");
+    let held = first.rows.filter((p) => p.id !== "id-03");
+    const empty = await loadMorePending(asDb(m.db), "e1", first.rows, 8);
+    if (!empty.ok) throw new Error("x");
+    held = mergeLoaded(held, empty.rows);
+    expect(held.map((p) => p.id)).not.toContain("id-03");
+    // new uploads arrive; the next page must still find them
+    m.table.push({ id: "id-20", event_id: "e1", status: "pending", in_slideshow: false, created_at: "2026-11-30T11:00:00+00:00" });
+    const next = await loadMorePending(asDb(m.db), "e1", held, 8);
+    expect(next.ok && next.rows.map((p) => p.id)).toEqual(["id-20"]);
   });
   it("loadMorePending leaves the held list alone on failure", async () => {
     const m = createModelDb(mk(3, (i) => `2026-11-30T10:00:0${i}+00:00`), { failReads: true });

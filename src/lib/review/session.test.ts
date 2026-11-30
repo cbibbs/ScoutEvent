@@ -4,6 +4,7 @@ import {
   applyToTally,
   arrivalsText,
   classifyChange,
+  dropFromTally,
   emptyTally,
   tallyView,
   type TallyState,
@@ -190,6 +191,22 @@ describe("tally counts photos, not presses (fix 6)", () => {
     let t = act(emptyTally(), "skip", "a");
     t = act(t, "approve", "a", "alreadyDecided");
     expect(tallyView(t)).toEqual({ approved: 0, rejected: 0, skipped: 0 });
+  });
+});
+
+describe("a skipped photo decided elsewhere leaves the tally (fix 6)", () => {
+  it("dropFromTally removes dropped ids from the skipped count", () => {
+    let t = emptyTally();
+    for (const id of ["a", "b", "c"]) t = applyToTally(t, { kind: "skip", photoId: id, outcome: "applied" });
+    t = dropFromTally(t, ["a"]);
+    expect(tallyView(t).skipped).toBe(2);
+  });
+});
+
+describe("progress with an unknown total", () => {
+  it("is unknown, not 100%, when the batch total could not be read", () => {
+    expect(progressFigures({ batchTotal: null, remaining: null })).toEqual({ remaining: null, pct: 0 });
+    expect(progressFigures({ batchTotal: 10, remaining: null })).toEqual({ remaining: null, pct: 0 });
   });
 });
 

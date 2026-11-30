@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bulkPlan, planAction } from "./actions";
+import { bulkPlan, planAction, selectionAfterBulk } from "./actions";
 import type { Photo } from "@/lib/supabase/types";
 
 const ph = (id: string, status: Photo["status"], in_slideshow = false) =>
@@ -50,5 +50,15 @@ describe("bulkPlan", () => {
   });
   it("is empty for an empty selection", () => {
     expect(bulkPlan("approve", new Set(), pool).ids).toEqual([]);
+  });
+});
+
+describe("selectionAfterBulk", () => {
+  const sel = new Set(["a", "b"]);
+  it("keeps the selection when the action errored, so a retry is one click", () => {
+    expect(selectionAfterBulk(sel, "error")).toBe(sel);
+  });
+  it("clears it after success or partial refusal", () => {
+    expect(selectionAfterBulk(sel, "done").size).toBe(0);
   });
 });
