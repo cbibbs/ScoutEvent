@@ -39,7 +39,10 @@ month. **Phase 1 live Fri 2026-12-11. Phase 2 live, then T0.1, by Fri
 cutoff Wed 2027-01-20. T6.3 at the staff-weekend dry run** (*assumed*
 2027-01-23/24). Missing the cutoff means S1 runs on the organizer's
 fallback (Feature 008 §15i, Q3) and this feature goes live for S2 by
-2027-02-26.
+2027-02-26. **Fallback decided 2026-11-30:** the owner's account,
+signed in on one or two owner-controlled devices held by named staff.
+Those devices also carry stop, delete and settings, so they stay with
+trusted people.
 
 ## Phase 0 — Prerequisites that are not code
 

@@ -69,6 +69,16 @@ taps, without creating an account.
   blocking the other selected files.
 - WHEN a photo is uploaded, THE SYSTEM SHALL compress/resize it in the
   guest's browser before transfer, to conserve storage and bandwidth.
+- *(Added 2026-11-30 by Feature 008 US-27.)* THE SYSTEM SHALL offer, on
+  the guest upload page, a link to that event's live slideshow. The
+  link existed in the product with no requirement behind it. It was
+  decided **Keep** for the Wood Badge course: the room's screen is the
+  main slideshow, and the plan is Supabase Pro, so phone viewers cost
+  nothing that matters (Feature 008 §6, §15i Q2). Every guest who opens
+  it becomes a continuously fetching viewer. On a free-plan event with
+  many phones, that link is the largest term in the egress budget
+  (Feature 008 §2e). Revisit this criterion before any such event
+  rather than inheriting it.
 
 ### US-4: Moderation (optional per event)
 

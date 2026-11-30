@@ -294,9 +294,14 @@ event's display copies depend on, which is §5's "the one that breaks an
 event". So this arrangement is safe **only while the project is on a
 paid plan**, and it must **fail closed** otherwise:
 
-- an **operator-set originals budget** (bytes), **defaulting to
-  closed**, checked server-side before an original is accepted, not
-  only when it is recorded;
+- an **operator-set originals budget**, defaulting to closed, checked
+  server-side before an original is accepted, not only when it is
+  recorded. **It is a byte ceiling, not an on/off flag** (clarified
+  2026-11-30). The check compares the bytes already stored in the
+  bucket with the budget, so a small value can safely be opened on
+  the free plan for a pre-upgrade test (Feature 008 §15k). Overshoot is
+  bounded by the uploads in flight times the bucket's per-object
+  limit;
 - opened when the project is upgraded and closed before it is
   downgraded (Feature 008 §11e). After the course, Archive mode on the
   free plan therefore refuses originals instead of filling the bucket.
@@ -308,7 +313,8 @@ critical path. For the write side, the recommendation is an RLS INSERT
 policy on that bucket, the same shape as the display copies', calling a
 `security definer` predicate. Its conditions: the event in the first
 path segment exists, its `photo_quality` is `archive`, its window is
-open, it is not paused, and the budget is open. The bucket gets its own
+open, it is not paused, and the bytes already stored in the bucket are
+under the budget. The bucket gets its own
 `file_size_limit` and allowed MIME types. That needs no route handler
 (principle 5), and it inherits Feature 007's residual byte-level risk
 (objects written without rows inside an open window), bounded per
@@ -320,8 +326,10 @@ endpoint for no gain. `attach_photo_original()` and its three guards
 **What this does not settle:** R2 remains the **only** way to keep
 originals on the free plan. This section's original design stands for
 that case. It is deferred for future free-plan events, not deleted, and
-T0.1 still gates it. It is also the free branch of Feature 008's plan
-for the course (§15c there).
+T0.1 still gates it. It was also the free branch of Feature 008's
+plan for the course (§15c there), **which was rejected on 2026-11-30
+when Pro was decided** (`CONSTITUTION.md` row 7). The course builds
+the private Supabase bucket.
 
 **The "cut Archive mode" fallback above is void for the course.**
 Cutting is ruled out by the director's requirement. "Do not fall back

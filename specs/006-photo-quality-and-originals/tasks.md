@@ -32,7 +32,10 @@ and where they live depends on the plan** (design §1a, "on a paid
 plan"; Feature 008 §15c). The course needs Archive mode live for both
 of its events from 2027-02-05, and **cutting it is no longer an
 option**. Which store gets built is decided by the plan decision
-(Feature 008 §11c, by 2026-12-11 at the latest):
+(Feature 008 §11c, by 2026-12-11 at the latest).
+**Decided 2026-11-30: Pro** (`CONSTITUTION.md` row 7). **Build Phase
+3P.** The R2 bullet below describes the rejected branch, and Phase 0,
+T3.2 and T4.3 are not built for the course:
 
 - **Pro:** originals go to a **private Supabase bucket** (Phase 3P
   below). Phase 0 and T3.2 (R2 setup and the signing endpoint) are not
@@ -71,7 +74,9 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
       **Amended 2026-11-30.** "Cuts Archive mode" is no longer available
       for the course (design §1a, "on a paid plan"). **Due Fri
       2026-12-11 if the free branch is still in contention** (Feature
-      008 T5.10). It is moot if Pro is decided first. If the answer is
+      008 T5.10). It is moot if Pro is decided first. **Moot for the
+      course: Pro decided 2026-11-30.** It still gates R2 for any
+      future free-plan event. If the answer is
       "bills past 10 GB", the free branch proceeds only on the owner's
       recorded principle-4 decision accepting it, bounded by T4.3's
       ceiling at ~8.5 GB and by billing alerts. Otherwise the course
@@ -221,17 +226,30 @@ course (design §1a, "on a paid plan").
       `file_size_limit` and allowed MIME types. Idempotent, like every
       migration here (`PROJECT.md`). It ships through the push-to-`main`
       pipeline.
-- [ ] T3P.2 **Originals budget**: an operator-set value, default closed,
-      not writable by `anon` or `authenticated`, and readable by the
-      write predicate below. Opened at the Pro upgrade (Feature 008
-      T5.9), closed before the downgrade (Feature 008 T7.3).
+- [ ] T3P.2 **Originals budget: a byte ceiling, not a flag.** It is an
+      operator-set number of bytes, default 0 (closed), not writable by
+      `anon` or `authenticated`, and readable by the write predicate
+      below. *Clarified 2026-11-30:* only a byte ceiling protects the
+      shared 1 GB while a small value is open on the free plan.
+      Lifecycle for the course (Feature 008 §15k): **a small value
+      (min(150 MB, 700 MB − baseline)) on the free plan for the
+      pre-upgrade test (Feature 008 T6.9), back to 0 by 2027-01-20,
+      ~12 GB right after the upgrade on 01-22 (T5.9), and 0 before the
+      downgrade (T7.3).**
 - [ ] T3P.3 INSERT policy on `storage.objects` for `bucket_id =
       'originals'`, `to anon, authenticated`. It calls a `security
       definer` predicate: the event in the first path segment exists,
-      is `archive`, its window is open, it is not paused, and the budget
-      is open. Exercise a refusal for each condition against the live
+      is `archive`, its window is open, it is not paused, and **the
+      bytes already stored in `originals`, summed from the objects' own
+      metadata so that orphans count, are below the budget**. The
+      incoming object's size is assumed not to be visible to the
+      policy (Feature 008 §15d, A16), so the cap can be overshot by at
+      most (uploads in flight) × (the bucket's per-object limit). Keep
+      that limit modest (~25 MB, under the free plan's single-upload
+      cap, A15). Exercise a refusal for each condition against the live
       project (PROJECT.md, Access control rule 4: a policy's text is
-      not evidence).
+      not evidence). On the free plan before the upgrade, this is
+      Feature 008 T6.9.
 - [ ] T3P.4 SELECT and DELETE policies for `originals`: **owner identity
       match only** (`organizer_id = auth.uid()`, as `20261005000000`),
       never `can_moderate_event()`. Verify that a co-approver session

@@ -22,10 +22,10 @@ carried:
 |---|---|
 | Session 1 (**S1**) | Fri 2027-02-05 to Sun 2027-02-07 |
 | Session 2 (**S2**) | Fri 2027-03-05 to Sun 2027-03-07, 26 days after S1 ends |
-| People viewing the slideshow | 50-80. **Whether they watch the room's screen or open it on their own phones is not known.** Earlier revisions of this feature read the figure as phones (design §2b), and that reading is an assumption. See design §15i, Q2 |
-| Photos across the course | 1500+, both sessions together |
+| People viewing the slideshow | 50-80. **The room's screen is the main slideshow** (organizer, 2026-11-30, design §15i Q2). The guest page keeps its link for anyone who wants it on their phone. Earlier revisions of this feature read the 50-80 as phone viewers (design §2b). That reading was never confirmed, and it is now superseded |
+| Photos across the course | 1500+, both sessions together. **Plan for about 1,100 per event** (organizer, 2026-11-30, Q5) |
 | People able to review photos | 2-4, working concurrently from their own devices, often during presentations they have already heard |
-| Retention needed after the course | "Two weeks after the event". The organizer bulk-downloads to their own storage first. **With two events, whether that means after each event or after the course is open** (design §15i, Q1). Until it is answered the plan assumes after the course, **about 2027-03-21 (R)**, so S1's photographs are held about six weeks |
+| Retention needed after the course | **Two weeks after the course, about 2027-03-21 (R), for both events** (organizer, 2026-11-30, Q1; "after each event" was rejected). The organizer bulk-downloads to their own storage first. S1's photographs are held about six weeks |
 | Events in the app | **Two, one per session.** Decided by the organizer 2026-11-30 (US-40; design §15b) |
 | Full-resolution originals | **Required.** The course director asked, and the organizer decided 2026-11-30 (US-30; design §15c). No photographs exist yet that would need one |
 | Audience | Adult leaders. Photographs of minors are not the primary concern here |
@@ -44,7 +44,8 @@ have test numbers." So the job here is to **produce the numbers that
 decide it** — not to assume an answer in either direction, and not to
 discover the answer during the course. No test numbers existed by the
 gate. On 2026-11-30 the organizer asked to see the plan both ways
-before deciding (US-24, design §11 and §15).
+before deciding (US-24, design §11 and §15). **Then, the same day, they
+decided: Pro, upgrading on Fri 2027-01-22** (design §15j).
 
 Two things make getting this wrong expensive rather than merely
 annoying:
@@ -127,6 +128,10 @@ is still actionable.
   derives. **Amended:** IF the owner extends the date, THE PROJECT SHALL
   record the extension, the new date and its reason as the owner's
   decision, and SHALL apply this criterion at the new date.
+  **Decided 2026-11-30, inside the extension:** the paid plan, from
+  Fri 2027-01-22 until the deletion after R. The reasoning, what was
+  rejected, and the risk accepted are in design §15j and
+  `CONSTITUTION.md` row 7.
 - THE PROJECT SHALL present the decision as two complete branches.
   Each branch states what must be built or done before each session
   and by when, what it costs, and **what the paid plan does not fix**,
@@ -318,7 +323,8 @@ weeks afterwards.
   drops or they leave the page early, THE SYSTEM SHALL still keep the
   photograph and let it reach review and the screen exactly as it
   would otherwise (Feature 006 US-19). Originals are therefore kept
-  **on a best-effort basis per photograph**. THE PROJECT SHALL measure
+  **on a best-effort basis per photograph**. *(Accepted by the organizer
+  2026-11-30, Q6.)* THE PROJECT SHALL measure
   how many photographs actually got an original at the dry run and at
   session 1, and SHALL report that figure to the organizer instead of
   implying every photograph has one.
@@ -425,10 +431,9 @@ later, what they did at the end of session 1.
   show session 2's photographs, not begin with session 1's.
 - THE PROJECT SHALL hold every photograph from both sessions, display
   copies and originals, until its retention window closes. It SHALL
-  size storage for whatever is held at once. *Whether session 1's
-  window closes two weeks after session 1 or two weeks after the course
-  is an open question for the organizer (design §15i, Q1). Until it is
-  answered, the plan assumes the later.*
+  size storage for whatever is held at once. **Both events are held until
+  two weeks after the course, about 2027-03-21** (organizer, 2026-11-30,
+  design §15i Q1).
 - WHERE the service suspends a project that has been idle, THE PROJECT
   SHALL either prevent suspension across the 26-day gap or name the
   person and the dates on which the system is checked and, if needed,

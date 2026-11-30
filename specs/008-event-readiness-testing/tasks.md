@@ -14,8 +14,9 @@ specs (design §14).
 
 **S1** = session 1, Fri 2027-02-05 to Sun 02-07 (event 1). **S2** =
 session 2, Fri 2027-03-05 to Sun 03-07 (event 2). **R** = end of
-retention, ~2027-03-21 (*assumption A-ret*, design §15d). Older text
-below says **E**: read it as S1's first day.
+retention, ~2027-03-21, two weeks after the course for both events
+(decided 2026-11-30, design §15i Q1). Older text below says **E**:
+read it as S1's first day.
 
 - [x] **T-0 Confirm the actual course dates before anything below is
       scheduled.** Every date in this file is derived from E and moves
@@ -42,6 +43,12 @@ git history. **The plan is design §15**: the calendar is §15e, and each
 item's tier and date per branch is §15f. The tasks below carry a
 **[Pro]**, **[Free]** or **[both]** tag where the branch matters, and
 the date by which they must be done.
+
+> **Decided 2026-11-30: Pro, upgrading Fri 2027-01-22** (design §15j;
+> `CONSTITUTION.md` row 7). **Every task tagged [Free] is not done for
+> this course.** Each stays unticked, as the record of the rejected
+> branch. The organizer answered Q1-Q7 the same day (design §15i). Q8,
+> the staff weekend's date, is still open.
 
 ## Phase 0 — Answer from documentation, not by experiment (US-25)
 
@@ -189,7 +196,8 @@ T2.2-T2.5 are free-branch tasks, conditional on Q2.
       §2 and §3 is denominated in this. Replace the 0.4 MB placeholder
       in design §2b with the measured figure and re-derive the tables.
       **Re-scoped: [Free] Cannot run without (C9); [Pro] Comfortable.
-      By 2026-12-11.** Measure from production's own objects with the
+      By 2026-12-11.** *Since 2026-11-30, a **prerequisite of T6.9** on
+      Pro: the free-plan pre-test sizes its budget from B.* Measure from production's own objects with the
       README's orphan query plus a `sum()` and `avg()` over
       `metadata->>'size'`. Record the **baseline B**: total bytes
       already in the bucket, orphans included, before cleanup and after.
@@ -345,7 +353,9 @@ numbers against thresholds". It is a choice between the two complete
 branches in design §15f, made by the owner with §15j's recommendation
 in front of them.
 
-- [ ] T5.1 Assemble the projections: E₀ (origin egress), E_c (cached
+**Decided 2026-11-30: Pro, upgrading Fri 2027-01-22** (design §15j).
+
+- [x] T5.1 Assemble the projections: E₀ (origin egress), E_c (cached
       egress), S (peak storage), C (peak realtime units), and the
       moderation sentence from T4.2. Show the arithmetic from the
       measured inputs, not from design §2b's placeholders.
@@ -355,6 +365,10 @@ in front of them.
       organizer's answers to §15i and with T0.7 (billing periods). On
       the free branch, add T2.1's B and s, the per-event limits they
       imply (§3a), and T0.1's answer. **By the decision date.**
+      **Done 2026-11-30 as re-scoped:** the two branches were put to the
+      organizer, who decided from them. Ticked for that alone. No
+      measured projection exists, and the original wording of this
+      task was never met.
 - [ ] T5.2 Apply design §11b's six criteria and record which, if any,
       fire. A criterion that fires decides the answer; none firing
       means the free path.
@@ -363,7 +377,10 @@ in front of them.
       design §15g's capacity and §15c's R2 conditions. Criteria 1-5 can
       only be evaluated on the free branch's narrower basis (Q2, T2.1,
       T0.1).
-- [ ] T5.3 **Record the decision** — in `specs/PROJECT.md` and in
+      **Not done, and superseded.** The owner decided Pro on the
+      branches (§15j), so criteria 1-5 were never evaluated against
+      anything. Left unticked so nobody reads them as passed or failed.
+- [x] T5.3 **Record the decision** — in `specs/PROJECT.md` and in
       `CONSTITUTION.md`'s open-decision table (row 7, added by this
       feature), with the numbers it rests on and the date.
       `CONSTITUTION.md` principle 4 requires a *recorded* decision for
@@ -373,7 +390,14 @@ in front of them.
       the months and the expected cost (design §11e) and the spend-cap
       choice. On the free branch, also record the R2 billing decision
       (T5.10).
-- [ ] T5.4 **Decide the slideshow link** (design §6, US-27): Keep or
+      **Recorded 2026-11-30** in `CONSTITUTION.md` row 7 (struck through
+      as decided), `specs/PROJECT.md` (the Pro row), and design §15j,
+      with the date, months, cost range, reasoning, rejected
+      alternatives and accepted risk. There are no measured numbers to
+      rest on, and the record says so. **Still to record at the
+      upgrade:** the spend-cap setting and whether billing proved
+      prorated (T5.9).
+- [x] T5.4 **Decide the slideshow link** (design §6, US-27): Keep or
       Remove. Not a per-event setting. Write the resulting behaviour as
       a requirement in whichever spec implements it — today it exists
       in the product with no requirement behind it at all
@@ -381,6 +405,9 @@ in front of them.
       **Turns on Q2** (design §6, re-planned). Pro: Keep, and write the
       requirement. Free: Remove, unless T2.2 says otherwise. **By
       2026-12-11.** The code change, if any, is live by 2027-01-15.
+      **Decided 2026-11-30: Keep** (Q2: the room screen is the main
+      slideshow, and the link stays on Pro). The requirement is written
+      as Feature 001 US-3's last criterion. No code change.
 - [x] T5.5 Decide whether the course needs full-resolution originals
       (design §8b). If yes, Feature 006 Phases 0 and 3 must ship before
       the course and that is gated on Feature 006 T0.1 — escalate it
@@ -396,7 +423,8 @@ in front of them.
 - [ ] T5.6 Put payment details on file **whichever way T5.2 goes**
       (design §11d). This costs nothing and is the difference between a
       five-minute and a one-hour recovery at 9pm on a Saturday.
-      **[both] by 2026-12-11.**
+      **[both] by 2026-12-11.** On Pro it is what the upgrade on 01-22
+      needs.
 - [ ] T5.7 If the free path is chosen: write the monitoring regime into
       the run book — which meters, read morning and evening by a named
       person, and the pre-agreed 60%-by-midpoint upgrade trigger
@@ -415,12 +443,16 @@ in front of them.
       and its originals path then has about a week of slack. Record at
       the decision whether the owner accepts that. If not, criterion 6
       fires.
-- [ ] T5.9 **[Pro] Upgrade, no later than the day before the staff
-      weekend** (*assumption A12*: Fri 2027-01-22), and **open the
-      originals budget** (design §15c). Before upgrading: confirm
-      proration (A6), delete any second project (A13), and set the
-      spend cap on (design §11e). After upgrading: confirm the plan
-      shows Pro and the guest page and slideshow serve.
+- [ ] T5.9 **[Pro] Upgrade on Fri 2027-01-22** (the organizer's
+      decided date; design §15j). Before upgrading: confirm proration
+      (A6), delete any second project (A13), set the spend cap on, and
+      record both (design §11e). Check that the budget is closed and the
+      `originals` bucket is empty after T6.9. After upgrading: confirm
+      the plan shows Pro, the guest page and slideshow serve, and then
+      **raise the originals budget to the course figure, ~12 GB** (2 ×
+      ~1,100 × up to 5 MB; design §15k). If the staff weekend turns out
+      to be before 01-22 (Q8), the date does not move by itself. Put
+      design §15i Q8's consequence to the organizer.
 - [ ] T5.10 **[Free] R2's billing terms, by 2026-12-11.** Feature 006
       T0.1 answered from Cloudflare's documentation, and the answer
       recorded there. If R2 needs a payment method and bills past 10 GB
@@ -473,6 +505,9 @@ in front of them.
       Q3's fallback (b) is chosen, schedule the extra owner sign-ins on
       staff devices for the afternoon before each session, at two per
       hour, each requested and opened on its own device (design §12b).
+      **Q3 decided 2026-11-30: fallback (b)**, the owner's account on
+      one or two owner-controlled devices held by named staff. If it is
+      invoked, the sign-ins above are part of the day before.
 - [ ] T6.2 ~~Dry run, 2027-01-08 (E−4w)~~ **[both] Dry run at the staff
       weekend before S1, ending no later than Sun 2027-01-24**
       (requirements US-31; *assumption A12* until the organizer gives
@@ -522,10 +557,16 @@ in front of them.
         link. The course laptop opens event 2's slideshow at S2−1.
         Nothing is pressed at the end of S1 (design §15b). Event 1's
         reviewer link is withdrawn once its queue is empty.
+      - **Upload windows** (Q7, decided): event 1 from the morning of
+        Fri 02-05 to **Mon 02-08 12:00**; event 2 from the morning of
+        Fri 03-05 to **Mon 03-08 12:00**. They close on their own.
       - **Photo limits** per event from design §3a. "1800" is retired.
-        On Pro, about 1,100 per event. On Free, from B and s.
-      - **Originals.** Archive mode on for both events. The originals
-        budget is opened at upgrade and closed before downgrade (Pro).
+        **About 1,100 per event** (Q5, decided).
+      - **Originals.** Archive mode on for both events. **The budget's
+        life:** closed by default; **small on the free plan for the
+        pre-test (T6.9), closed again by Wed 01-20**; raised to ~12 GB
+        right after the upgrade on Fri 01-22 (T5.9); closed before the
+        downgrade on Mon 03-22 (T7.3).
         The R2 storage figure is read with the meters (Free). Deleting
         a photograph must take its original. The dashboard fallback
         exists for each store.
@@ -538,8 +579,15 @@ in front of them.
       - **Retention and downgrade.** Retrieve, verify, then delete
         objects in every store, then the event. Downgrade only after
         storage reads under 1 GB (Pro).
-      - **Q3's fallback**, written out in full, in case Feature 009 is
-        not live or fails on the day.
+      - **The decided multi-approver fallback** (Q3), written out in
+        full, in case Feature 009 is not live or fails on the day: the
+        owner's account signed in on one or two owner-controlled
+        devices, held by named staff. **Those devices carry stop,
+        delete and settings too, so they stay with trusted people, and
+        only the owner deletes or stops uploads.** Sign-ins happen the
+        afternoon before (T6.1).
+      - **The owner is on site throughout both sessions** (Q4,
+        decided). Every owner-only control assumes that.
       - **The per-event meter trigger** (Free; design §11d).
 - [ ] T6.5 **E−7 days (2027-01-29)**: wake the project; confirm the
       guest page, slideshow and sign-in all serve.
@@ -576,11 +624,15 @@ in front of them.
          - **keep the page open until it says the upload is done.**
            That is when the original has finished (D2, Q6);
          - whether to watch the room screen or open the slideshow on
-           your own phone (Q2's answer);
+           your own phone. *Decided (Q2): the room screen is the
+           slideshow, and the link on the upload page also opens it on
+           a phone for anyone who wants it;*
          - that **full-resolution copies are kept**, who receives them
-           (the organizer), and when they are deleted (Q1's answer).
+           (the organizer), and when they are deleted: *about two weeks
+           after the course, ~2027-03-21 (Q1, decided)*.
            People should know this before they upload (principle 2);
-         - when uploads open and close (Q7).
+         - when uploads open and close: *from the session's start
+           until noon on the following Monday (Q7, decided)*.
       2. **Staff test steps, by role, each tied to a proof in design
          §12c and saying what to write down:**
          - *Everyone, acting as participants:* scan from a few steps
@@ -596,7 +648,8 @@ in front of them.
            window, which costs a place). Then run Feature 009 T6.3's
            four steps together at the organizer's signal, and record
            seconds per photograph (D4). If Feature 009 is not live,
-           Q3's fallback steps go here instead.
+           the steps for the decided fallback go here instead: named
+           staff review on the owner-signed-in devices (Q3).
          - *The organizer only, not on the staff sheet but in the same
            running order:* Stop and Resume with the TV in view, raise
            the limit, delete a junk photograph and confirm its original
@@ -610,6 +663,41 @@ in front of them.
       4. **About the test photographs:** they are of staff, they stay in
          the dry-run event, and they are deleted the following week
          (D10).
+- [ ] T6.9 **[Pro] Free-plan production pre-test of originals capture,
+      before the upgrade** (design §15k; added 2026-11-30 after the Pro
+      decision). Its purpose is to make the staff-weekend dry run the
+      **second** production test of the capture path rather than its
+      first, without moving the 01-22 upgrade. It is also the only way
+      §15f's C8 can be verified as *working* rather than only as
+      *refusing* before the cutoff.
+      **Preconditions:** T2.1's baseline B known and orphans cleared (by
+      2026-12-11). Feature 006 Phase 3P live with a **byte** budget
+      (T3P.2-T3P.3 as amended). T3.6 and T3.7 (deleting originals)
+      live.
+      **Window:** from the originals store going live (target on or
+      before Fri 2027-01-15) until **Wed 2027-01-20**. If the store goes
+      live only at the cutoff, this task cannot run. Say so here, and
+      design §15j's accepted consequence applies as stated.
+      **Steps, by the owner, recording each result here:**
+      1. Set the budget to **min(150 MB, 700 MB − B)**.
+      2. Create a test event: Archive on, moderation on, window open
+         only while testing.
+      3. Upload ~20-30 photographs from the owner's own phones, an
+         iPhone and an Android if possible. Include two closed early.
+         Record each original's size and format (A10).
+      4. Confirm each original arrived and opens through the owner's
+         signed download (Feature 006 T3P.6).
+      5. Fill to the cap. Confirm the next upload still succeeds as a
+         photograph, with no original (T3P.7).
+      6. Delete several photographs in the app. Confirm their originals
+         are gone, by the authenticated check (T3.6, T3.7).
+      7. If Feature 009 is live, confirm a co-approver can neither read
+         nor delete an original (T3P.4).
+      8. **By Wed 01-20:** delete every test photograph, confirm in the
+         dashboard that the `originals` bucket is empty, delete the
+         test event, and **set the budget closed**.
+      Not covered, and still first met at the dry run: the venue
+      network, many phones at once, and staff's own phones.
 
 ## Phase 6b — Between the sessions (US-40, US-30)
 
@@ -631,9 +719,7 @@ gets set up. Design §15b and §12a-i.
       02-12, live by Fri 02-26, and **exercised on event 1's real
       photographs and originals by Thu 03-04**. Verify the file counts
       against the event, and that originals open at full resolution.
-      If Q1 makes retention per event: live by Wed 02-17, event 1
-      verified on the organizer's storage by Fri 02-19, and event 1
-      deleted by Sun 02-21 (T7.2's order).
+      *(The per-event alternative was rejected in Q1, 2026-11-30.)*
 - [ ] T6b.4 **[Free] Named wake checks, Mon 02-15 and Mon 02-22**
       (design §12a-i). Record each date and what the dashboard showed.
 - [ ] T6b.5 **[both] S1's fixes, and anything moved to S2, live by Fri
@@ -641,7 +727,8 @@ gets set up. Design §15b and §12a-i.
       includes Feature 009 if it slipped (design §15g). **S2 freeze Mon
       2027-03-01.**
 - [ ] T6b.6 **[both] S2−7, Fri 2027-02-26.** Wake and serving check.
-      **Event 2 created**: window covering S2 plus Q7's grace,
+      **Event 2 created**: window from the morning of Fri 03-05 to
+      Mon 03-08 12:00 (Q7),
       moderation on, Archive on, the interval set. On Free, event 2's
       photo limit is recomputed from event 1's actual use (design §3a).
 - [ ] T6b.7 **[both] S2−1, Thu 2027-03-04.** Event 2 configured exactly
@@ -654,9 +741,8 @@ gets set up. Design §15b and §12a-i.
 
 ## Phase 7 — After the course (US-30)
 
-*Dates re-derived 2026-11-30 under assumption A-ret (both events held
-until R). If Q1 makes retention per event, event 1's steps happen in
-T6b.3 instead.*
+*Dates re-derived 2026-11-30. Both events are held until R ≈
+2027-03-21, as the organizer decided (Q1).*
 
 - [ ] T7.1 Bulk download of the whole event, verified against the
       photograph count, onto the organizer's own storage. **Before any
@@ -705,16 +791,18 @@ verified by the organizer**, not when it is merged. IDs match §15f.
       never before its guard is live (F009 T0.1, Phase 2). **[both]
       live 2026-12-18.**
 - [ ] C6 Feature 009 Phases 3-5, verified (F009 Phases 3-6). **[both]
-      target 2027-01-15, cutoff 01-20.** Missed: S1 on Q3's fallback,
+      target 2027-01-15, cutoff 01-20.** Missed: S1 on the decided
+      fallback (Q3: owner's account on one or two owner-controlled
+      devices held by named staff),
       F009 live for S2 by 02-26.
 - [ ] C7 Originals capture, store-agnostic, **including deletion of
       originals** (F006 Phases 1 and 3, as amended). **[both] target
       2026-12-18, cutoff 2027-01-20. Cannot slip.**
 - [ ] C8 **[Pro]** Originals in a private Supabase bucket (F006 Phase 3P).
       Target 01-15, cutoff 01-20.
-- [ ] C8F **[Free]** Originals in R2 (F006 Phases 0, 3, T4.3). Target
+- [ ] C8F **[Free] Not built: Pro decided 2026-11-30.** Originals in R2 (F006 Phases 0, 3, T4.3). Target
       01-15, cutoff 01-20. Needs T5.10 first.
-- [ ] K3 **[Free]** Keep-alive (new small spec; F001 §7's deferred item).
+- [ ] K3 **[Free] Not built: Pro decided 2026-11-30.** Keep-alive (new small spec; F001 §7's deferred item).
       Live 12-18 if decided by 12-04, else 01-15.
 - [ ] K4 Select-all and a larger review page (new spec, design §5b).
       Specced by 12-04. **[Pro] live 01-15; [Free] live 02-26.**
@@ -722,7 +810,7 @@ verified by the organizer**, not when it is merged. IDs match §15f.
       [Free] 02-26.**
 - [ ] K6 Review queue preloads the next photograph (new spec, design §5a).
       **[Pro] 01-15; [Free] 02-26.**
-- [ ] C11 **[Free]** Guest-page slideshow link removed, if Q2 and T5.4 say
+- [ ] C11 **[Free] Not built: Pro decided, and Q2 keeps the link.** Guest-page slideshow link removed, if Q2 and T5.4 say
       so. Live 01-15.
 - [ ] W1 Bulk download, originals included (new spec; T6b.3). Live
       02-26.

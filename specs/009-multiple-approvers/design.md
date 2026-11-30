@@ -1079,7 +1079,7 @@ this feature shrinks.
 > | Phase 2 migration live, **then** anonymous sign-ins on | Fri 2026-12-18 | The setting must never be on before the `is_anonymous` guard is (§1e(1); tasks T0.1) |
 > | Phases 3-5 live and verified | target Fri 2027-01-15, **cutoff Wed 2027-01-20** | The build cutoff for the staff-weekend dry run (Feature 008 §12c) |
 > | T6.3, four reviewers | the staff weekend, *assumed* 2027-01-23/24 | The first time four people and four devices are in a room |
-> | Missed cutoff | S1 runs on the organizer's chosen fallback; this feature goes live for S2 by 2027-02-26 | Feature 008 §15i, Q3 |
+> | Missed cutoff | S1 runs on the fallback the organizer decided on 2026-11-30: the owner's account signed in on one or two owner-controlled devices held by named staff (those devices also carry stop, delete and settings, so they stay with trusted people). This feature goes live for S2 by 2027-02-26 | Feature 008 §15i, Q3 |
 >
 > **Two sessions run as two events** (Feature 008 §15b). That means
 > **two approver links**: staff claim a place on event 2's link at S2.
