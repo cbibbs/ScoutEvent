@@ -1,0 +1,120 @@
+-- Test helpers, schema t. Everything here is plpgsql so it can be
+-- created before the tables it mentions exist (the red phase).
+
+create schema if not exists t;
+grant usage on schema t to anon, authenticated;
+
+-- Fixed ids so cases read like prose.
+--  users:  O owner of E1 (account)     O2 owner of E2 (account)
+--          N  account, no membership   A, B, C anonymous sessions
+--          X  anonymous, no membership
+--  events: E1 (owner O), E2 (owner O2)
+create or replace function t.id(n text) returns uuid language sql immutable as $$
+  select case n
+    when 'O'  then '00000000-0000-0000-0000-0000000000a1'
+    when 'O2' then '00000000-0000-0000-0000-0000000000a2'
+    when 'N'  then '00000000-0000-0000-0000-0000000000a3'
+    when 'A'  then '00000000-0000-0000-0000-0000000000b1'
+    when 'B'  then '00000000-0000-0000-0000-0000000000b2'
+    when 'C'  then '00000000-0000-0000-0000-0000000000b3'
+    when 'X'  then '00000000-0000-0000-0000-0000000000b4'
+    when 'E1' then '00000000-0000-0000-0000-0000000000e1'
+    when 'E2' then '00000000-0000-0000-0000-0000000000e2'
+    when 'p_pending'  then '00000000-0000-0000-0000-000000000001'
+    when 'p_shown'    then '00000000-0000-0000-0000-000000000002'
+    when 'p_hidden'   then '00000000-0000-0000-0000-000000000003'
+    when 'p_rejected' then '00000000-0000-0000-0000-000000000004'
+    when 'q_pending'  then '00000000-0000-0000-0000-000000000011'
+    when 'q_shown'    then '00000000-0000-0000-0000-000000000012'
+  end::uuid
+$$;
+
+-- Become a signed-in session: t.login('O') = account, t.login('A', true)
+-- = anonymous-sign-in session. Both carry the authenticated role.
+create or replace function t.login(who text, anonymous boolean default false)
+returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', t.id(who), 'role', 'authenticated',
+                      'is_anonymous', anonymous)::text, true);
+  set local role authenticated;
+end $$;
+
+-- A visitor with no session at all (the public slideshow, a guest).
+create or replace function t.visitor() returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  set local role anon;
+end $$;
+
+create or replace function t.reset() returns void language plpgsql as $$
+begin
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+end $$;
+
+create or replace function t.ok(cond boolean, msg text) returns void
+language plpgsql as $$
+begin
+  if cond is not true then
+    raise exception 'ASSERT FAILED: %', msg;
+  end if;
+end $$;
+
+create or replace function t.scalar(q text) returns text language plpgsql as $$
+declare r text;
+begin
+  execute q into r;
+  return r;
+end $$;
+
+-- Assert a query's single value. Reports actual vs expected.
+create or replace function t.eq(q text, expected text, msg text) returns void
+language plpgsql as $$
+declare r text;
+begin
+  execute q into r;
+  if r is distinct from expected then
+    raise exception 'ASSERT FAILED: % (expected %, got %)', msg, expected, r;
+  end if;
+end $$;
+
+-- Assert that running q raises an error whose message matches pattern.
+create or replace function t.throws(q text, pattern text, msg text) returns void
+language plpgsql as $$
+declare ok boolean := false; got text;
+begin
+  begin
+    execute q;
+  exception when others then
+    got := sqlerrm;
+    ok := true;
+  end;
+  if not ok then
+    raise exception 'ASSERT FAILED: % (expected an error matching "%", got none)', msg, pattern;
+  end if;
+  if got !~* pattern then
+    raise exception 'ASSERT FAILED: % (expected an error matching "%", got "%")', msg, pattern, got;
+  end if;
+end $$;
+
+-- A membership: link on E1 (limit 2) with A holding a place, and a link
+-- on E2 (limit 4) with nobody. Run as the superuser.
+create or replace function t.seed_members() returns void language plpgsql as $$
+begin
+  execute $q$insert into public.event_approver_links (event_id, token, place_limit)
+    values (t.id('E1'), 'tok-e1', 2), (t.id('E2'), 'tok-e2', 4)$q$;
+  execute $q$insert into public.event_approvers (event_id, approver_id)
+    values (t.id('E1'), t.id('A'))$q$;
+end $$;
+
+-- Stand-in for the write grants Supabase's default privileges would
+-- hand out, so cases can show that it is RLS, not a missing grant,
+-- that stops a write.
+create or replace function t.grant_writes() returns void language plpgsql as $$
+begin
+  execute 'grant insert, update, delete on public.event_approver_links,
+           public.event_approvers to anon, authenticated';
+end $$;
+
+grant execute on all functions in schema t to anon, authenticated;
