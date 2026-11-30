@@ -89,7 +89,7 @@ publicly, so inappropriate content doesn't reach the slideshow.
   and its row permanently. Delete is the only action that destroys a
   photo (see US-6, and Feature 003 US-11 for why the two must stay
   visibly distinct).
-  **Unmet in production until 2026-10-05, and restated unchanged.**
+  **Unmet in production until 2026-11-30, and restated unchanged.**
   Deleting a photo removed the row and left the file reachable
   indefinitely — the half of this criterion that protects the subject
   of the photograph was the half that did not happen, and nothing
@@ -97,9 +97,13 @@ publicly, so inappropriate content doesn't reach the slideshow.
   criterion was correct all along and is not being weakened; it is
   flagged here so nobody reads it as a description of what the system
   did. Fixed by the change recorded in `PROJECT.md`, "Reach changes
-  made outside a feature", **which must be applied to the live
-  project before this criterion is true again** — until then
-  deleting refuses outright rather than half-completing.
+  made outside a feature", committed 2026-10-05 but not live until
+  2026-11-30, when both the code and its migration first reached
+  production. **Met since then, and verified**: an owner deleted a
+  photograph and its file was gone afterwards (Storage answered
+  `NoSuchKey`). Files deleted *before* 2026-11-30 were left behind and
+  remain orphaned until cleaned up by hand (`README.md`, "Cleaning up
+  orphaned photo files").
   The same correction applies to the identical criterion under US-7.
 
 ### US-5: Live slideshow
@@ -136,8 +140,9 @@ can curate the collection and remove anything unwanted.
 - WHEN an organizer views an event, THE SYSTEM SHALL show all photos
   (pending, approved, rejected) in a grid with their status.
 - WHEN an organizer deletes a photo, THE SYSTEM SHALL remove its file
-  and metadata permanently. **Unmet in production until 2026-10-05 —
-  see the note on the identical criterion under US-4.**
+  and metadata permanently. **Unmet in production until 2026-11-30;
+  met and verified since — see the note on the identical criterion
+  under US-4.**
 - THE SYSTEM SHALL let an organizer see only their own events and photos
   for those events; organizers SHALL NOT see other organizers' events.
   **Amended by Feature 009 (US-34, US-35).** An owner may now admit

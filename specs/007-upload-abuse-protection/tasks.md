@@ -209,6 +209,13 @@ was written; the implementation followed the spec it was given.
       **Re-verify after that migration is applied**: delete one
       object under an event folder with no `photos` row, as the
       owner, and confirm a cache-busted GET of it then returns `400`.
+      **Still not done, though the migration is now applied
+      (2026-11-30).** What *was* verified that day is the ordinary
+      case: deleting a photograph that has a row, through Manage
+      Event. This task is about an orphan, an object with no row, and
+      the app has no screen that shows one, so exercising it needs a
+      direct Storage call made as the owner, or the dashboard. Do not
+      count the photograph test as covering it.
 - [x] T6.6 Add "not full" and "not paused" to the QR's visibility
       condition, and show a "this event is full" state on the guest
       upload page instead of the form (design §4, §6). `Slideshow`'s

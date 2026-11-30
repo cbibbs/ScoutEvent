@@ -151,10 +151,11 @@ needed:
   > `200`, and a path that never existed returned `400`. Fixed by
   > `20261005000000_storage_select_policy_for_delete.sql`, which adds
   > the missing owner SELECT policy with this DELETE policy's exact
-  > predicate. The root cause is the best-supported explanation rather
-  > than a proven one — see `PROJECT.md`, "Reach changes made outside
-  > a feature", for what is established, what is inferred, and the
-  > check that would falsify it.
+  > predicate. That root cause was the best-supported explanation when
+  > written, and was **confirmed on 2026-11-30**, by the same code run
+  > as the same owner before and after the policy reached production:
+  > refused without it, file gone with it. See `PROJECT.md`, "Reach
+  > changes made outside a feature".
   >
   > **The part worth keeping.** This design asserted a capability from
   > the text of a policy — "widen the predicate, therefore the owner

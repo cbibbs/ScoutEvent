@@ -611,6 +611,15 @@ fallback and should be written into the run book as such.
 > step on 1500 (`PROJECT.md`, "Applying `20261005000000` is a release
 > gate"). The Storage dashboard's folder delete remains the
 > fallback, and is the one route that was never affected.
+>
+> **Prerequisite met 2026-11-30**, and only partly verified. The
+> migration is applied and a *single* photograph deleted through
+> Manage Event took its file with it. The bulk path this run book
+> actually depends on has **not** been exercised. The run book
+> assumes deleting ~1500 photographs, which needs the bulk delete,
+> and in practice the select-all and larger pages in §5b, none of
+> which is built. Verifying one photograph satisfies "before trusting
+> the step" for the mechanism, not for the volume.
 
 ### 8d. The window is an input, not a policy
 

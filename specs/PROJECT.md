@@ -235,6 +235,18 @@ confirmation is in the migration header: after applying, an owner's
 **If it still returns `[]`, the cause is something else and this entry
 is wrong** — say so here rather than adding a second guess on top.
 
+**Confirmed 2026-11-30, by a controlled comparison.** The same deployed
+code, the same owner and photographs on the same event, tested twice
+on the same day with exactly one difference between the runs. Without
+the policy, the delete was refused: "Storage refused to delete this
+photo's file", with row and file both left intact. After the policy
+reached production, the delete succeeded: the photograph left the
+page, its record was removed, and a fresh request for its file
+returned Storage's own `{"code":"NoSuchKey"}`. The policy was the only
+variable, so the mechanism above is now an observation rather than the
+best-supported reading. The less likely causes are excluded by the same
+comparison.
+
 ### Applying `20261005000000` is a release gate
 
 It is not a follow-up. The code shipped in `86f1295` **refuses to
@@ -262,6 +274,15 @@ possible. **Apply the migration before or with the deploy**, and treat
 "deletion verified working as the owner" as the gate on calling the
 fix shipped. Until that verification happens, the fix is deployed, not
 done.
+
+**Gate passed 2026-11-30.** The window lasted from 2026-10-05 to
+2026-11-30: eight weeks, and almost none of it was spent on this
+migration. Until 2026-11-30 the fixed code was not deployed either, so
+production kept running the old silent-orphaning delete throughout.
+The refusal described above was live for about half an hour on
+2026-11-30, from the first Production deploy of the code (14:17:52 UTC)
+until the push that applied the migration (`30db4e1`, about 14:46 UTC). Deletion was then verified as the
+owner (see "Confidence" above).
 
 ## Free-tier limits
 
@@ -305,18 +326,35 @@ page. Until it is pressed nothing listens to GitHub at all: on
 complete, and Supabase did nothing, posted no check run and recorded no
 deployment. The reliable signal is **Branching → GitHub connection**,
 which read "Not connected" the whole time. Check that line, not the
-settings form, and after a push look for a Supabase check run on the
-commit as proof something is listening.
+settings form.
+
+**A Supabase check run on a commit proves only that the integration is
+connected, not that production migrated.** On the Free plan the one
+check that appears is "Supabase Preview", and it always concludes
+*skipped*: "This git branch is not associated with any Supabase
+Branch". That is the paid Branching feature declining a branch it was
+never set up for, and it is harmless. The production deploy posts no
+check and no GitHub deployment at all. So a push to `main` that applied
+its migrations and one that failed to look identical from GitHub. Get
+the evidence from the effect instead: exercise what the migration
+enables, or read the deployment history under Branching → `main` in the
+Supabase dashboard. On 2026-11-30, production migrations did apply on a
+direct push to `main` (no pull request), despite the settings page
+describing them as happening "when you merge".
 
 Before this, migrations were pasted into the Supabase SQL Editor by
 hand while code went to Vercel from a CLI run on a developer's machine.
 That cost real time twice: Feature 007's migration sat unapplied long
 enough that its own task file recorded a live reconfirmation that the
 columns did not exist — a note already false when written, which later
-made Feature 008 report the photo cap as missing — and the storage
-policy fixing silent photo-delete orphaning sat unapplied for eight
-weeks while the reviewed fix waited behind it. Neither was a knowledge
-gap. Both were a step that needed a human at a dashboard.
+made Feature 008 report the photo cap as missing — and the fix for
+silent photo-delete orphaning, reviewed and committed on 2026-10-05,
+reached production on 2026-11-30. For those eight weeks neither half
+shipped. The storage policy needed someone to paste it into a
+dashboard, and the code needed someone to run a deploy. "Pushed" had
+been treated as "shipped" without anyone checking which commit
+production was actually serving. Neither was a knowledge gap. Both were
+manual steps nobody was prompted to take.
 
 **The window did not close; it changed shape.** It used to be "somebody
 has to remember to paste the SQL", which could last weeks. It is now
@@ -386,15 +424,14 @@ does not actually take away a capability that worked, is in "Reach
 changes made outside a feature" above — read it there rather than
 re-deriving it.
 
-That exception is **expected to close with the first push that reaches
-the new pipeline**, which applies every pending migration including
-that one. Expected, not confirmed: at the time of writing nothing has
-yet deployed through the integration, and the explanation the migration
-rests on — that Storage's delete needs a SELECT policy to resolve the
-object it removes — is the best-supported account of the symptom, not a
-demonstrated mechanism. It is confirmed only when an owner deletes a
-photograph and the file is gone afterwards. Until someone has seen
-that, treat both the pipeline and the fix as untested.
+**Closed 2026-11-30.** The first push to reach the integration after it
+was enabled (`30db4e1`) applied the pending migrations, including this
+one. An owner then deleted a photograph and the file was gone
+afterwards (Storage answered `NoSuchKey`). That one observation
+confirms both the pipeline and the fix: nobody applied the migration by
+hand, so only the integration can have put the policy there, and the
+delete worked only because the policy was there. No exception to the
+rule above is live now.
 
 ## Framework specifics (Next.js 16)
 

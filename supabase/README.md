@@ -20,10 +20,15 @@ reach `main`. Nobody pastes these into the SQL Editor any more.
 - **The code ships at the same moment, not after.** Vercel and Supabase
   start from the same push and neither waits for the other, so the
   application must work with its own migration not yet applied.
-- **Check the migration actually ran.** A failed migration still leaves
-  the new code deployed, because Vercel never hears about it. After a
-  push, look for a Supabase check run on the commit, and confirm
-  Branching → GitHub connection says "Connected".
+- **Check the migration actually ran, and don't use GitHub to do it.**
+  A failed migration still leaves the new code deployed, because Vercel
+  never hears about it. The only Supabase check on a commit is
+  "Supabase Preview", which always says *skipped* on this plan and has
+  nothing to do with production. The production deploy posts nothing to
+  GitHub, so a success and a failure look identical there. Exercise
+  what the migration enables, or read Branching → `main` in the
+  Supabase dashboard. Branching → GitHub connection should say
+  "Connected".
 
 ## templates/
 

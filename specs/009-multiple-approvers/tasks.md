@@ -252,7 +252,7 @@ after it (design §4).
       photo row and the object both still exist afterwards. US-34's
       last clause. Design §4, §0a.
       **Run this only after `20261005000000` is applied, or it proves
-      nothing.** Until then the `storage.objects` delete is refused
+      nothing.** (Applied 2026-11-30; this precondition is now met.) Until then the `storage.objects` delete is refused
       for *everyone*, owner included — there was no SELECT policy and
       `remove()` needs one — so a co-approver being refused is not
       evidence that the owner-only predicate is doing any work. After

@@ -113,8 +113,9 @@ change.
 
 An *orphan* is a file in the `photos` bucket with no `photos` row. They
 come from photo deletions made before
-`20261005000000_storage_select_policy_for_delete.sql` (which left the file
-behind), from guest uploads Storage accepted but `submit_photo()`
+`20261005000000_storage_select_policy_for_delete.sql` reached production
+on 2026-11-30 — despite its October filename, every in-app deletion
+before that date left the file behind — from guest uploads Storage accepted but `submit_photo()`
 then refused, and from **deleting an event**: the storage DELETE policy
 requires the event to still exist, so files under a deleted event can
 never be removed through the app, only from the dashboard. (The step 1
