@@ -136,9 +136,11 @@ supabase.from("photos").delete().in("id", Array.from(selectedIds));
 > `.in("id", ids).eq("status", expected).select("id")`. The rows that
 > come back are the ones actually changed, so a bulk action, like a
 > bulk delete, is **partially successful by design**. It reports how
-> many it applied and how many someone else had already decided, and
-> "cleared on a successful bulk action" means cleared of the ids that
-> were applied. Every status write, single or bulk, goes through one
+> many it applied and how many someone else had already decided. The
+> selection is cleared once a bulk action reaches the database,
+> whether every photo was applied or some had already been decided,
+> since a photo someone else decided is no longer actionable. It is
+> kept when the action errors, so that a retry is one click. Every status write, single or bulk, goes through one
 > helper, `src/lib/review/decidePhoto.ts`; a write that bypasses it
 > defeats the guarantee.
 
