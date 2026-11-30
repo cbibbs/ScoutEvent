@@ -21,6 +21,7 @@ import {
   completionState,
   currentOf,
   dropDecided,
+  dropFromTally,
   elsewhereMessage,
   emptyTally,
   initQueue,
@@ -46,7 +47,7 @@ export function ReviewQueue({
   /** Newest pending photo when the session opened; null if none were pending. */
   horizon: Cursor | null;
   /** Server count of pending photos at or before the horizon, at open. */
-  batchTotal: number;
+  batchTotal: number | null;
 }) {
   const supabase = useMemo(() => createClient(), []);
   const [q, setQ] = useState(() => initQueue(initialPhotos));
@@ -56,7 +57,9 @@ export function ReviewQueue({
   const [fetchFailed, setFetchFailed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   // Server counts (design §7c). Replaced wholesale on refresh, never incremented.
-  const [remaining, setRemaining] = useState(batchTotal);
+  const [remaining, setRemaining] = useState<number | null>(batchTotal);
+  // If the count failed on the server, take the first successful one.
+  const [total, setTotal] = useState<number | null>(batchTotal);
   const [newSince, setNewSince] = useState<number | null>(null);
   // Internal dedupe guard only — never read for rendering, so a ref (not
   // state) keeps this effect from needing a synchronous setState.
@@ -78,7 +81,10 @@ export function ReviewQueue({
       countPendingThrough(supabase, eventId, horizon),
       countPendingSince(supabase, eventId, horizon),
     ]);
-    if (through !== null) setRemaining(through);
+    if (through !== null) {
+      setRemaining(through);
+      setTotal((t) => t ?? through);
+    }
     if (since !== null) setNewSince(since);
   }, [supabase, eventId, horizon]);
 
@@ -129,6 +135,7 @@ export function ReviewQueue({
           const dropId = c.dropId;
           if (dropId) {
             setQ((s) => dropDecided(s, [dropId]));
+            setTally((t) => dropFromTally(t, [dropId]));
             if (c.notify) setNotice(elsewhereMessage(c.status));
           }
           scheduleCountRefresh();
@@ -237,7 +244,7 @@ export function ReviewQueue({
     );
   }
 
-  const { pct: progressPct } = progressFigures({ batchTotal, remaining });
+  const { pct: progressPct } = progressFigures({ batchTotal: total, remaining });
 
   return (
     <div className="flex min-h-screen flex-col bg-ground">
@@ -264,7 +271,7 @@ export function ReviewQueue({
             />
           </div>
           <span className="badge bg-warn-tint text-warn">
-            {remaining} of this batch still waiting
+            {remaining === null ? "Counting…" : `${remaining} of this batch still waiting`}
           </span>
         </div>
       </div>
@@ -288,9 +295,15 @@ export function ReviewQueue({
 
       {completion.phase === "complete" || completion.phase === "skippedRemain" ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-14 text-center">
-          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-success-tint">
-            <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="var(--color-success)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12 L9 17 L20 6" /></svg>
-          </div>
+          {completion.phase === "complete" ? (
+            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-success-tint">
+              <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="var(--color-success)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12 L9 17 L20 6" /></svg>
+            </div>
+          ) : (
+            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-warn-tint">
+              <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="var(--color-warn)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6 V18" /><path d="M15 6 V18" /></svg>
+            </div>
+          )}
           <div>
             {completion.phase === "complete" ? (
               <>

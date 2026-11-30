@@ -47,3 +47,15 @@ export function bulkPlan(
   const ids = pool.filter((p) => selected.has(p.id) && p.status === expected).map((p) => p.id);
   return { ids, expected, patch, verb };
 }
+
+/**
+ * Selection after a bulk action. An error applied nothing, so keep the
+ * selection and a retry is one click; otherwise the touched photos are
+ * decided and no longer actionable.
+ */
+export function selectionAfterBulk(
+  selected: Set<string>,
+  result: "done" | "error",
+): Set<string> {
+  return result === "error" ? selected : new Set();
+}

@@ -10,8 +10,14 @@ import {
   describeBulk,
   readBackStatus,
 } from "@/lib/review/decidePhoto";
-import { bulkPlan, planAction, type BulkAction, type PhotoAction } from "@/lib/review/actions";
-import { loadMorePending } from "@/lib/review/keyset";
+import {
+  bulkPlan,
+  planAction,
+  selectionAfterBulk,
+  type BulkAction,
+  type PhotoAction,
+} from "@/lib/review/actions";
+import { loadMorePending, mergeLoaded } from "@/lib/review/keyset";
 import { elsewhereMessage } from "@/lib/review/session";
 import {
   COUNT_REFRESH_DEBOUNCE_MS,
@@ -295,14 +301,9 @@ export function PhotoManager({
       NEEDS_REVIEW_PAGE_SIZE,
     );
     if (r.ok) {
-      // Merge against the latest state: realtime may have changed it meanwhile.
-      setNeedsReview((prev) => {
-        const held = new Set(prev.items.map((p) => p.id));
-        return {
-          ...prev,
-          items: [...prev.items, ...r.items.filter((p) => !held.has(p.id))],
-        };
-      });
+      // Append only the new rows to the *current* state: realtime may have
+      // removed held rows while the request was in flight.
+      setNeedsReview((prev) => ({ ...prev, items: mergeLoaded(prev.items, r.rows) }));
     }
     setLoadingMore((prev) => {
       const next = new Set(prev);
@@ -434,14 +435,18 @@ export function PhotoManager({
   // Only loaded rows whose status matches what the action expects are sent
   // (bulkPlan), so a mixed Library selection does not report its rejected rows
   // as "decided by someone else".
-  async function bulkPatch(action: BulkAction, ids: Set<string>, pool: Photo[]) {
+  async function bulkPatch(
+    action: BulkAction,
+    ids: Set<string>,
+    pool: Photo[],
+  ): Promise<"done" | "error"> {
     const plan = bulkPlan(action, ids, pool);
-    if (plan.ids.length === 0) return;
+    if (plan.ids.length === 0) return "done";
     setDecisionNotice(null);
     const r = await decidePhotos(supabase, plan);
     if (r.outcome === "error") {
       setDecisionNotice("Couldn't save those changes. Check your connection and try again.");
-      return;
+      return "error";
     }
     if (r.applied.length > 0) reconcileAfterPatch(r.applied);
     if (r.alreadyDecided > 0) {
@@ -455,6 +460,7 @@ export function PhotoManager({
       // Reported from the server's row count, not the selection size.
       setDecisionNotice(describeBulk(plan.verb, r.applied.length, r.alreadyDecided));
     }
+    return "done";
   }
 
   async function bulkDelete(ids: Set<string>, items: Photo[]) {
@@ -552,8 +558,8 @@ export function PhotoManager({
                   <button
                     className="btn btn-secondary btn-sm"
                     onClick={async () => {
-                      await bulkPatch("approve", needsReviewSelected, needsReview.items);
-                      setNeedsReviewSelected(new Set());
+                      const result = await bulkPatch("approve", needsReviewSelected, needsReview.items);
+                      setNeedsReviewSelected((cur) => selectionAfterBulk(cur, result));
                     }}
                   >
                     Approve selected
@@ -561,8 +567,8 @@ export function PhotoManager({
                   <button
                     className="btn btn-sm border border-white/35 bg-transparent text-white"
                     onClick={async () => {
-                      await bulkPatch("reject", needsReviewSelected, needsReview.items);
-                      setNeedsReviewSelected(new Set());
+                      const result = await bulkPatch("reject", needsReviewSelected, needsReview.items);
+                      setNeedsReviewSelected((cur) => selectionAfterBulk(cur, result));
                     }}
                   >
                     Reject selected
@@ -738,8 +744,8 @@ export function PhotoManager({
                   <button
                     className="btn btn-primary btn-sm"
                     onClick={async () => {
-                      await bulkPatch("removeFromSlideshow", slideshowSelected, slideshow.items);
-                      setSlideshowSelected(new Set());
+                      const result = await bulkPatch("removeFromSlideshow", slideshowSelected, slideshow.items);
+                      setSlideshowSelected((cur) => selectionAfterBulk(cur, result));
                     }}
                   >
                     Remove from slideshow
@@ -959,8 +965,8 @@ export function PhotoManager({
                   <button
                     className="btn btn-primary btn-sm"
                     onClick={async () => {
-                      await bulkPatch("removeFromSlideshow", librarySelected, library.items);
-                      setLibrarySelected(new Set());
+                      const result = await bulkPatch("removeFromSlideshow", librarySelected, library.items);
+                      setLibrarySelected((cur) => selectionAfterBulk(cur, result));
                     }}
                   >
                     Remove from slideshow
@@ -968,8 +974,8 @@ export function PhotoManager({
                   <button
                     className="btn btn-sm border border-white/35 bg-transparent text-white"
                     onClick={async () => {
-                      await bulkPatch("addToSlideshow", librarySelected, library.items);
-                      setLibrarySelected(new Set());
+                      const result = await bulkPatch("addToSlideshow", librarySelected, library.items);
+                      setLibrarySelected((cur) => selectionAfterBulk(cur, result));
                     }}
                   >
                     Add to slideshow

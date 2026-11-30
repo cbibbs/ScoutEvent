@@ -71,15 +71,17 @@ export async function newestPendingCursor(
 }
 
 /**
- * Next page of pending photos after the last one held, merged onto what is
- * held. Pages by the last held row, never by how many are held.
+ * Next page of pending photos after the last one held. Returns ONLY the newly
+ * fetched rows: the caller appends them to its *current* state with
+ * mergeLoaded, so a held row removed while the request was in flight cannot
+ * come back with its old status.
  */
 export async function loadMorePending(
   supabase: Db,
   eventId: string,
   held: Photo[],
   limit: number,
-): Promise<{ ok: true; items: Photo[] } | { ok: false }> {
+): Promise<{ ok: true; rows: Photo[] } | { ok: false }> {
   const last = held[held.length - 1];
   const r = await fetchPendingPage(supabase, {
     eventId,
@@ -88,7 +90,13 @@ export async function loadMorePending(
   });
   if (!r.ok) return { ok: false };
   const have = new Set(held.map((p) => p.id));
-  return { ok: true, items: [...held, ...r.rows.filter((p) => !have.has(p.id))] };
+  return { ok: true, rows: r.rows.filter((p) => !have.has(p.id)) };
+}
+
+/** Append fetched rows to the current list, skipping any already held. */
+export function mergeLoaded(current: Photo[], fetched: Photo[]): Photo[] {
+  const have = new Set(current.map((p) => p.id));
+  return [...current, ...fetched.filter((p) => !have.has(p.id))];
 }
 
 async function countPending(

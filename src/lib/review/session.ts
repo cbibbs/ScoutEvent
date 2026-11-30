@@ -110,10 +110,15 @@ export function arrivalsText(n: number | null): string {
 }
 
 /** The progress bar tracks work remaining in the batch (shared), not the private tally. */
-export function progressFigures(a: { batchTotal: number; remaining: number }): {
-  remaining: number;
+export function progressFigures(a: {
+  batchTotal: number | null;
+  remaining: number | null;
+}): {
+  remaining: number | null;
   pct: number;
 } {
+  // Unknown (a count failed): show it as unknown, never as 100%.
+  if (a.batchTotal === null || a.remaining === null) return { remaining: a.remaining, pct: 0 };
   if (a.batchTotal <= 0) return { remaining: a.remaining, pct: 100 };
   const pct = ((a.batchTotal - a.remaining) / a.batchTotal) * 100;
   return { remaining: a.remaining, pct: Math.min(100, Math.max(0, pct)) };
@@ -156,6 +161,12 @@ export function applyToTally(
     rejected: t.rejected + (ev.kind === "reject" ? 1 : 0),
     skippedIds: without,
   };
+}
+/** Photos dropped from the batch (decided elsewhere) leave the skipped count. */
+export function dropFromTally(t: TallyState, ids: readonly string[]): TallyState {
+  const skippedIds = new Set(t.skippedIds);
+  for (const id of ids) skippedIds.delete(id);
+  return { ...t, skippedIds };
 }
 export const tallyView = (t: TallyState): Tally => ({
   approved: t.approved,

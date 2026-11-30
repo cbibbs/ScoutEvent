@@ -49,9 +49,8 @@ export default async function ReviewOneAtATimePage({
   // null (not []) when the first page failed, so the client keeps loading and
   // can retry instead of showing "all caught up".
   const photos = page ? (page.ok ? page.rows : null) : [];
-  const batchTotal = horizon
-    ? ((await countPendingThrough(supabase, event.id, horizon)) ?? photos?.length ?? 0)
-    : 0;
+  // null when the count failed: shown as unknown, not as 0.
+  const batchTotal = horizon ? await countPendingThrough(supabase, event.id, horizon) : 0;
 
   return (
     <ReviewQueue
