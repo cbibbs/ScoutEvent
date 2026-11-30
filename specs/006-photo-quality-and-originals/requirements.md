@@ -75,6 +75,16 @@ event.
   photos are using, and how much of the free allowance remains, for
   photos and for archived originals separately — they are held under
   different allowances and fill at very different rates (design.md §5).
+  *(Amended 2026-11-30: on a paid plan, originals and photos share one
+  allowance (design §1a, "on a paid plan"). They are still shown
+  separately, because they fill at different rates.)*
+- *(Added 2026-11-30.)* WHEN the project is not on a plan that can hold
+  originals, THE SYSTEM SHALL refuse to keep them, while still
+  accepting the photograph, rather than let originals consume the
+  storage every event's photographs depend on.
+- *(Added 2026-11-30.)* WHEN the owner deletes a photograph, THE SYSTEM
+  SHALL delete its original as well. Feature 001 US-4's "remove its
+  file" covers every copy.
 - WHEN stored photos approach the free-tier limit, THE SYSTEM SHALL warn
   the organizer plainly, while uploads still work.
 - IF the limit is reached, THE SYSTEM SHALL stop saving new originals

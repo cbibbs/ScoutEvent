@@ -10,6 +10,11 @@ would otherwise reintroduce as an oversight.
 Dates use **E = the first day of the February 2027 Wood Badge course**,
 now **confirmed: E = 2027-02-05** (Feature 008 T-0, closed by this
 feature — see §13).
+**Corrected 2026-11-30:** only the *month* had been confirmed. The day
+was Feature 008's placeholder (Feature 008 requirements, "The dates,
+and how the first one hardened"). The course is two sessions, **S1
+2027-02-05 to 02-07 and S2 2027-03-05 to 03-07**, run as two events.
+§13 is re-dated.
 
 ## 0. The powers a co-approver gets, and why that set (US-34)
 
@@ -1018,6 +1023,9 @@ the standard being held to here.
 predicate is "the old one OR membership". Applying it with the old code
 deployed changes nothing observable. So **migrate first** is both safe
 and preferred — but, per PROJECT.md, do not rely on remembering to.
+*(Updated 2026-11-30: migrations now apply on push to `main`, alongside
+the code and unordered with it. "Migrate first" means pushing the
+migration alone and verifying it before the code; tasks.md header.)*
 
 If the code lands first:
 
@@ -1055,6 +1063,33 @@ decides anything). Ship them first, separately, and the risky part of
 this feature shrinks.
 
 ## 13. Where this sits on the February timeline
+
+> **Re-dated 2026-11-30, and the opening claim below corrected.** The
+> paragraph that follows says E was "confirmed". The organizer had
+> confirmed **February 2027**, the month. 2027-02-05 was Feature 008's
+> placeholder, and this section repeated it as a confirmation. Nothing
+> in the October table below was built: neither the 10-30 nor the 11-27
+> deadline was met, partly because nothing at all reached production
+> between 2026-09-21 and 2026-11-30 (PROJECT.md, "Migrations and deploy
+> order"). **The current schedule is Feature 008 §15f** (items C4-C6):
+>
+> | | Date | Why |
+> |---|---|---|
+> | Phase 1 (concurrency) live | Fri 2026-12-11 | Needed by any multi-reviewer arrangement, including the fallback if the rest is late |
+> | Phase 2 migration live, **then** anonymous sign-ins on | Fri 2026-12-18 | The setting must never be on before the `is_anonymous` guard is (§1e(1); tasks T0.1) |
+> | Phases 3-5 live and verified | target Fri 2027-01-15, **cutoff Wed 2027-01-20** | The build cutoff for the staff-weekend dry run (Feature 008 §12c) |
+> | T6.3, four reviewers | the staff weekend, *assumed* 2027-01-23/24 | The first time four people and four devices are in a room |
+> | Missed cutoff | S1 runs on the organizer's chosen fallback; this feature goes live for S2 by 2027-02-26 | Feature 008 §15i, Q3 |
+>
+> **Two sessions run as two events** (Feature 008 §15b). That means
+> **two approver links**: staff claim a place on event 2's link at S2.
+> Event 1's link is withdrawn once its queue is empty. Nothing in this
+> design changes for that. It is the per-event link working as
+> designed. §5a's arithmetic was wrong in Feature 008 and is corrected
+> there. This feature's case now rests on availability, not volume
+> (requirements, Problem).
+>
+> The October text follows, kept for the record.
 
 **E is confirmed: February 2027, E = 2027-02-05.** Feature 008's T-0
 ("confirm the actual course dates before anything below is scheduled")
@@ -1120,7 +1155,7 @@ behaviour must amend that earlier spec. All of the following are
 | `specs/004` design §1 and §4 | `.range()` paging on a shrinking filter replaced with keyset paging (§7a); `sessionTotal` replaced with a horizon (§7b) |
 | `specs/006` design §6 | The mirrored `storage.objects` predicate's organizer branch becomes `can_moderate_event` (§11) |
 | `specs/007` US-22 / US-23 | The actor is the **owner**, explicitly, now that "organizer" is ambiguous |
-| `specs/008` T-0 | Closed: E = 2027-02-05 confirmed |
+| `specs/008` T-0 | Closed: E = 2027-02-05 confirmed. **Corrected 2026-11-30: only the month was confirmed. Re-confirmed properly that day: two sessions (Feature 008 T-0)** |
 | `specs/008` §5c / T4.3 | The four-step concurrency test is absorbed as a task in this feature's `tasks.md` (T6.3) |
 | `specs/008` §12b / T6.1 | Re-scoped: the risk is **categorical, not a rate limit** — the default mail service delivers only to project team members, so a co-organizer address is refused outright. Co-approvers do not use email at all, so the test is the owner alone (§13) |
 | `specs/PROJECT.md` — auth email row, `CONSTITUTION.md` decision 6 | Both re-stated against the verified facts: 2 messages/hour, **team-only delivery**, silent from the app; templates do not require custom SMTP; the owner is a single point of failure for authenticated access |

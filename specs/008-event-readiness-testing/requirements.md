@@ -22,10 +22,12 @@ carried:
 |---|---|
 | Session 1 (**S1**) | Fri 2027-02-05 to Sun 2027-02-07 |
 | Session 2 (**S2**) | Fri 2027-03-05 to Sun 2027-03-07, 26 days after S1 ends |
-| People viewing the slideshow | 50-80. **Whether they watch the room's screen or open it on their own phones is not known.** Earlier revisions of this feature read the figure as phones (design §2b), and that reading is an assumption. See design §15c, Q3 |
+| People viewing the slideshow | 50-80. **Whether they watch the room's screen or open it on their own phones is not known.** Earlier revisions of this feature read the figure as phones (design §2b), and that reading is an assumption. See design §15i, Q2 |
 | Photos across the course | 1500+, both sessions together |
 | People able to review photos | 2-4, working concurrently from their own devices, often during presentations they have already heard |
-| Retention needed after the course | About two weeks after S2, so to **about 2027-03-21 (R)**. The organizer bulk-downloads to their own storage first. S1's photographs are therefore held about six weeks |
+| Retention needed after the course | "Two weeks after the event". The organizer bulk-downloads to their own storage first. **With two events, whether that means after each event or after the course is open** (design §15i, Q1). Until it is answered the plan assumes after the course, **about 2027-03-21 (R)**, so S1's photographs are held about six weeks |
+| Events in the app | **Two, one per session.** Decided by the organizer 2026-11-30 (US-40; design §15b) |
+| Full-resolution originals | **Required.** The course director asked, and the organizer decided 2026-11-30 (US-30; design §15c). No photographs exist yet that would need one |
 | Audience | Adult leaders. Photographs of minors are not the primary concern here |
 
 Everything this project has shipped so far has been exercised at single
@@ -113,6 +115,24 @@ is still actionable.
   complete, THE PROJECT SHALL take the paid-plan path rather than
   extend the deadline — an unmeasured free tier is a gamble on the live
   path, which principle 3 does not permit.
+
+  **What actually happened (recorded 2026-11-30).** The date was
+  2026-11-20, and it passed with **no measurement taken**: every task
+  in Phases 0-4 is open. By this criterion the answer became the paid
+  plan on 2026-11-21. Nobody acted on it. On 2026-11-30 the organizer
+  asked to see the plan with and without the paid plan before deciding.
+  That request is an extension, and it is recorded here as the owner's
+  choice rather than inferred from silence. The rule is **not
+  dropped**. It applies unchanged at the new date, which design §11c
+  derives. **Amended:** IF the owner extends the date, THE PROJECT SHALL
+  record the extension, the new date and its reason as the owner's
+  decision, and SHALL apply this criterion at the new date.
+- THE PROJECT SHALL present the decision as two complete branches.
+  Each branch states what must be built or done before each session
+  and by when, what it costs, and **what the paid plan does not fix**,
+  so that the owner is choosing between two plans and not between a
+  plan and an unknown. A paid plan is easy to mistake for a cure-all,
+  and the list of what it leaves untouched is part of its price.
 - THE PROJECT SHALL arrange matters so that the decision can be
   reversed **upward during the course** within minutes, whichever way
   it goes. The cost of choosing wrong must not include being unable to
@@ -287,6 +307,26 @@ weeks afterwards.
   display-sized ones, THE PROJECT SHALL establish that before the
   course begins. Originals that were never kept cannot be recovered
   afterwards.
+  **Established 2026-11-30: it does.** The course director asked for
+  full-resolution originals and the organizer wants to meet that.
+  Therefore:
+- THE SYSTEM SHALL keep each guest's original photograph, alongside the
+  display copy, for every upload to either session's event, from the
+  first upload of session 1. Anything uploaded before this is in place
+  exists only at display size, permanently.
+- WHEN an original cannot be kept, because the guest's connection
+  drops or they leave the page early, THE SYSTEM SHALL still keep the
+  photograph and let it reach review and the screen exactly as it
+  would otherwise (Feature 006 US-19). Originals are therefore kept
+  **on a best-effort basis per photograph**. THE PROJECT SHALL measure
+  how many photographs actually got an original at the dry run and at
+  session 1, and SHALL report that figure to the organizer instead of
+  implying every photograph has one.
+- THE PROJECT SHALL be able to retrieve the originals, not only the
+  display copies, before the retention window closes.
+- WHEN the retention window closes, THE PROJECT SHALL delete the
+  originals along with everything else. Originals are the largest part
+  of what the course stores.
 
 ### US-31: Event-day operations are rehearsed, not assumed
 
@@ -297,6 +337,29 @@ the day.
 - THE PROJECT SHALL hold a dry run on real phones over the venue's kind
   of network, far enough before the course that its findings can still
   be acted on.
+- THE PROJECT SHALL hold the dry run at the in-person **staff weekend
+  before session 1**, and that weekend SHALL **end no later than Sunday
+  2027-01-24**. That is the latest date leaving one full fix cycle
+  (change, cold review, rework, deploy, and a live check by the
+  organizer) before the session-1 change freeze on Monday 2027-02-01
+  (design §12c). The weekend's real date is not yet known, and
+  2027-01-23/24 is an assumption until the organizer gives it. A staff
+  weekend ending later is still worth holding, but it is a briefing,
+  not a dry run, and SHALL NOT be recorded as one.
+- THE PROJECT SHALL have everything the plan requires for session 1
+  deployed and verified by **the Wednesday before that weekend**
+  (2027-01-20 under the assumption above), so that the dry run
+  exercises the build the course will run rather than a build still
+  changing underneath it.
+- THE PROJECT SHALL run the dry run on the equipment and in the way the
+  course will run: the organizer's laptop driving a screen, staff on
+  their own phones, and the participant announcement delivered as
+  participants will hear it. It SHALL record what each check proved,
+  and what could not be tested because it was not ready (design §12c).
+- THE PROJECT SHALL provide the staff with a printed hand-out for the
+  dry run. The hand-out covers the participant announcement, the test
+  steps for each role, and how to report a problem, and it is final
+  before the build cutoff (tasks T6.8).
 - WHEN the system has been idle long enough to be suspended, THE
   PROJECT SHALL have a written, timed pre-event checklist that brings
   it back and confirms it is serving, performed before anybody depends
@@ -336,6 +399,48 @@ known to work at all before anyone measures how they work at scale.
   open in Feature 004 (T5.2) against real data, since every moderation
   measurement in US-29 runs through those screens.
 
+### US-40: The course is two sessions, and the gap between them is planned
+
+*Added 2026-11-30.* As the organizer, I want session 2 to work as well
+as session 1, without depending on anyone remembering, four weeks
+later, what they did at the end of session 1.
+
+- THE PROJECT SHALL run each session as **its own event**, each with
+  its own upload period, photograph limit, slideshow, review queue and
+  reviewer link. *Decided by the organizer 2026-11-30; design §15b
+  records the reasoning and the rejected alternative.*
+- THE PROJECT SHALL treat each session as an event day for every
+  readiness step: the wake check, the configuration, the owner's
+  sign-in the day before, the end-to-end pass and the morning check.
+  The first session does not stand in for the second.
+- WHEN a session ends, THE SYSTEM SHALL stop accepting uploads for that
+  session's event without anyone having to take an action at the end of
+  the session.
+- WHEN session 2 begins, THE SYSTEM SHALL accept uploads, show the join
+  invitation and admit reviewers without anyone having to undo
+  something done at the end of session 1. A step that must be reversed
+  a month later is a step that gets forgotten. The emergency stop is
+  for emergencies, not for the gap.
+- WHEN a viewer opens the slideshow during session 2, THE SYSTEM SHALL
+  show session 2's photographs, not begin with session 1's.
+- THE PROJECT SHALL hold every photograph from both sessions, display
+  copies and originals, until its retention window closes. It SHALL
+  size storage for whatever is held at once. *Whether session 1's
+  window closes two weeks after session 1 or two weeks after the course
+  is an open question for the organizer (design §15i, Q1). Until it is
+  answered, the plan assumes the later.*
+- WHERE the service suspends a project that has been idle, THE PROJECT
+  SHALL either prevent suspension across the 26-day gap or name the
+  person and the dates on which the system is checked and, if needed,
+  woken before anybody depends on it.
+- THE PROJECT SHALL review what went wrong at session 1 and act on it
+  before session 2. A change freeze applies before session 2 as before
+  session 1.
+- THE PROJECT SHALL record which of the provider's billing periods each
+  session falls in, because allowances that reset monthly may reset
+  between the two sessions, and the plan decision is made per billing
+  period.
+
 ## Out of scope (this feature)
 
 - **Building the capability for several people to review one event's
@@ -345,7 +450,12 @@ known to work at all before anyone measures how they work at scale.
   introduces, and nothing more; Feature 009 takes that risk as design
   input and runs this feature's T4.3 as its own T6.3.
 - **Building bulk retrieval.** US-30 establishes it as a prerequisite
-  with a date; the design of it is not here.
+  with a date; the design of it is not here. It now has to retrieve
+  originals as well as display copies, and it is scheduled between the
+  sessions (design §15f).
+- **Designing originals capture.** US-30 now requires it before session
+  1. It is Feature 006's to design, and Feature 006 §1a is amended to
+  say where originals live on each branch of the plan decision.
 - **Building whatever mitigations the measurements turn out to
   require.** Those are specced once there are numbers; designing them
   now would be assuming the answer this feature exists to find.
@@ -358,8 +468,9 @@ known to work at all before anyone measures how they work at scale.
 ## Residual risk, stated deliberately
 
 **This feature makes the event's cost and capacity known. It does not
-make the event safe.** Three exposures are live through February
-regardless of how every measurement here comes out:
+make the event safe.** Three exposures are live through both sessions
+and until the photographs are deleted, regardless of how every
+measurement here comes out:
 
 1. Every display copy ever uploaded remains permanently fetchable by
    anyone holding its URL, including after rejection

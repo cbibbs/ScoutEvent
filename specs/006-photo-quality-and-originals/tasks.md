@@ -27,6 +27,30 @@ this feature may be read as re-endorsing public-read display copies.
 Phases 1-2 (Fast and Sharp) touch neither store's arrangement and can
 ship independently of the R2 work.
 
+**Amended 2026-11-30: originals are required for the Wood Badge course,
+and where they live depends on the plan** (design §1a, "on a paid
+plan"; Feature 008 §15c). The course needs Archive mode live for both
+of its events from 2027-02-05, and **cutting it is no longer an
+option**. Which store gets built is decided by the plan decision
+(Feature 008 §11c, by 2026-12-11 at the latest):
+
+- **Pro:** originals go to a **private Supabase bucket** (Phase 3P
+  below). Phase 0 and T3.2 (R2 setup and the signing endpoint) are not
+  built for the course.
+- **Free:** originals go to **R2**, as originally designed (Phases 0 and
+  3, plus T4.3). T0.1 is urgent.
+
+**Either way, before the course:** T1.1-T1.3 (schema, applied through
+the push-to-`main` pipeline rather than by hand, and the setting);
+T3.1, T3.3, T3.4, T3.5 (the attach function, sequencing, failure
+tolerance, and no screen loading an original); and the new **T3.6/T3.7**
+(deleting an original, and the authenticated existence check that
+needs). Phase 2 (Sharp) is **not** needed. Archive's display copy stays
+1600 px, and Feature 008 §3 still says not to enable Sharp. Dates are
+in Feature 008 §15f (C7, C8, C8F). There is no backlog of existing
+photographs to migrate: the organizer confirmed none were taken at the
+staff weekends.
+
 **One fact to confirm before Phase 0:** whether R2 requires a payment
 method on file within the free allowance, and whether exceeding 10GB
 refuses writes or silently bills. The constitution forbids silently
@@ -44,6 +68,14 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
       until it is answered, and the answer is recorded in design §1a
       rather than remembered. A "silently bills" answer cuts Phase 3 and
       Archive mode rather than being worked around.
+      **Amended 2026-11-30.** "Cuts Archive mode" is no longer available
+      for the course (design §1a, "on a paid plan"). **Due Fri
+      2026-12-11 if the free branch is still in contention** (Feature
+      008 T5.10). It is moot if Pro is decided first. If the answer is
+      "bills past 10 GB", the free branch proceeds only on the owner's
+      recorded principle-4 decision accepting it, bounded by T4.3's
+      ceiling at ~8.5 GB and by billing alerts. Otherwise the course
+      needs Pro.
 - [ ] T0.2 Create the R2 bucket (private, no public access), an API
       token scoped to just that bucket, and a CORS rule permitting `PUT`
       from the app's origins. The CORS rule is easy to forget and fails
@@ -164,6 +196,56 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
       build image URLs from `storage_path` today and are where a
       well-meaning "show the full-quality one" change would land.
 
+## Phase 3 additions — needed on either store (added 2026-11-30)
+
+- [ ] T3.6 **Deleting a photograph deletes its original** (design §1a,
+      "a gap in both versions"; requirements US-20, last clause). Order:
+      original, then display copy, then row, each object confirmed gone
+      before the row goes. Bulk delete reports per-photo outcomes, as
+      the display-copy delete already does (Feature 004 design §2,
+      superseded sketch). Owner-only, like every delete (Feature 009
+      §0a).
+- [ ] T3.7 **An authenticated "is this object gone?" check** that tells
+      *no such object*, *denied* and *transport failed* apart, made as
+      the owner. The public-endpoint probe cannot see into a private
+      bucket or R2. Built here once. The display-copy privacy feature
+      reuses it (design §6; `PROJECT.md`, "Where the data lives").
+
+## Phase 3P — Originals in a private Supabase bucket (Pro only; added 2026-11-30)
+
+Replaces Phase 0 and T3.2 when the project is on a paid plan for the
+course (design §1a, "on a paid plan").
+
+- [ ] T3P.1 Migration: bucket `originals`, **`public = false`, asserted**
+      (fail the migration if it is public), with its own
+      `file_size_limit` and allowed MIME types. Idempotent, like every
+      migration here (`PROJECT.md`). It ships through the push-to-`main`
+      pipeline.
+- [ ] T3P.2 **Originals budget**: an operator-set value, default closed,
+      not writable by `anon` or `authenticated`, and readable by the
+      write predicate below. Opened at the Pro upgrade (Feature 008
+      T5.9), closed before the downgrade (Feature 008 T7.3).
+- [ ] T3P.3 INSERT policy on `storage.objects` for `bucket_id =
+      'originals'`, `to anon, authenticated`. It calls a `security
+      definer` predicate: the event in the first path segment exists,
+      is `archive`, its window is open, it is not paused, and the budget
+      is open. Exercise a refusal for each condition against the live
+      project (PROJECT.md, Access control rule 4: a policy's text is
+      not evidence).
+- [ ] T3P.4 SELECT and DELETE policies for `originals`: **owner identity
+      match only** (`organizer_id = auth.uid()`, as `20261005000000`),
+      never `can_moderate_event()`. Verify that a co-approver session
+      is refused both, once Feature 009 exists.
+- [ ] T3P.5 `attach_photo_original()`'s path guard names this bucket's
+      path shape. Upload sequencing (T3.3) writes to this bucket with the
+      guest's anonymous client. No route handler.
+- [ ] T3P.6 Owner download: a short-lived signed URL per original,
+      minted on an explicit action, and never embedded in a cached page
+      (design §6's rule for originals, unchanged).
+- [ ] T3P.7 With the budget closed, confirm an Archive upload still
+      succeeds as a photograph and simply has no original (US-19, and
+      requirements US-20's "refuse to keep them").
+
 ## Phase 4 — Storage visibility (US-20)
 
 - [ ] T4.1 Per-event usage from `display_bytes` + `original_bytes`, shown
@@ -173,6 +255,9 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
 - [ ] T4.3 At the ceiling, stop saving originals while display copies
       keep uploading — enforced in the RPC, not only in the client
       (US-20, design §5).
+      **Free branch of the course: required** (ceiling ~8.5 GB). On Pro
+      its role passes to T3P.2's budget. T4.1/T4.2 are not needed for
+      the course: the dashboard serves.
 
 ## Phase 5 — Verify
 
@@ -210,6 +295,10 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
 - [ ] Bulk ZIP download (deferred since Feature 001 §7) — originals are
       only worth keeping if there's a way to get them out; schedule with
       this (design §7).
+      **Scheduled 2026-11-30** for the course: specced by 2027-02-12,
+      live by 02-26, between the two sessions, exercised on event 1's
+      originals before S2 (Feature 008 §8a, §15f W1). It must read
+      originals from whichever store the plan decision chose.
 - [x] Private storage + signed URLs **for originals** — resolved by
       choosing R2 (design §1a, §6). Originals are private by
       construction: no public URL exists for one.

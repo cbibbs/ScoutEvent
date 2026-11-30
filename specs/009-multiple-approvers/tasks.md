@@ -11,7 +11,12 @@ in the SQL Editor and code is deployed separately to Vercel, so there
 is always a window where one has landed and the other has not.
 Phase 2's migration **widens every predicate and narrows none**
 (design §4), so applying it ahead of the code changes nothing
-observable and is the preferred order. The code must nonetheless
+observable and is the preferred order.
+**Updated 2026-11-30:** migrations are no longer applied by hand. A
+push to `main` applies them *and* deploys the code, with no ordering
+between the two (PROJECT.md, "Migrations and deploy order"). To get
+migration-first, push the migration **in its own commit**, verify it
+live (T2.7), then push the code. The code must nonetheless
 tolerate its own migration not being applied: design §12 states, per
 route, which way each new check fails, and the standing rule is that
 **nothing added here may remove capability the owner has today** — the
@@ -23,10 +28,18 @@ Phases 1 and 2 are independently valuable and should be deployed on
 their own, before anything in Phases 3-5 exists: the concurrency fixes
 are correctness improvements for a *single* reviewer today.
 
-**Schedule (design §13; E = 2027-02-05, confirmed).** Phases 1-2 by
+~~**Schedule (design §13; E = 2027-02-05, confirmed).** Phases 1-2 by
 2026-10-30, Phases 3-5 by 2026-11-27, Phase 6's four-reviewer test at
 the dry run 2027-01-08. Feature 008's mitigation deadline is
-2026-12-18 and its change freeze is 2027-01-22.
+2026-12-18 and its change freeze is 2027-01-22.~~
+**Re-scheduled 2026-11-30** (design §13; Feature 008 §15f C4-C6). None
+of the October dates was met, and "E confirmed" had confirmed only the
+month. **Phase 1 live Fri 2026-12-11. Phase 2 live, then T0.1, by Fri
+2026-12-18. Phases 3-5 live and verified, target Fri 2027-01-15,
+cutoff Wed 2027-01-20. T6.3 at the staff-weekend dry run** (*assumed*
+2027-01-23/24). Missing the cutoff means S1 runs on the organizer's
+fallback (Feature 008 §15i, Q3) and this feature goes live for S2 by
+2027-02-26.
 
 ## Phase 0 — Prerequisites that are not code
 
@@ -37,6 +50,12 @@ the dry run 2027-01-08. Feature 008's mitigation deadline is
       verification: confirm in a scratch browser tab that
       `signInAnonymously()` returns a session, and record the date it
       was turned on in this file. Design §12.
+      **Ordering, added 2026-11-30: do this only after T2.3's
+      `is_anonymous` guard is verified live**, despite its place in
+      "Phase 0". Switched on first, it lets anyone holding the public
+      anon key create events (design §1e(1)). That is a window this
+      feature's own design says "must not be deferred", and placing the
+      setting first in this list would create it.
 - [ ] T0.2 **Record the anonymous sign-in rate limit** from the
       provider's documentation (expected: 30/hour/IP, unverified) and
       note it here. The venue is one NAT (Feature 007 §1), so this is
@@ -304,6 +323,10 @@ after it (design §4).
 
       Run at the **dry run, 2027-01-08**, which is the first time four
       people and four devices are in a room (Feature 008 T6.2).
+      **Re-dated 2026-11-30:** the dry run is the staff weekend before
+      S1, *assumed* 2027-01-23/24 (Feature 008 §12c, D4). Staff use
+      their own phones. Put the four steps on the staff hand-out
+      (Feature 008 T6.8).
 - [ ] T6.4 **Throttled device pass.** One claim and one review session
       on a real phone over a venue-like connection (Feature 008 §9d's
       throttling). The claim flow involves a sign-in round trip that no
@@ -358,7 +381,8 @@ Design §14 holds the full table with reasons.
 - [x] `specs/007-upload-abuse-protection/requirements.md` — US-22 and
       US-23 name the owner explicitly.
 - [x] `specs/008-event-readiness-testing/` — T-0 closed (E =
-      2027-02-05), T4.3 handed over to T6.3 above, §12b/T6.1
+      2027-02-05) *(corrected 2026-11-30: month only; see Feature 008
+      T-0)*, T4.3 handed over to T6.3 above, §12b/T6.1
       re-scoped, and §3 / §8c / T6.4 / T7.2 corrected for deletion
       being owner-only (no extra hands for the retention step; the
       pre-downgrade deletion is the owner's alone).

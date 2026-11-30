@@ -247,6 +247,115 @@ convenience.
   display-copy half of this section does not depend on that answer and
   stands either way.
 
+### Amended 2026-11-30: on a paid plan, the same rule brings originals back
+
+The Wood Badge course **requires** originals. The course director
+asked, and the organizer wants to meet that (Feature 008 US-30, §15c).
+And the plan for that course may put the project on Supabase Pro for
+the course months (`CONSTITUTION.md` row 7). That changes the one input
+this section's exception for originals rested on, so the rule is
+**re-applied here, not inherited**.
+
+**The rule's answer depends on the plan, and on Pro it is Supabase.**
+Authorization is the default pull. Originals were the exception for
+exactly one reason, egress: a bulk download (1.2 GB when written,
+~3-4.5 GB per event for the course) against a monthly allowance of a
+few GB. Capacity "agrees but does not decide". On Pro, 250 GB of egress
+makes even a 9 GB retrieval ~4% of a month, and 100 GB of storage makes
+9 GB of originals ~9%. With the exception's reason gone, the rule
+returns originals to the store that holds their access rule. The
+paragraph above, "the authorization half of the test is satisfied
+cheaply", explained why the exception was *affordable*. It was never a
+reason *for* it.
+
+**Privacy does not favour R2.** §6's case for R2 was "there is no
+public URL for an original". A **private** Supabase bucket has none
+either. Reads go through signed or authenticated requests under an RLS
+SELECT policy, so the owner-only predicate lives next to the rows
+instead of being restated in a route handler. That is this section's
+own argument. Two conditions follow:
+
+- **The bucket is created private, and the migration asserts it.**
+  R2's private-by-default protects against one mistake, a bucket
+  created public, that Supabase does not. One wrong flag would make
+  every original fetchable by URL.
+- **The read predicate is an identity match on the owner**
+  (`organizer_id = auth.uid()`, exactly as in `20261005000000`), **not
+  `can_moderate_event()`**. Co-approvers review display copies and
+  have no reason to fetch an original (Feature 009 §0a; PROJECT.md,
+  Access control rule 2).
+
+**Blast radius favours R2, but only off Pro.** Reason 2 above is about
+display copies on a second vendor. For originals, the risk of one store
+is **one quota**: originals and display copies draw on the same
+project allowance. On Pro, ~9 GB against 100 GB cannot exhaust it. On
+the free plan, originals in Supabase would fill the 1 GB that every
+event's display copies depend on, which is §5's "the one that breaks an
+event". So this arrangement is safe **only while the project is on a
+paid plan**, and it must **fail closed** otherwise:
+
+- an **operator-set originals budget** (bytes), **defaulting to
+  closed**, checked server-side before an original is accepted, not
+  only when it is recorded;
+- opened when the project is upgraded and closed before it is
+  downgraded (Feature 008 §11e). After the course, Archive mode on the
+  free plan therefore refuses originals instead of filling the bucket.
+
+**Conclusion.** On Pro, originals live in a **private Supabase bucket**
+(`originals`, objects at `{event_id}/{uuid}.{ext}`). That takes R2, the
+second vendor, the anonymous signing endpoint (§3a) and T0.1 off the
+critical path. For the write side, the recommendation is an RLS INSERT
+policy on that bucket, the same shape as the display copies', calling a
+`security definer` predicate. Its conditions: the event in the first
+path segment exists, its `photo_quality` is `archive`, its window is
+open, it is not paused, and the budget is open. The bucket gets its own
+`file_size_limit` and allowed MIME types. That needs no route handler
+(principle 5), and it inherits Feature 007's residual byte-level risk
+(objects written without rows inside an open window), bounded per
+object and by the budget. A server-minted signed upload URL would be
+the alternative. It is not recommended, because it re-creates §3a's
+endpoint for no gain. `attach_photo_original()` and its three guards
+(§3) are unchanged, except that the path guard names the new bucket.
+
+**What this does not settle:** R2 remains the **only** way to keep
+originals on the free plan. This section's original design stands for
+that case. It is deferred for future free-plan events, not deleted, and
+T0.1 still gates it. It is also the free branch of Feature 008's plan
+for the course (§15c there).
+
+**The "cut Archive mode" fallback above is void for the course.**
+Cutting is ruled out by the director's requirement. "Do not fall back
+to Supabase" was argued from free-plan premises (a 1 GB bucket, a 2 GB
+allowance) that do not hold on Pro. The replacement: on Pro, the
+private Supabase bucket is the design, not a fallback. On Free, R2,
+with T0.1's answer recorded. If R2 bills past 10 GB, the owner records
+a principle-4 decision accepting that, bounded by §5's server-side
+ceiling set at ~8.5 GB plus billing alerts. If the owner will not, the
+free branch cannot deliver originals and the course needs Pro (Feature
+008 §11b, criterion 7).
+
+**A gap in both versions of this design: deleting a photograph never
+deleted its original.** §3-§5 specify writing and reading originals,
+never removing one. Feature 001 US-4 requires deletion to remove "its
+file", and principle 2 does not care which copy survives. Required, in
+whichever store: deleting a photograph removes its original, then its
+display copy, then its row. Each object must be confirmed gone before
+the row goes (PROJECT.md, "Where the data lives"). The present
+confirm-gone check probes the **public** endpoint, which cannot see
+into a private bucket or R2. This therefore needs the **authenticated
+existence check** that §6 already requires for the display-copy flip.
+Build it once, here, and the flip reuses it. Retention deletion has a
+no-code fallback: the dashboard's folder delete in each store, then
+deleting the event (Feature 008 §8c).
+
+**Principle 2, recorded here as that principle requires.** Originals
+are new, higher-resolution copies of photographs of identifiable
+people. For this course they persist until the retention window closes
+(~2027-03-21). They are readable only by the event's owner, never
+public, never by co-approvers, and they are deleted with everything
+else at the end of the window. That is narrower reach than the display
+copies themselves have today (`CONSTITUTION.md` decision 1).
+
 ## 1b. What the display read path actually does, measured
 
 Three facts hold at once here, and they do not agree with each other.
@@ -615,6 +724,15 @@ beside the existing counts.
 
 Both ceilings are enforced server-side — in the RPC and in the signing
 endpoint — because the client's view of usage is necessarily stale.
+
+**Amended 2026-11-30 (§1a, "on a paid plan").** With originals in a
+private Supabase bucket on Pro, the table above collapses into one
+store with a 100 GB allowance. The R2 ceiling's role passes to the
+**originals budget**: closed by default, checked before an original is
+written, and opened only while the project is on a paid plan. The
+"photos" and "archived originals" figures are still shown separately,
+because they fill at very different rates. They are no longer
+different allowances.
 
 ## 6. Privacy
 

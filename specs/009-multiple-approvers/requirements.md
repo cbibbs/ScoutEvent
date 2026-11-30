@@ -9,7 +9,12 @@ Wood Badge course.
 Feature 008 sized the course at **1500+ photographs and 2-4 people
 reviewing concurrently from their own devices**, and showed that with
 one reviewer the volume is not tractable and with 2-4 it is
-(design §5a). It also recorded, as its out-of-scope note, that *there
+(design §5a). **Corrected 2026-11-30:** that showing rested on an
+arithmetic error (Feature 008 §5a now records it). With the course as
+it actually is, two events of ~750, one person alone needs 12-33
+minutes a day. The volume is tractable. What one reviewer cannot
+provide is **availability**: problem 2 below, which is now the main
+reason for this feature, together with problem 3. It also recorded, as its out-of-scope note, that *there
 is no way today for a second person to review an event's photographs at
 all* — this feature is that capability, and it inherits Feature 008's
 concurrency test (§5c, T4.3) as a deliverable to run.
@@ -26,10 +31,16 @@ screen in a room full of people (`CONSTITUTION.md` principle 1), and
 exactly one person can perform it: the account that created the event.
 That is three problems at once.
 
-1. **Throughput.** One person reviewing 1500 photographs over a
-   three-day course is 3 h 20 m a day of deciding, on top of running
-   the course (Feature 008 §5a). It will not happen, and when review
-   falls behind, photographs do not reach the screen.
+1. **Throughput.** ~~One person reviewing 1500 photographs over a
+   three-day course is 3 h 20 m a day of deciding~~. **Corrected
+   2026-11-30:** 3 h 20 m was the *whole course's* total at 8 s a
+   photograph, not one day's (Feature 008 §5a). It is about 1 h a day
+   for 1500 over three days. For the course as it now is, two sessions
+   of ~750, it is 12-33 minutes a day. That is a real load on top of
+   running a course, but not an impossible one, and the throughput
+   argument is weaker than first stated. When review falls behind,
+   photographs still do not reach the screen, and that is a problem of
+   *who is free*, which is problem 2.
 2. **Availability.** A sole owner is a single point of failure for the
    whole safety mechanism. If they are teaching a session, asleep, or
    out of signal, nothing is being reviewed.
@@ -297,8 +308,8 @@ the number of places, which US-38 requires to be possible at any time.
 
 **Nothing here changes who can read a photograph's bytes.** Display
 copies remain publicly fetchable by URL (`CONSTITUTION.md` open
-decision 1) throughout the February course. This feature neither
-worsens nor closes that.
+decision 1) throughout the course, both sessions and until deletion.
+This feature neither worsens nor closes that.
 
 ## Out of scope (this feature)
 
