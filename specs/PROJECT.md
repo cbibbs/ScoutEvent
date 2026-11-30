@@ -337,14 +337,20 @@ So, concretely:
 - Do not reason about which half lands first. One push starts both, and
   the ordering is whatever the two build queues happen to do that day.
   A change that is only correct in one order is not correct.
-- **Push `main` first when pushing the same commit to two branches.**
-  The first push of the pipeline went to the feature branch and then to
-  `main` at the same SHA; Vercel built the first as a *Preview* and
-  skipped the second as a commit it had already seen, so production was
-  never rebuilt while every status read green. "Vercel: success" is not
-  "production deployed" — check that a deployment exists whose
-  environment is Production, or compare what the live site is actually
-  serving.
+- **A Production deployment lags its Preview by about a minute, so an
+  early check reads as a failure that did not happen.** On the first
+  push through the pipeline the same commit went to the feature branch
+  and then to `main`. The Preview appeared at 14:17:08 and the
+  Production deployment for the same commit at 14:17:52 — 44 seconds
+  later. Checking in that gap showed only a Preview and an unchanged
+  live site, which looks exactly like "production never built", and was
+  wrongly recorded here as Vercel skipping a duplicate commit. It does
+  not: both branches build, Preview and Production are separate
+  deployments of the same SHA, and push order does not matter.
+  Before concluding a deploy failed, confirm a deployment whose
+  environment is Production has reached a terminal state, and compare
+  what the live site serves. Absence a few seconds after a push is not
+  evidence.
 - A migration that fails leaves the code deployed anyway, because Vercel
   never hears about it. Supabase's documentation says a failed Migrate
   step skips the steps that depend on it; it says nothing about whether
