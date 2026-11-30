@@ -182,8 +182,10 @@ from the 12-18 items (F008 C5, C7). Also rejected: Playwright end-to-end,
 which needs an owner sign-in and a non-production database, and this
 project has neither.
 
-Design reviews requested by the organizer after run 1, queued in this
-order:
+Design reviews requested by the organizer after run 1, in this order.
+They are scheduled as F008 C24 and C25: reviews specced by 12-18, fixes
+live by 01-15, and **both before the in-person staff weekend**, whatever
+date it turns out to be (F008 §15e):
 1. **Mobile layout of review and manage**, starting with the back-to-grid
    control in the review queue ("hard to navigate" on a phone).
    Co-approvers (Phase 3+) will mostly be on phones.
@@ -281,6 +283,40 @@ after it (design §4).
       behaviour here is a failure, not a pass.
 - [ ] T2.8 Add the two tables and the three functions to
       `src/lib/supabase/types.ts`, which is hand-maintained.
+- [ ] T2.9 **Automated policy tests on a local Postgres**, written
+      before the migration (red), then passing against it (green).
+      *Added 2026-11-30:* the organizer asked that verification be
+      automated rather than manual. A push to `main` applies a migration
+      to production with no preview step (`supabase/README.md`), so
+      this is the only place the predicates can fail safely.
+      - Postgres 16 is installed in the dev container
+        (`/usr/lib/postgresql/16/bin`). Start a throwaway cluster, and
+        **never point the harness at the live project**.
+      - Stub what Supabase provides: roles `anon`, `authenticated` and
+        `service_role`; an `auth` schema with `auth.uid()` and
+        `auth.jwt()` reading `request.jwt.claims`, plus `auth.users`;
+        and as much of `storage` (`objects`, `buckets`, `foldername`) as
+        the migrations reference.
+      - Apply **every** migration in filename order, then apply the whole
+        set a second time to prove idempotency.
+      - Assert per role, with `set local role` and the JWT claims set per
+        test:
+        - the owner can still do everything T2.7 lists, at the SQL level;
+        - an anonymous session cannot create an event (T2.3);
+        - an approver sees and decides pending photos of the events they
+          belong to, and nothing of other events;
+        - an approver can delete neither a `photos` row nor a
+          `storage.objects` row (T2.6);
+        - anon sees only what the public slideshow saw before;
+        - `claim_approver_place` refuses a non-anonymous caller and
+          enforces the place cap;
+        - rotating the link invalidates the old token;
+        - no predicate raises where it should return false (T2.2's
+          grants).
+      - Run with `npm run test:db`. Keep it outside
+        `supabase/migrations/` so the GitHub integration never applies it.
+      - This does not replace T2.7, because the stubs are not Supabase.
+        It shrinks T2.7 to a short smoke check by the owner.
 
 ## Phase 3 — Claiming a place
 

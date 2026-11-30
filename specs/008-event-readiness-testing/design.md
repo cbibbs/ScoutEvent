@@ -1711,14 +1711,14 @@ staff weekend's date (A12, Q8).*
 | Mon 2026-11-30 | **Decided:** Pro from 01-22. Q1-Q7 answered (§15i) |
 | Fri 2026-12-04 | Select-all spec, Feature 006's store amendment detailed, small specs (poll, preload) |
 | Fri 2026-12-11 | Feature 009 Phase 1 live. Payment details on file. **Storage baseline B and orphan cleanup** (now a prerequisite of §15k) |
-| Fri 2026-12-18 | Feature 009 Phase 2 live, then anonymous sign-ins on (after the guard). Originals' store-agnostic part live (target) |
+| Fri 2026-12-18 | Feature 009 Phase 2 live, then anonymous sign-ins on (after the guard). Originals' store-agnostic part live (target). **Both design reviews specced: the phone layout, then "Load more" (C24, C25)** |
 | 12-19 → 01-03 | Holidays (*A1*) |
 | Mon 2027-01-04 | Check the project is awake, and restore it if not, **before** the first push (§12a-i) |
 | from the originals store going live (target ≤ Fri 01-15) | **Free-plan originals pre-test with a small budget** (§15k, T6.9) |
-| Fri 2027-01-15 | Feature 009 Phases 3-5, the originals store, Comfortable items live (target). Hand-out content fixed |
+| Fri 2027-01-15 | Feature 009 Phases 3-5, the originals store, Comfortable items live (target). **The design reviews' fixes live (C24, C25).** Hand-out content fixed |
 | Wed 2027-01-20 | **Build cutoff**: every S1 "Cannot run without" item verified live. Pre-test photographs deleted and the **budget closed** again. Run book and hand-out final |
 | Fri 2027-01-22 | **Pro upgrade** (decided date). Budget raised to the course figure. Owner's timed sign-in on the course laptop |
-| Sat-Sun 01-23/24 | **Dry run: the staff weekend** (*A12*, Q8 open). §12c |
+| Sat-Sun 01-23/24 | **Dry run: the staff weekend** (*A12*, Q8 open). §12c. C24 and C25 must be live before it. **If Q8 puts it earlier**: before 01-15, the C24/C25 fixes move ahead of Phases 3-5 and the originals store; before 12-18, the reviews themselves do too, and the timing goes back to the organizer |
 | Sun 2027-01-31 | Dry-run fixes verified live |
 | Mon 2027-02-01 | **S1 freeze** |
 | Fri 01-29, Thu 02-04, Fri 02-05 a.m. | S1−7 serving check; S1−1 configuration, owner sign-in, end-to-end pass; morning check |
@@ -1768,6 +1768,8 @@ staff weekend's date (A12, Q8).*
 | C21 | S1 review, then S1 fixes, then the S2 freeze | ✓ | ✓ | 02-12 / 02-26 / 03-01 | T6b.1, T6b.5 |
 | C22 | Event 2 created and configured, its reviewer link made. S2−7, S2−1 and morning checks | ✓ | ✓ | 02-26, 03-04, 03-05 | §12a-i, §15b |
 | C23 | Event 2's photo limit recomputed from event 1's actual use | — | ✓ | 03-04 | §3a |
+| C24 | **Design review: the phone layout** of review and manage, starting with the review queue's back-to-grid control, which the organizer found "hard to navigate" in F009 run 1. Then its fixes. Staff test on their own phones at the dry run, and co-approvers will mostly review on phones. Needs about 10 minutes of organizer input | ✓ | ✓ | review specced 12-18; fixes live 01-15. **Must be live before the staff weekend, whatever Q8's date** | F009 tasks.md, Phase 1 notes |
+| C25 | **Design review: Needs review "Load more"**: absent below 1024px, and a grid drained by other reviewers shows "Nothing waiting on you." with a non-zero count. Then its fix, with the component tests that close F009 T1.3, T1.6, T1.7 and T1.9. Runs after C24, because both touch the phone layout | ✓ | ✓ | review specced 12-18; fix live 01-15. **Must be live before the staff weekend, whatever Q8's date** | F009 tasks.md, Phase 1 notes |
 
 **Comfortable.** Materially reduces risk or workload. Listed in the
 order they yield (§15g).
