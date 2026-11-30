@@ -9,6 +9,7 @@ import {
   NEEDS_REVIEW_PAGE_SIZE,
   SLIDESHOW_PAGE_SIZE,
 } from "@/components/manage/constants";
+import { countPendingAll, fetchPendingPage } from "@/lib/review/keyset";
 import type { Event, Photo } from "@/lib/supabase/types";
 
 export default async function ManageEventPage({
@@ -38,15 +39,11 @@ export default async function ManageEventPage({
   // Three independently-paginated first pages, one per Manage Event
   // section (specs/004-photo-library-at-scale design.md §1), plus a
   // total-photos count for the header stat line.
-  const [needsReviewRes, slideshowRes, libraryRes, totalRes] = await Promise.all([
-    supabase
-      .from("photos")
-      .select("*", { count: "exact" })
-      .eq("event_id", event.id)
-      .eq("status", "pending")
-      .order("created_at", { ascending: true })
-      .range(0, NEEDS_REVIEW_PAGE_SIZE - 1)
-      .returns<Photo[]>(),
+  const [needsReviewPage, needsReviewCount, slideshowRes, libraryRes, totalRes] = await Promise.all([
+    // Same (created_at, id) order as "Load more", so rows sharing a
+    // timestamp at the page boundary cannot be lost between the two.
+    fetchPendingPage(supabase, { eventId: event.id, limit: NEEDS_REVIEW_PAGE_SIZE }),
+    countPendingAll(supabase, event.id),
     supabase
       .from("photos")
       .select("*", { count: "exact" })
@@ -79,9 +76,9 @@ export default async function ManageEventPage({
           <span className="font-semibold text-secondary-dark">
             {slideshowRes.count ?? 0} in slideshow
           </span>
-          {(needsReviewRes.count ?? 0) > 0 && (
+          {(needsReviewCount ?? 0) > 0 && (
             <span className="font-semibold text-warn">
-              {needsReviewRes.count} waiting on you
+              {needsReviewCount} waiting on you
             </span>
           )}
         </div>
@@ -114,7 +111,10 @@ export default async function ManageEventPage({
       <PhotoManager
         eventId={event.id}
         eventSlug={event.slug}
-        needsReview={{ items: needsReviewRes.data ?? [], count: needsReviewRes.count ?? 0 }}
+        needsReview={{
+          items: needsReviewPage.ok ? needsReviewPage.rows : [],
+          count: needsReviewCount ?? 0,
+        }}
         slideshow={{ items: slideshowRes.data ?? [], count: slideshowRes.count ?? 0 }}
         library={{ items: libraryRes.data ?? [], count: libraryRes.count ?? 0 }}
       />

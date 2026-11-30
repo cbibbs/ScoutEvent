@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   appendPage,
+  applyToTally,
+  arrivalsText,
+  classifyChange,
+  emptyTally,
+  tallyView,
+  type TallyState,
   completionState,
   currentOf,
   dropDecided,
@@ -114,22 +120,104 @@ describe("completionState (T1.9)", () => {
   });
   it("is complete when the walk returns nothing further, whoever decided them", () => {
     const s = dropDecided(initQueue(ps(1, 3), 10), ids(ps(1, 3)));
-    expect(completionState(s, 18)).toEqual({
-      phase: "complete",
-      skippedAvailable: 0,
-      newSinceHorizon: 18,
-    });
+    expect(completionState(s, 18)).toEqual({ phase: "complete", newSinceHorizon: 18 });
   });
-  it("offers the skipped ones instead of saying done", () => {
+  it("does not say done while skipped photos are still waiting (fix 2)", () => {
     let s = initQueue(ps(1, 2), 10);
     s = skipCurrent(s);
     s = skipCurrent(s);
     const c = completionState(s, null);
-    expect(c).toEqual({ phase: "complete", skippedAvailable: 2, newSinceHorizon: null });
+    expect(c).toEqual({ phase: "skippedRemain", skippedAvailable: 2, newSinceHorizon: null });
     const again = reviewSkipped(s);
     expect(ids(again.queue)).toEqual(["id-01", "id-02"]);
     expect(again.skipped).toEqual([]);
     expect(completionState(again, null).phase).toBe("reviewing");
+  });
+});
+
+describe("failed fetches (fix 4)", () => {
+  it("a failed first page leaves the queue loading, not complete", () => {
+    const s = initQueue(null);
+    expect(s.exhausted).toBe(false);
+    expect(completionState(s, null)).toEqual({ phase: "loading" });
+  });
+  it("a failed page fetch is its own state, so the reviewer can retry", () => {
+    const s = initQueue(ps(1, 10), 10);
+    const empty = dropDecided(s, ids(ps(1, 10)));
+    expect(completionState(empty, null, true)).toEqual({ phase: "fetchFailed" });
+    expect(completionState(empty, null, false)).toEqual({ phase: "loading" });
+  });
+  it("a fetch failure does not hide photos already held", () => {
+    expect(completionState(initQueue(ps(1, 2), 10), null, true)).toEqual({ phase: "reviewing" });
+  });
+});
+
+describe("arrivalsText (US-37)", () => {
+  it("always says something about new photos", () => {
+    expect(arrivalsText(null)).toBe("Checking whether new photos have arrived…");
+    expect(arrivalsText(0)).toBe("No new photos have arrived since you started.");
+    expect(arrivalsText(1)).toBe(
+      "1 new photo has arrived since you started. Exit and reopen review to start a new session.",
+    );
+    expect(arrivalsText(18)).toBe(
+      "18 new photos have arrived since you started. Exit and reopen review to start a new session.",
+    );
+  });
+});
+
+describe("tally counts photos, not presses (fix 6)", () => {
+  const act = (t: TallyState, kind: "approve" | "reject" | "skip", photoId: string, outcome: "applied" | "alreadyDecided" | "error" = "applied") =>
+    applyToTally(t, { kind, photoId, outcome });
+  it("a refused decision is not counted as this reviewer's", () => {
+    const t = act(emptyTally(), "approve", "a", "alreadyDecided");
+    expect(tallyView(t)).toEqual({ approved: 0, rejected: 0, skipped: 0 });
+  });
+  it("an error counts nothing", () => {
+    expect(tallyView(act(emptyTally(), "reject", "a", "error"))).toEqual({ approved: 0, rejected: 0, skipped: 0 });
+  });
+  it("skipping the same photo twice is one skipped photo", () => {
+    let t = act(emptyTally(), "skip", "a");
+    t = act(t, "skip", "a");
+    expect(tallyView(t).skipped).toBe(1);
+  });
+  it("a skipped photo later decided by this reviewer leaves the skipped count", () => {
+    let t = emptyTally();
+    for (const id of ["a", "b", "c"]) t = act(t, "skip", id);
+    for (const id of ["a", "b", "c"]) t = act(t, "approve", id);
+    expect(tallyView(t)).toEqual({ approved: 3, rejected: 0, skipped: 0 });
+  });
+  it("a skipped photo that turns out decided elsewhere also leaves the skipped count", () => {
+    let t = act(emptyTally(), "skip", "a");
+    t = act(t, "approve", "a", "alreadyDecided");
+    expect(tallyView(t)).toEqual({ approved: 0, rejected: 0, skipped: 0 });
+  });
+});
+
+describe("classifyChange (T1.10; own echo vs someone else)", () => {
+  const own = new Set(["mine"]);
+  it("the echo of this tab's own write is dropped silently", () => {
+    expect(
+      classifyChange({ eventType: "UPDATE", new: { id: "mine", status: "approved" } }, { currentId: "mine", ownWrites: own }),
+    ).toEqual({ dropId: "mine", status: "approved", notify: false });
+  });
+  it("someone else deciding the displayed photo notifies", () => {
+    expect(
+      classifyChange({ eventType: "UPDATE", new: { id: "x", status: "rejected" } }, { currentId: "x", ownWrites: own }),
+    ).toEqual({ dropId: "x", status: "rejected", notify: true });
+  });
+  it("someone else deciding a photo further down drops it without a notice", () => {
+    expect(
+      classifyChange({ eventType: "UPDATE", new: { id: "y", status: "approved" } }, { currentId: "x", ownWrites: own }),
+    ).toEqual({ dropId: "y", status: "approved", notify: false });
+  });
+  it("a delete drops and notifies if it was on screen", () => {
+    expect(
+      classifyChange({ eventType: "DELETE", old: { id: "x" } }, { currentId: "x", ownWrites: own }),
+    ).toEqual({ dropId: "x", status: "deleted", notify: true });
+  });
+  it("inserts and still-pending updates change nothing", () => {
+    expect(classifyChange({ eventType: "INSERT", new: { id: "n", status: "pending" } }, { currentId: "x", ownWrites: own }).dropId).toBeNull();
+    expect(classifyChange({ eventType: "UPDATE", new: { id: "x", status: "pending" } }, { currentId: "x", ownWrites: own }).dropId).toBeNull();
   });
 });
 

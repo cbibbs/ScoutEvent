@@ -49,12 +49,15 @@ export async function fetchPendingPage(
   return { ok: true, rows: data };
 }
 
-/** The session horizon: the newest pending photo right now, or null. */
+/**
+ * The session horizon: the newest pending photo right now. `cursor` is null
+ * when nothing is pending; a failed lookup is `{ ok: false }`, never "nothing".
+ */
 export async function newestPendingCursor(
   supabase: Db,
   eventId: string,
-): Promise<Cursor | null> {
-  const { data } = await supabase
+): Promise<{ ok: true; cursor: Cursor | null } | { ok: false }> {
+  const { data, error } = await supabase
     .from("photos")
     .select("*")
     .eq("event_id", eventId)
@@ -63,20 +66,43 @@ export async function newestPendingCursor(
     .order("id", { ascending: false })
     .limit(1)
     .returns<Photo[]>();
-  return data && data.length > 0 ? cursorOf(data[0]) : null;
+  if (error || !data) return { ok: false };
+  return { ok: true, cursor: data.length > 0 ? cursorOf(data[0]) : null };
+}
+
+/**
+ * Next page of pending photos after the last one held, merged onto what is
+ * held. Pages by the last held row, never by how many are held.
+ */
+export async function loadMorePending(
+  supabase: Db,
+  eventId: string,
+  held: Photo[],
+  limit: number,
+): Promise<{ ok: true; items: Photo[] } | { ok: false }> {
+  const last = held[held.length - 1];
+  const r = await fetchPendingPage(supabase, {
+    eventId,
+    after: last ? cursorOf(last) : null,
+    limit,
+  });
+  if (!r.ok) return { ok: false };
+  const have = new Set(held.map((p) => p.id));
+  return { ok: true, items: [...held, ...r.rows.filter((p) => !have.has(p.id))] };
 }
 
 async function countPending(
   supabase: Db,
   eventId: string,
-  filter: string,
+  filter?: string,
 ): Promise<number | null> {
-  const { count, error } = await supabase
+  let q = supabase
     .from("photos")
     .select("id", { count: "exact", head: true })
     .eq("event_id", eventId)
-    .eq("status", "pending")
-    .or(filter);
+    .eq("status", "pending");
+  if (filter) q = q.or(filter);
+  const { count, error } = await q;
   return error || typeof count !== "number" ? null : count;
 }
 
@@ -87,3 +113,7 @@ export const countPendingThrough = (supabase: Db, eventId: string, horizon: Curs
 /** Server count of pending photos that arrived after the horizon. */
 export const countPendingSince = (supabase: Db, eventId: string, horizon: Cursor) =>
   countPending(supabase, eventId, afterCursorFilter(horizon));
+
+/** Server count of every pending photo for the event. */
+export const countPendingAll = (supabase: Db, eventId: string) =>
+  countPending(supabase, eventId);

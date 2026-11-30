@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import type { Photo } from "@/lib/supabase/types";
-import { decidePhoto } from "@/lib/review/decidePhoto";
+import { planAction } from "@/lib/review/actions";
+import { decidePhoto, readBackStatus } from "@/lib/review/decidePhoto";
 import {
   countPendingSince,
   countPendingThrough,
@@ -14,16 +15,20 @@ import {
 import {
   REVIEW_BATCH,
   appendPage,
+  applyToTally,
+  arrivalsText,
+  classifyChange,
   completionState,
   currentOf,
   dropDecided,
   elsewhereMessage,
+  emptyTally,
   initQueue,
-  isCurrentDisplaced,
   progressFigures,
   reviewSkipped,
   skipCurrent,
   tallyText,
+  tallyView,
 } from "@/lib/review/session";
 import { COUNT_REFRESH_DEBOUNCE_MS, POLL_FALLBACK_MS } from "./constants";
 
@@ -36,7 +41,8 @@ export function ReviewQueue({
 }: {
   eventId: string;
   eventSlug: string;
-  initialPhotos: Photo[];
+  /** null when the first fetch failed; the queue then fetches (and can retry) itself. */
+  initialPhotos: Photo[] | null;
   /** Newest pending photo when the session opened; null if none were pending. */
   horizon: Cursor | null;
   /** Server count of pending photos at or before the horizon, at open. */
@@ -45,7 +51,9 @@ export function ReviewQueue({
   const supabase = useMemo(() => createClient(), []);
   const [q, setQ] = useState(() => initQueue(initialPhotos));
   const [busy, setBusy] = useState(false);
-  const [counts, setCounts] = useState({ approved: 0, rejected: 0, skipped: 0 });
+  const [tally, setTally] = useState(emptyTally);
+  const counts = tallyView(tally);
+  const [fetchFailed, setFetchFailed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   // Server counts (design §7c). Replaced wholesale on refresh, never incremented.
   const [remaining, setRemaining] = useState(batchTotal);
@@ -62,7 +70,7 @@ export function ReviewQueue({
   }, [q]);
 
   const current = currentOf(q);
-  const completion = completionState(q, newSince);
+  const completion = completionState(q, newSince, fetchFailed);
 
   const refreshCounts = useCallback(async () => {
     if (!horizon) return;
@@ -110,23 +118,18 @@ export function ReviewQueue({
           filter: `event_id=eq.${eventId}`,
         },
         (payload) => {
-          let id: string | undefined;
-          let status: Photo["status"] | "deleted" | null = null;
-          if (payload.eventType === "DELETE") {
-            id = (payload.old as Partial<Photo>)?.id;
-            status = "deleted";
-          } else {
-            const row = payload.new as Photo;
-            if (row.status !== "pending") {
-              id = row.id;
-              status = row.status;
-            }
-          }
-          if (id) {
-            const displaced =
-              isCurrentDisplaced(qRef.current, [id]) && !ownWritesRef.current.has(id);
-            setQ((s) => dropDecided(s, [id]));
-            if (displaced) setNotice(elsewhereMessage(status));
+          const c = classifyChange(
+            {
+              eventType: payload.eventType,
+              old: payload.old as { id?: string },
+              new: payload.new as Partial<Photo>,
+            },
+            { currentId: currentOf(qRef.current)?.id, ownWrites: ownWritesRef.current },
+          );
+          const dropId = c.dropId;
+          if (dropId) {
+            setQ((s) => dropDecided(s, [dropId]));
+            if (c.notify) setNotice(elsewhereMessage(c.status));
           }
           scheduleCountRefresh();
         },
@@ -151,57 +154,60 @@ export function ReviewQueue({
         horizon,
         limit: REVIEW_BATCH,
       });
-      if (r.ok) setQ((s) => appendPage(s, r.rows));
+      if (r.ok) {
+        setFetchFailed(false);
+        setQ((s) => appendPage(s, r.rows));
+        // The walk may be ending: refresh what has arrived since, so the end
+        // screen can always say (US-37).
+        scheduleCountRefresh();
+      } else {
+        setFetchFailed(true);
+      }
       fetchingRef.current = false;
     })();
-  }, [loading, cursor, horizon, eventId, supabase]);
+  }, [loading, cursor, horizon, eventId, supabase, scheduleCountRefresh]);
 
   function publicUrlFor(path: string): string {
     return supabase.storage.from("photos").getPublicUrl(path).data.publicUrl;
   }
 
   const decide = useCallback(
-    async (kind: "approved" | "rejected") => {
+    async (kind: "approve" | "reject") => {
       if (!current || busy) return;
       setBusy(true);
       setNotice(null);
       ownWritesRef.current.add(current.id);
-      const r = await decidePhoto(supabase, {
-        photoId: current.id,
-        expected: "pending",
-        patch:
-          kind === "approved"
-            ? { status: "approved", in_slideshow: true }
-            : { status: "rejected", in_slideshow: false },
-      });
+      const plan = planAction(kind, current);
+      const r = await decidePhoto(supabase, { photoId: current.id, ...plan });
       setBusy(false);
       if (r.outcome === "error") {
         // Stay on this photo: advancing would hide that nothing was saved.
-        ownWritesRef.current.delete(current.id);
+        // (The id stays in ownWrites: if the write did commit and only the
+        // response was lost, its realtime echo is still ours.)
         setNotice("Couldn't save that decision. Check your connection and try again.");
         return;
       }
       setQ((s) => dropDecided(s, [current.id]));
-      if (r.outcome === "applied") {
-        setCounts((c) => ({ ...c, [kind]: c[kind] + 1 }));
-      } else {
-        // Refused: not counted in this reviewer's own tally (design §6, §7c).
-        setNotice(elsewhereMessage(r.current ? r.current.status : null));
-      }
+      // Refused decisions are not counted in this reviewer's own tally (design §6, §7c).
+      setTally((t) =>
+        applyToTally(t, { kind, photoId: current.id, outcome: r.outcome }),
+      );
+      if (r.outcome === "alreadyDecided") setNotice(elsewhereMessage(readBackStatus(r.current)));
       scheduleCountRefresh();
     },
     [current, busy, supabase, scheduleCountRefresh],
   );
 
-  const approve = useCallback(() => decide("approved"), [decide]);
-  const reject = useCallback(() => decide("rejected"), [decide]);
+  const approve = useCallback(() => decide("approve"), [decide]);
+  const reject = useCallback(() => decide("reject"), [decide]);
 
   const skip = useCallback(() => {
     if (!current || busy) return;
     setNotice(null);
-    setCounts((c) => ({ ...c, skipped: c.skipped + 1 }));
+    setTally((t) => applyToTally(t, { kind: "skip", photoId: current.id, outcome: "applied" }));
     setQ((s) => skipCurrent(s));
-  }, [current, busy]);
+    scheduleCountRefresh();
+  }, [current, busy, scheduleCountRefresh]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -280,24 +286,36 @@ export function ReviewQueue({
         </div>
       )}
 
-      {completion.phase === "complete" ? (
+      {completion.phase === "complete" || completion.phase === "skippedRemain" ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-14 text-center">
           <div className="flex h-20 w-20 items-center justify-center rounded-full bg-success-tint">
             <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="var(--color-success)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12 L9 17 L20 6" /></svg>
           </div>
           <div>
-            <h1 className="mb-2 font-display text-2xl">You&apos;re all caught up</h1>
-            <p className="text-sm text-ink-soft">
-              Nothing is left in the batch that was waiting when you started.
-              Other reviewers may have decided some of it.
-            </p>
-            {completion.newSinceHorizon !== null && completion.newSinceHorizon > 0 && (
-              <p className="mt-2 text-sm text-ink-soft">
-                {completion.newSinceHorizon} new{" "}
-                {completion.newSinceHorizon === 1 ? "photo has" : "photos have"} arrived
-                since you started. Exit and reopen review to start a new session.
-              </p>
+            {completion.phase === "complete" ? (
+              <>
+                <h1 className="mb-2 font-display text-2xl">You&apos;re all caught up</h1>
+                <p className="text-sm text-ink-soft">
+                  Nothing is left in the batch that was waiting when you started.
+                  Other reviewers may have decided some of it.
+                </p>
+              </>
+            ) : (
+              <>
+                <h1 className="mb-2 font-display text-2xl">
+                  You&apos;ve been through the batch
+                </h1>
+                <p className="text-sm text-ink-soft">
+                  {completion.skippedAvailable}{" "}
+                  {completion.skippedAvailable === 1 ? "photo" : "photos"} you skipped
+                  {" "}still {completion.skippedAvailable === 1 ? "needs" : "need"} a decision.
+                  Other reviewers may have decided some of the rest.
+                </p>
+              </>
             )}
+            <p className="mt-2 text-sm text-ink-soft">
+              {arrivalsText(completion.newSinceHorizon)}
+            </p>
           </div>
           <div className="card flex items-center gap-7 px-7 py-5">
             <div className="flex flex-col items-center gap-1">
@@ -315,7 +333,7 @@ export function ReviewQueue({
               <span className="text-[12px] font-semibold tracking-wide text-ink-soft uppercase">Skipped</span>
             </div>
           </div>
-          {completion.skippedAvailable > 0 && (
+          {completion.phase === "skippedRemain" && (
             <div className="flex max-w-sm flex-col items-center gap-3">
               <p className="text-[13px] text-ink-faint">
                 Skipped photos are still waiting in Needs Review — they weren&apos;t
@@ -393,6 +411,13 @@ export function ReviewQueue({
             </div>
           </div>
         </>
+      ) : completion.phase === "fetchFailed" ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-ink-soft">
+          <p>Couldn&apos;t load more photos. Check your connection.</p>
+          <button type="button" onClick={() => setFetchFailed(false)} className="btn btn-outline">
+            Try again
+          </button>
+        </div>
       ) : (
         <div className="flex flex-1 items-center justify-center text-sm text-ink-soft">
           Loading…

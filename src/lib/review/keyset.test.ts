@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { callsOf, createFakeSupabase } from "@/test/fakeSupabase";
+import { createModelDb } from "@/test/modelSupabase";
 import {
   afterCursorFilter,
   atOrBeforeCursorFilter,
+  countPendingAll,
   countPendingSince,
   countPendingThrough,
   cursorOf,
   fetchPendingPage,
+  loadMorePending,
   newestPendingCursor,
 } from "./keyset";
 import type { Photo } from "@/lib/supabase/types";
@@ -79,22 +82,79 @@ describe("fetchPendingPage", () => {
   });
 });
 
-describe("a shrinking result set never skips a pending row", () => {
-  // Simulates the .range() bug: 30 pending, 10 decided by someone else between
-  // pages. Keyset paging by the last row held must still return rows 11-20.
-  it("keyset picks up exactly after the last held row", () => {
-    const all = Array.from({ length: 30 }, (_, i) => row(`id-${String(i).padStart(2, "0")}`, "t"));
-    const page1 = all.slice(0, 10);
-    // others decide the first 10; they leave the pending set
-    const pendingNow = all.slice(10);
-    const last = cursorOf(page1[page1.length - 1]);
-    const keyset = pendingNow.filter(
-      (p) => p.created_at > last.created_at || (p.created_at === last.created_at && p.id > last.id),
-    );
-    expect(keyset.slice(0, 10).map((p) => p.id)).toEqual(all.slice(10, 20).map((p) => p.id));
-    // the old offset approach would have returned rows 20-29, skipping 10-19
-    const offset = pendingNow.slice(10, 20);
-    expect(offset.map((p) => p.id)).not.toEqual(all.slice(10, 20).map((p) => p.id));
+describe("production paging against a model database (T1.5, fix 3)", () => {
+  const mk = (n: number, ts: (i: number) => string) =>
+    Array.from({ length: n }, (_, i) => ({
+      id: `id-${String(i).padStart(2, "0")}`,
+      event_id: "e1",
+      status: "pending",
+      in_slideshow: false,
+      created_at: ts(i),
+    }));
+
+  it("never skips a still-pending row while others decide photos between pages", async () => {
+    const m = createModelDb(mk(30, (i) => `2026-11-30T10:00:${String(i).padStart(2, "0")}+00:00`));
+    const seen: string[] = [];
+    let after: ReturnType<typeof cursorOf> | null = null;
+    for (;;) {
+      const r = await fetchPendingPage(asDb(m.db), { eventId: "e1", after, limit: 10 });
+      if (!r.ok) throw new Error("fetch failed");
+      seen.push(...r.rows.map((x) => x.id));
+      if (r.rows.length < 10) break;
+      after = cursorOf(r.rows[r.rows.length - 1]);
+      // Between pages, other reviewers decide the first 10 rows of the filter.
+      for (const row of m.table.filter((x) => x.status === "pending").slice(0, 10))
+        row.status = "approved";
+    }
+    const stillPending = m.table.filter((x) => x.status === "pending").map((x) => x.id);
+    // Every row that was still pending when the walk passed it was returned.
+    expect(seen).toEqual(expect.arrayContaining(stillPending));
+    expect(new Set(seen).size).toBe(seen.length); // and none twice
+  });
+
+  it("pages through rows sharing one timestamp without losing any (id tie-break)", async () => {
+    // storage order deliberately not id order
+    const rows = mk(7, () => "2026-11-30T10:00:00+00:00").reverse();
+    const m = createModelDb(rows);
+    const seen: string[] = [];
+    let after: ReturnType<typeof cursorOf> | null = null;
+    for (;;) {
+      const r = await fetchPendingPage(asDb(m.db), { eventId: "e1", after, limit: 3 });
+      if (!r.ok) throw new Error("fetch failed");
+      seen.push(...r.rows.map((x) => x.id));
+      if (r.rows.length < 3) break;
+      after = cursorOf(r.rows[r.rows.length - 1]);
+    }
+    expect(seen).toEqual(rows.map((r) => r.id).sort());
+  });
+
+  it("the horizon excludes later arrivals and includes the horizon row itself", async () => {
+    const m = createModelDb(mk(5, (i) => `2026-11-30T10:00:0${i}+00:00`));
+    const horizon = { created_at: "2026-11-30T10:00:03+00:00", id: "id-03" };
+    const r = await fetchPendingPage(asDb(m.db), { eventId: "e1", horizon, limit: 50 });
+    expect(r.ok && r.rows.map((x) => x.id)).toEqual(["id-00", "id-01", "id-02", "id-03"]);
+    expect(await countPendingThrough(asDb(m.db), "e1", horizon)).toBe(4);
+    expect(await countPendingSince(asDb(m.db), "e1", horizon)).toBe(1);
+  });
+
+  it("loadMorePending continues after the last held row and never repeats one", async () => {
+    const m = createModelDb(mk(10, (i) => `2026-11-30T10:00:0${i}+00:00`));
+    const first = await fetchPendingPage(asDb(m.db), { eventId: "e1", limit: 4 });
+    if (!first.ok) throw new Error("x");
+    const more = await loadMorePending(asDb(m.db), "e1", first.rows, 4);
+    expect(more.ok && more.items.map((x) => x.id)).toEqual([
+      "id-00", "id-01", "id-02", "id-03", "id-04", "id-05", "id-06", "id-07",
+    ]);
+  });
+  it("loadMorePending leaves the held list alone on failure", async () => {
+    const m = createModelDb(mk(3, (i) => `2026-11-30T10:00:0${i}+00:00`), { failReads: true });
+    const more = await loadMorePending(asDb(m.db), "e1", [], 4);
+    expect(more.ok).toBe(false);
+  });
+
+  it("countPendingAll counts every pending row for the event", async () => {
+    const m = createModelDb(mk(6, (i) => `2026-11-30T10:00:0${i}+00:00`));
+    expect(await countPendingAll(asDb(m.db), "e1")).toBe(6);
   });
 });
 
@@ -104,7 +164,7 @@ describe("horizon and counts", () => {
       { data: [row("z", "t9")] },
     ]);
     const c = await newestPendingCursor(asDb(client), "e1");
-    expect(c).toEqual({ created_at: "t9", id: "z" });
+    expect(c).toEqual({ ok: true, cursor: { created_at: "t9", id: "z" } });
     expect(callsOf(queries[0], "order")).toEqual([
       ["created_at", { ascending: false }],
       ["id", { ascending: false }],
@@ -113,7 +173,11 @@ describe("horizon and counts", () => {
   });
   it("newestPendingCursor is null when nothing is pending", async () => {
     const { client } = createFakeSupabase([{ data: [] }]);
-    expect(await newestPendingCursor(asDb(client), "e1")).toBeNull();
+    expect(await newestPendingCursor(asDb(client), "e1")).toEqual({ ok: true, cursor: null });
+  });
+  it("a failed lookup is an error, not 'nothing pending' (fix 4c)", async () => {
+    const { client } = createFakeSupabase([{ error: { message: "x" } }]);
+    expect(await newestPendingCursor(asDb(client), "e1")).toEqual({ ok: false });
   });
 
   it("countPendingThrough is a head count of pending at or before the horizon", async () => {

@@ -35,7 +35,10 @@ export default async function ReviewOneAtATimePage({
   // right now (Feature 009 design §7b). The walk covers pending photos at or
   // before it, so later uploads are excluded and photos decided by other
   // reviewers drop out instead of shifting the window.
-  const horizon = await newestPendingCursor(supabase, event.id);
+  const found = await newestPendingCursor(supabase, event.id);
+  // A failed lookup must not read as "nothing to review".
+  if (!found.ok) throw new Error("Could not load the review queue.");
+  const horizon = found.cursor;
   const page = horizon
     ? await fetchPendingPage(supabase, {
         eventId: event.id,
@@ -43,9 +46,11 @@ export default async function ReviewOneAtATimePage({
         limit: REVIEW_BATCH,
       })
     : null;
-  const photos = page && page.ok ? page.rows : [];
+  // null (not []) when the first page failed, so the client keeps loading and
+  // can retry instead of showing "all caught up".
+  const photos = page ? (page.ok ? page.rows : null) : [];
   const batchTotal = horizon
-    ? ((await countPendingThrough(supabase, event.id, horizon)) ?? photos.length)
+    ? ((await countPendingThrough(supabase, event.id, horizon)) ?? photos?.length ?? 0)
     : 0;
 
   return (

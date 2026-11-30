@@ -13,11 +13,26 @@ type Db = Pick<SupabaseClient<Database>, "from">;
 
 export type DecisionPatch = Partial<Pick<Photo, "status" | "in_slideshow">>;
 
+/**
+ * What a refused write found when it looked again. "gone" is a confirmed
+ * absence; "unknown" means the read itself failed — the two must never be
+ * conflated, or a network blip reads as "deleted".
+ */
+export type ReadBack =
+  | { state: "row"; photo: Photo }
+  | { state: "gone" }
+  | { state: "unknown" };
+
 export type DecideResult =
   | { outcome: "applied"; photo: Photo }
-  /** `current` is the row as it stands now, or null if it is gone/unreadable. */
-  | { outcome: "alreadyDecided"; current: Photo | null }
+  | { outcome: "alreadyDecided"; current: ReadBack }
   | { outcome: "error"; message: string };
+
+/** What a refusal notice should name: a status, "deleted", or null if unknown. */
+export function readBackStatus(r: ReadBack): PhotoStatus | "deleted" | null {
+  if (r.state === "row") return r.photo.status;
+  return r.state === "gone" ? "deleted" : null;
+}
 
 export async function decidePhoto(
   supabase: Db,
@@ -34,23 +49,41 @@ export async function decidePhoto(
   if (data && data.length > 0) return { outcome: "applied", photo: data[0] };
 
   // Refused: read the row back so the caller can say what it was decided as.
-  const { data: current } = await supabase
+  const { data: current, error: readError } = await supabase
     .from("photos")
     .select("*")
     .eq("id", args.photoId)
     .maybeSingle<Photo>();
-  return { outcome: "alreadyDecided", current: current ?? null };
+  if (readError) return { outcome: "alreadyDecided", current: { state: "unknown" } };
+  return {
+    outcome: "alreadyDecided",
+    current: current ? { state: "row", photo: current } : { state: "gone" },
+  };
 }
 
 export type BulkDecideResult =
-  | { outcome: "ok"; applied: Photo[]; alreadyDecided: number }
+  | {
+      outcome: "ok";
+      applied: Photo[];
+      alreadyDecided: number;
+      /** The refused rows as they stand now; ids with no row are in goneIds. */
+      refused:
+        | { state: "read"; rows: Photo[]; goneIds: string[] }
+        | { state: "unknown" };
+    }
   | { outcome: "error"; message: string };
 
 export async function decidePhotos(
   supabase: Db,
   args: { ids: string[]; expected: PhotoStatus; patch: DecisionPatch },
 ): Promise<BulkDecideResult> {
-  if (args.ids.length === 0) return { outcome: "ok", applied: [], alreadyDecided: 0 };
+  if (args.ids.length === 0)
+    return {
+      outcome: "ok",
+      applied: [],
+      alreadyDecided: 0,
+      refused: { state: "read", rows: [], goneIds: [] },
+    };
   const { data, error } = await supabase
     .from("photos")
     .update(args.patch)
@@ -61,7 +94,33 @@ export async function decidePhotos(
   if (error) return { outcome: "error", message: error.message };
   const applied = data ?? [];
   // Counted from what the server says it wrote, never from the selection size.
-  return { outcome: "ok", applied, alreadyDecided: args.ids.length - applied.length };
+  const wrote = new Set(applied.map((p) => p.id));
+  const refusedIds = args.ids.filter((id) => !wrote.has(id));
+  if (refusedIds.length === 0)
+    return {
+      outcome: "ok",
+      applied,
+      alreadyDecided: 0,
+      refused: { state: "read", rows: [], goneIds: [] },
+    };
+  // Read the refused rows back, as the single-photo path does, so the caller
+  // can show what they became rather than leave stale cards on screen.
+  const { data: rows, error: readError } = await supabase
+    .from("photos")
+    .select("*")
+    .in("id", refusedIds)
+    .returns<Photo[]>();
+  const base = { outcome: "ok" as const, applied, alreadyDecided: refusedIds.length };
+  if (readError || !rows) return { ...base, refused: { state: "unknown" } };
+  const found = new Set(rows.map((p) => p.id));
+  return {
+    ...base,
+    refused: {
+      state: "read",
+      rows,
+      goneIds: refusedIds.filter((id) => !found.has(id)),
+    },
+  };
 }
 
 /** Sentence for a bulk outcome; null when nothing was selected. */
