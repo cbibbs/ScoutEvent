@@ -58,7 +58,10 @@ These were given as answers, and this feature treats them as decided.
 
 Everything else in this feature is a **provisional default** chosen by
 the planner, listed in design §8 with what was rejected, for the
-organizer to confirm or overturn.
+organizer to confirm or overturn. **A criterion that rests on one names
+it in brackets**, e.g. *(P4)*. Task T0.1 records the organizer's
+answers; a criterion whose default is overturned is rewritten before
+any code is built against it.
 
 ## Terms
 
@@ -83,7 +86,7 @@ I hit first time, so that leaving never means hunting or scrolling.
 
 - WHILE the review screen is shown in the phone layout, THE SYSTEM
   SHALL show a control for leaving review, labelled in words, at the
-  top-left of the screen, visible without scrolling.
+  top-left of the screen, visible without scrolling. *(P1)*
 - THE SYSTEM SHALL make that control respond to a tap anywhere in an
   area at least 44 × 44 CSS pixels.
 - THE SYSTEM SHALL NOT let the review screen scroll sideways at any
@@ -97,6 +100,7 @@ I hit first time, so that leaving never means hunting or scrolling.
   because the control changes.)*
 - THE SYSTEM SHALL NOT show the site's header (the home link, the
   dashboard link and Sign out) on the review screen, at any width.
+  *(P2)*
 
 ### US-42: Deciding on a phone
 
@@ -108,14 +112,14 @@ allows.
   phone layout, THE SYSTEM SHALL show Approve, Reject and Skip together
   along the bottom of the screen, fully visible without scrolling,
   upright or sideways, each with a touch target of at least 44 × 44 CSS
-  pixels.
+  pixels. *(P4)*
 - THE SYSTEM SHALL keep those three controls in the same place from one
   photo to the next, and SHALL NOT move them when a notice appears or
   is dismissed.
 - THE SYSTEM SHALL NOT place Approve and Reject next to each other.
   Skip sits between them, so a slip from either lands on the one
   control that changes nothing. The order SHALL be the same at every
-  screen width.
+  screen width. *(P4)*
 - THE SYSTEM SHALL show the whole photo, uncropped, as large as the
   space between the top of the screen and the decision buttons allows.
 - THE SYSTEM SHALL NOT show keyboard shortcut hints in the phone layout
@@ -123,17 +127,19 @@ allows.
   working wherever a keyboard is present.
 - THE SYSTEM SHALL NOT approve, reject, skip or leave review in
   response to a swipe. Every decision is a tap on a labelled control.
+  *(P6)*
 - WHEN the end-of-batch screen reports that new photos have arrived
   since the session began, THE SYSTEM SHALL offer to review them in one
   tap, starting a new session exactly as leaving and reopening review
   would (Feature 009 US-37). WHEN the review screen opens with nothing
-  to review, THE SYSTEM SHALL offer to check again in one tap.
+  to review, THE SYSTEM SHALL offer to check again in one tap. *(P13)*
 
 ### US-43: A decision is only taken on a photo the reviewer has seen
 
 As an organizer who cannot undo an Approve, I want the screen to refuse
 a decision on a photo I have not actually seen, so that a double tap or
-a slow connection cannot put an unseen photo on the TV.
+a slow connection cannot put an unseen photo on the TV. *(P5, every
+criterion below.)*
 
 - WHILE the photo on the review screen has not finished loading, THE
   SYSTEM SHALL NOT accept Approve or Reject for it, SHALL show that it
@@ -164,7 +170,7 @@ each other.
   screen rather than to a fixed width.
 - THE SYSTEM SHALL show the reviewer's approved, rejected and skipped
   breakdown on the end-of-batch screen at every width. In the phone
-  layout it SHALL NOT be required during review.
+  layout it SHALL NOT be required during review. *(P3)*
 
 ### US-45: The event page on a phone starts with the live jobs
 
@@ -180,7 +186,7 @@ at the top, and the setup tools out of the way.
   3. **On the TV**: the photos in the slideshow (US-46);
   4. the upload state and how full the event is, with Stop/Resume
      uploads for the owner, as a visible row;
-  5. the library summary (Feature 004 US-16);
+  5. the library summary (Feature 004 US-16) *(P8)*;
   6. "Share with guests", then the reviewer-link panel where Feature
      009 provides one, then "Settings", each collapsed.
 - WHILE any photo is waiting for review, THE SYSTEM SHALL show the way
@@ -200,7 +206,7 @@ at the top, and the setup tools out of the way.
   design §8, P9.*
 - In the phone layout, THE SYSTEM SHALL show each count once, kept
   current, rather than repeating near the top a figure fixed when the
-  page loaded.
+  page loaded. *(P14, the planner's call.)*
 - In the phone layout, THE SYSTEM SHALL carry the note that the full
   library tools need a larger screen in the library section, and SHALL
   NOT show it as a separate banner at the top of the page. **This
@@ -216,7 +222,8 @@ at the top, and the setup tools out of the way.
 
 As an organizer who has just seen something on the TV that should not
 be there, possibly because of my own mis-tapped Approve, I want to find
-it and pull it from my phone in seconds.
+it and pull it from my phone in seconds. *(P10, every criterion
+below.)*
 
 - THE SYSTEM SHALL list the photos on the TV in the phone layout newest
   first, and SHALL say so. **This amends Feature 004 US-15**, whose
@@ -288,7 +295,7 @@ session. *Provisional: design §8, P12.*
 
 As the organizer, I do not want to spend a manual test pass on every
 layout change. I asked for automation (Feature 009 tasks.md, Phase 1
-status).
+status). *(P15)*
 
 - THE PROJECT SHALL have a check that runs without anyone signing in and
   verifies, for the review screen and the event page, at screen widths

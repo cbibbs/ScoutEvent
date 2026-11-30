@@ -477,3 +477,43 @@ self-heal. Two rules learned the hard way:
 - **Never silently insert a new row into an already-loaded, paginated
   page**; it misrepresents the pagination bounds. Update what's loaded,
   refresh the count, let the user page to the rest.
+
+## Organizer screens on phones
+
+Decided in Feature 010 (design §2-§4) for the review screen and the
+event page, and binding on every organizer-facing screen after them,
+including Feature 009's claim page, approver panel and approver views.
+Moderation is increasingly done on phones: co-approvers use their own,
+and the organizer's laptop is busy running the TV.
+
+- **One boundary: Tailwind `lg` (1024px).** Below it a screen shows its
+  phone layout. Feature 004 §6 chose `lg` for the event page; Feature
+  010 §2 measured the review screen and found it needs the same.
+- **Below it:** nothing scrolls sideways at 360 CSS px and up; every
+  control has a touch target of at least 44 × 44 CSS px; a screen's
+  primary actions are visible without scrolling.
+- **No decision by gesture.** Approve has no undo (Feature 010, the
+  organizer's decision 4), so decisions are taps on labelled controls,
+  and a decision is accepted only on a photo that has loaded and been on
+  screen briefly (Feature 010 US-43). *Provisional until the organizer
+  confirms Feature 010's P5 and P6.*
+- **Nothing moves under a finger.** A list whose tap acts on a photo
+  marks an acted-on item in place rather than removing it, until the
+  person refreshes (Feature 010 US-46). *Provisional until P10 is
+  confirmed.*
+- Keyboard hints only at `lg` with a fine pointer.
+
+## Automated checks
+
+None of these runs against the live project, and none needs anyone to
+sign in.
+
+| Command | What it checks | Why it cannot touch production |
+|---|---|---|
+| `npm test` | Vitest unit tests of pure logic (`src/**/*.test.ts`), including the in-memory model of `photos` | No network at all |
+| `npm run test:db` | Feature 009 T2.9: RLS policies, against a throwaway local Postgres with every migration applied twice | It starts its own cluster and is kept outside `supabase/migrations/` |
+| `npm run test:layout` | Feature 010 §7: phone and desktop layout, in Playwright, against fixture pages with synthetic data. **Specified, not yet built** | The fixture routes exist only in a build made with `SCOUTEVENT_FIXTURES=1`, which deployments never set; that build's Supabase URL is a `.invalid` host; and the browser fails any request to any other host |
+
+A new check that needs real data should follow the same rule:
+synthetic data, a store of its own, and no path to the live project.
+Never point a check at production to save setting one up.

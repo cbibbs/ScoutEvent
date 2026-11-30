@@ -250,6 +250,18 @@ US-6: only the owning organizer).
   batch, shows how many photos have arrived since the horizon, and
   offers to go through any this reviewer skipped. No auto-redirect.
 
+> **Amended by Feature 010 (design §3), 2026-11-30.** The phone half of
+> "a phone gets the whole screen for one photo" was never built: the
+> screen had no responsive layout and sat under the site header. It now
+> has its own route group with **no site header at any width**, fills
+> the screen exactly, and below `lg` shows a top-left "Exit review"
+> control, two condensed progress lines, and a bottom bar of **Reject ·
+> Skip · Approve** (that order at every width, so Reject is never beside
+> Approve). Approve and Reject are accepted only once the photo has
+> loaded and been on screen for 400ms (Feature 010 US-43), because a
+> mis-tapped Approve has no undo. The end screen can start a fresh
+> session in one tap. Session logic above is unchanged.
+
 ## 5. Thumbnails — deferred, two options for later
 
 Pagination removes most of the cost of opening the page (bounded number
@@ -298,6 +310,34 @@ both** (Feature 006 design §1a/§1b/§6):
   this feature removed.
 
 ## 6. Mobile breakpoint (US-16)
+
+> **Amended by Feature 010 (design §2-§5), 2026-11-30, after the
+> organizer used this layout in Feature 009's live run.** What stands:
+> one responsive component, no separate route, the `lg` boundary, and
+> a read-only Library. What changes below `lg`:
+>
+> - **Order.** "Review first", the organizer's decision: Needs Review,
+>   then the slideshow, then upload status with Stop as a visible row,
+>   then the Library summary, then "Share with guests" and Settings
+>   **collapsed**. The page used to open on upload status, sharing and
+>   the full settings form. The desktop order is unchanged.
+> - **Needs Review** is its live count and one big button into review,
+>   shown whenever anything is waiting, even if the loaded cards have
+>   been drained by other reviewers. The two inline Approve/Reject cards
+>   below go, **provisionally** (Feature 010 P9): they were 56px crops
+>   with 24px buttons, and after a decision the next card slid under the
+>   thumb.
+> - **Slideshow** becomes "On the TV": the newest 18, **newest first**
+>   (it showed the six *oldest*, from the oldest-first first page), one
+>   tap to take a photo off, removed photos marked in place, and a
+>   Refresh. See Feature 010 §4c and §6.
+> - **The banner** below goes, **provisionally** (P11); the Library's own
+>   card carries the note.
+> - **The review screen** now uses the same `lg` boundary. Its full top
+>   bar needs ~950-1000px, so the reasoning in the paragraph on `lg`
+>   below applies to it too.
+>
+> The bullets below are the original design, kept for the record.
 
 Manage Event is desktop-first — search, filters, sort, and bulk
 multi-select are built for a mouse/keyboard and a wide grid, and stay

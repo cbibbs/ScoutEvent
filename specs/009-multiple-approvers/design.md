@@ -821,6 +821,20 @@ or Delete button that silently does nothing; omit them, and omit
 "Delete selected" from the bulk toolbar rather than letting a selection
 produce a refusal for every row in it.
 
+> **Amended by Feature 010 (design §5), 2026-11-30: the phone layout.**
+> Co-approvers will mostly use phones, and this table says what each
+> role sees, not where. Below `lg` the manage page follows Feature 010's
+> "review first" order for both roles: Needs Review and its review
+> button; On the TV (newest first, tap to take off, which is a
+> co-approver power); the upload-state row (with Stop/Resume for the
+> owner, **read-only** for a co-approver, in the same place); the
+> Library summary; then, collapsed, "Share with guests" (both roles, as
+> this table says), the approver link panel (owner only, §9) and
+> Settings (owner only). An omitted block leaves no gap. **The review
+> screen is identical for both roles.** Phase 5 implements the omissions
+> in Feature 010's `ManageEventView` and adds an approver scenario to
+> its automated layout check (T5.3).
+
 ## 6. Collisions: first decision wins, and the second reviewer is told
 (US-36)
 
@@ -974,6 +988,17 @@ Two figures, labelled, never one:
 The progress bar tracks the second figure (work remaining), not the
 first.
 
+> **Amended by Feature 010 (design §3c, US-44), 2026-11-30: how the two
+> figures fit a phone.** The desktop bar measured ~950-1000px wide.
+> Below `lg` the two figures become two labelled lines at the top
+> right, **"143 left in this batch"** and **"You: 12 decided"**, and the
+> progress bar becomes a full-width line under the bar, still tracking
+> the batch figure. The approved / rejected / skipped breakdown is shown
+> on the completion screen rather than during review. The meaning of
+> each figure, and which one the bar tracks, is unchanged. The
+> completion screen's "start a new session" becomes a one-tap button
+> (Feature 010 §3i, provisional P13).
+
 **So the honest equivalent of "of 47" at four reviewers is: the batch
 is still fixed, but the number left in it is shared and live.** The
 fixed denominator was only ever a proxy for "how much is left", and
@@ -1052,6 +1077,13 @@ device arrives as a new person and needs a free place. The panel's
 "2 of 4 places taken" is what makes that visible before it becomes a
 problem, and the owner should be advised in the run book (Feature 008
 T6.4) to set places to **staff count + 2**.
+
+> **Amended by Feature 010 (design §4f, §5), 2026-11-30.** Below `lg`
+> this card is **collapsed**, in the bottom group between "Share with
+> guests" and Settings, opened with one tap, inside Feature 010's
+> `PhoneDisclosure`. Showing the link's QR from the owner's phone at a
+> staff meeting therefore costs one tap. At `lg` and up it sits next to
+> "Share with guests" as written above.
 
 ## 10. Attribution: deliberately not recorded (US-39)
 

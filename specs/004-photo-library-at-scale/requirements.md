@@ -124,6 +124,13 @@ photo ever approved.
   Whatever implements that change must amend this criterion rather than
   leave it standing — it is exactly the kind of quietly invalidated
   requirement `CONSTITUTION.md` names. Not yet changed.
+  **Amended by Feature 010 (US-46, design §4c, §6):** "the same order
+  the slideshow itself plays them" now holds for the **desktop layout
+  only**. In the phone layout the section is "On the TV" and lists the
+  newest photos first, labelled as such, because a phone's job there is
+  pulling a photo that has just gone up, and playing order puts the
+  newest at the far end. A removed photo is marked in place rather than
+  dropped from the list, so nothing moves under a finger.
 - THE SYSTEM SHALL let the organizer select photos in this section and
   remove them from the slideshow in bulk, using the same selection
   mechanism as US-13.
@@ -147,11 +154,26 @@ filters, bulk actions) stay desktop-first.
   Slideshow fully usable — inline Approve/Reject and a prominent path
   into "Review one at a time" for Needs Review; per-photo Remove from
   slideshow for Slideshow.
+  **Amended by Feature 010 (US-45, US-46, design §4b, §4c), the inline
+  half provisionally:** on that viewport Needs Review is its live count
+  and one prominent button into "Review one at a time", shown whenever
+  any photo is waiting, and **no inline Approve/Reject**. Every phone
+  decision is made on the review screen, where the photo is shown whole
+  (Feature 010 US-42, US-43). Removing that path is Feature 010's
+  provisional default P9, pending the organizer's confirmation; if it
+  is overturned, the inline cards return in Feature 010 §4b's form.
+  Per-photo removal from the slideshow stays, as Feature 010 US-46
+  describes it.
 - THE SYSTEM SHALL show Library as a read-only summary on that viewport
   (recent photos, total count) rather than its full
   search/filter/sort/bulk toolset.
 - THE SYSTEM SHALL show a persistent, dismissible note on that viewport
   that the full toolset is available on a larger screen.
+  **Amended by Feature 010 (US-45, design §4e), provisionally (P11):**
+  the note is the Library section's own persistent card ("Open on a
+  computer for the full library"), not a dismissible banner at the top
+  of the page. The banner returned on every visit and sat above the
+  review button the organizer asked to be first.
 - THE SYSTEM SHALL NOT require a separate app, route, or link for this —
   the same Manage Event page adapts to viewport width.
 

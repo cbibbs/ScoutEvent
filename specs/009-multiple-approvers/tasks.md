@@ -218,6 +218,12 @@ date it turns out to be (F008 §15e):
 1. **Mobile layout of review and manage**, starting with the back-to-grid
    control in the review queue ("hard to navigate" on a phone).
    Co-approvers (Phase 3+) will mostly be on phones.
+   **Specced 2026-11-30 as `specs/010-phone-layout/`**, with the
+   organizer's four answers and fifteen provisional defaults (Feature
+   010 design §8). Its verification is a Playwright layout check, which
+   is **not** the end-to-end option rejected above: it renders the
+   components on fixture pages with synthetic data, needs no sign-in and
+   no database, and cannot reach the live project (Feature 010 §7).
 2. **"Load more" in Needs review**: no "Load more" on phones, and the
    drained-grid gap below.
 
@@ -417,6 +423,11 @@ round 2 pending.**
       places remaining, one button. Nothing is consumed by loading the
       page — a messaging app's link preview must cost nothing.
       Design §3 (US-33).
+      **Amended by Feature 010 (US-47, design §5):** most people open
+      this on a phone. One column, the button full width and at least
+      48px tall, every failure message wrapping, no sideways scroll at
+      360px. Add a claim-page scenario for each state to Feature 010's
+      layout check (`npm run test:layout`).
 - [ ] T3.2 The claim action: use the existing session if there is one
       (never sign an owner out), otherwise anonymous sign-in, then
       `claim_approver_place`. Then `router.replace('/dashboard/<slug>')`
@@ -450,6 +461,11 @@ round 2 pending.**
       Note the existing `ShareLinks` origin handling —
       `specs/PROJECT.md`'s framework note about `window.location` and
       hydration applies to any new link rendered here.
+      **Amended by Feature 010 (design §4a, §4f, §5):** Feature 010 T1.5
+      passes a server-resolved `origin` into `ShareLinks`; use the same
+      prop here. The card goes in the panels group between "Share with
+      guests" and Settings, wrapped in `PhoneDisclosure`, so below `lg`
+      it is collapsed and one tap from open.
 - [ ] T4.2 Replace link: confirmation naming the consequence
       ("all N people using it will need the new one"), then
       `rotate_approver_link`. Stop sharing: delete the link row,
@@ -474,6 +490,13 @@ round 2 pending.**
       email in the same browser **loses their place and cannot
       re-claim it** (design §5b); the cheapest defence is not putting
       the trapdoor in front of them.
+      **Amended by Feature 010 (US-48, design §4h; provisional P12):**
+      Sign out already asks for confirmation for everyone. For an
+      approver session, that confirmation is where "leaving review"
+      goes: leaving gives up the place, and getting back in needs the
+      reviewer link and a free place. The review screen has no site
+      header at all (Feature 010 §3a), so the trapdoor is already absent
+      from the screen co-approvers use most.
 - [ ] T5.2 Manage and review page guards become owner-or-approver, with
       the approver check failing *false* on error so the owner path is
       untouched when the migration is absent. A visitor who is neither
@@ -484,6 +507,13 @@ round 2 pending.**
       approver panel are **omitted** (not disabled) for co-approvers;
       upload state and the photo count render read-only; guest and
       slideshow links stay visible. Design §5, §0a (US-34).
+      **Amended by Feature 010 (US-47, design §5):** do this in
+      Feature 010's `ManageEventView` by adding a `role` prop, keeping
+      the phone order of Feature 010 §4a (an omitted block leaves no
+      gap; the read-only upload row stays in position 4). Add an
+      approver scenario to Feature 010's layout check and run it at
+      phone and desktop widths: no Stop/Resume, Settings or approver
+      panel; the read-only row present; Share present and collapsed.
 - [ ] T5.4 Confirm the refusals are real, not cosmetic: as a
       co-approver, attempt from the browser console an `events` update,
       an approver-link read, a `photos` **delete**, and a

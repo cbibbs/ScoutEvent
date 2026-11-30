@@ -1,0 +1,308 @@
+# Tasks: Phone Layout for Review and the Event Page
+
+Ordered. Each task names the requirement and design section it
+implements and says how it is verified. A box is ticked `[x]` only when
+the work is done **and exercised**, per `specs/CONSTITUTION.md`; a task
+that is built but unverified says so in its own text instead.
+
+**Schedule (design §12; Feature 008 §15f, C24).** Specced 2026-11-30
+(due 12-18). Fixes live by **Fri 2027-01-15**, and in any case **before
+the staff weekend**, whatever Q8 decides. Most likely built 01-04 to
+01-15, before C25. If the staff weekend falls before 01-15, this moves
+ahead of Feature 009 Phases 3-5 (Feature 008 §15e).
+
+**How verification works here.** Phase 1 builds the automated layout
+check (design §7) first and runs it against today's screens, where most
+of it fails. Every later task is verified by named rows of that check
+turning green, plus unit tests for the pure logic. The only manual step
+is the owner's five-minute phone check after deploy (T5.3, P15).
+
+**Provisional defaults.** Tasks that implement one name it (P1-P15,
+design §8). If T0.1 overturns one, change the spec before the code.
+
+## Phase 0 — Before code
+
+- [ ] T0.1 **Put design §8's "Confirm" rows to the organizer** (P1-P6,
+      P8-P13, P15) and record each answer, with the date, in §8's
+      Status column. Each requirements.md criterion that names a default
+      in brackets, e.g. *(P4)*, is then left as decided or rewritten.
+      **If P9 is overturned**, switch design §4b to its alternative,
+      rewrite US-45's sixth criterion, correct the Feature 004 US-16
+      amendment, and update §9 item 1 before T3.2. Not code.
+
+## Phase 1 — The layout check (US-49; design §7)
+
+- [ ] T1.1 **Fixture build mode and the runner.** In `next.config.ts`,
+      only when `SCOUTEVENT_FIXTURES=1`: add `fixture.tsx` to
+      `pageExtensions` (keeping the defaults) and set `distDir` to
+      `.next-fixtures`. Add `@playwright/test` as a dev dependency,
+      **without downloading browsers**; `playwright.config.ts` uses the
+      container's Chrome (`/usr/bin/google-chrome`, overridable by an
+      environment variable) and defines design §7c's five projects. Its
+      web server builds and starts the app with
+      `SCOUTEVENT_FIXTURES=1`,
+      `NEXT_PUBLIC_SUPABASE_URL=http://supabase.fixture.invalid` and a
+      dummy anon key set in the process environment. Add
+      `npm run test:layout`. Add `.next-fixtures/`, `test-results/` and
+      `playwright-report/` to `.gitignore`. One smoke fixture page
+      (`src/app/fixtures/smoke/page.fixture.tsx`) that renders a line of
+      text and calls `notFound()` unless the flag is set at runtime.
+      Design §7a, §7b locks 1 and 2.
+      **Verify:** `npm run test:layout` passes the smoke test; a normal
+      `npm run build` (no flag) lists no `/fixtures` route and writes
+      nothing under `.next/server/app/fixtures`; `npm run lint` passes.
+      Record all three results here.
+- [ ] T1.2 **Network fake and request guard** on the Playwright side
+      (design §7a, §7b lock 3): `/rest/v1/photos` GET, HEAD and PATCH
+      evaluated against a scenario's rows (`eq`, `neq`, the keyset
+      `or` filters via `src/test/modelSupabase.ts`'s parser, `order`,
+      `limit`, `offset`, `Prefer: count=exact` → `Content-Range`;
+      PATCH honours the expected-status precondition); `/rest/v1/events`
+      GET for `UploadStatusControl`'s poll; synthetic SVG
+      images at the three sizes in §7a, **nothing resembling a person**;
+      the realtime websocket accepted and kept silent; **501 and a test
+      failure for any request the fake does not recognise; abort and a
+      test failure for any host other than the fixture server and
+      `supabase.fixture.invalid`**.
+      **Verify:** a spec that, from a fixture page, issues one keyset
+      page query, one count query and one guarded PATCH, and gets the
+      expected rows, count and refusal; and a spec showing that a
+      request to any other host fails the test.
+- [ ] T1.3 **Review fixture page and scenarios.**
+      `src/app/fixtures/review/page.fixture.tsx` renders `ReviewQueue`
+      from `src/test/layoutFixtures.ts`, scenario chosen by `?s=`,
+      covering design §7c's review list (three image shapes, a
+      60-character uploader name, "1100" still waiting, notice, held
+      image, failed image, an image that loads before hydration (the
+      test delays the page's script bundles), end of batch with arrivals,
+      skipped remain, nothing to review, could not load). Design §7c.
+      **Verify:** every scenario renders at desktop-1280 and its
+      screenshot is saved under `test-results/layout/`.
+- [ ] T1.4 **Review-screen assertions, written red.** Every review row
+      of design §7c's table, as specs, run against today's
+      `ReviewQueue`. The first spec asserts that touch emulation makes
+      `(pointer: coarse)` match. **Record which rows fail today**
+      (expected: sideways scroll, target sizes, in-viewport, vertical
+      scroll, hints, Skip's position, the decision rule). The header
+      row cannot fail on the fixture, which has no site layout; T2.1
+      verifies the real route. US-41-US-44.
+      Tick when the specs exist and the red run is recorded.
+- [ ] T1.5 **Extract `ManageEventView`** (design §4a step 1): the
+      server page keeps its guard and queries and renders
+      `src/components/manage/ManageEventView.tsx` with today's markup,
+      moved without change. Resolve `origin` on the server with
+      `resolveOrigin()` and pass it to `ShareLinks` as a prop, removing
+      its `window.location` initializer (design §1c; Feature 005
+      design §1). A refactor; nothing visible changes.
+      **Verify:** `npm run build` and `npm run lint` pass; on the manage
+      fixture page (T1.6) the browser console shows **no hydration
+      error** (it did before, from `ShareLinks`); the cold reviewer
+      confirms the markup moved unchanged.
+- [ ] T1.6 **Event-page fixture page, scenarios and assertions.**
+      `src/app/fixtures/manage/page.fixture.tsx` renders
+      `ManageEventView` for the owner scenarios in design §7c (busy,
+      empty, drained). Write every event-page row of §7c's table and run
+      against the current layout. **Record which fail** (expected:
+      phone order, Review button in the drained scenario, TV newest
+      first, tile marking, collapsed panels, Stop's size). The
+      desktop-order row must already pass: it is the non-regression
+      baseline for Phase 3. US-45, US-46, US-49.
+
+## Phase 2 — The review screen (US-41 to US-44; design §3)
+
+- [ ] T2.1 **Own route group, filling the screen.** Move the page to
+      `src/app/(focus)/dashboard/[slug]/review/page.tsx` (same URL, same
+      guard, no group layout). `ReviewQueue`'s root becomes a `<main>`
+      exactly `100dvh` tall (falling back to `100vh`) with three rows:
+      top bar, photo area (`flex-1 min-h-0`), action bar. Notices render
+      inside the photo area. One tartan rule. Design §3a, P2.
+      **Verify:** `next build`'s route list shows
+      `/dashboard/[slug]/review` once; moving from the event page to
+      review and back is a client-side navigation (no full reload) in
+      `next dev`; check rows "no vertical scroll while deciding" and
+      "no Sign out or Dashboard on the review screen" pass. The latter
+      on the real route is confirmed in T5.3.
+- [ ] T2.2 **Top bar.** "Exit review" top-left as an outline button
+      with a back chevron, 44px minimum (P1). Below `lg`: "N left in
+      this batch" and "You: N decided" on two right-aligned lines, and a
+      full-width progress line under the bar tracking the first (P3,
+      Feature 009 §7c). At `lg` and up: today's bar with the new label,
+      the progress bar allowed to shrink to ~96px. "Back to grid"
+      becomes "Back to event" on the end and empty screens. Design §3b,
+      §3c. US-41, US-44.
+      **Verify:** check rows: no sideways scroll in every review
+      scenario on every project, including desktop-1024; Exit review at
+      least 44 × 44 and fully in the viewport on phone and landscape.
+- [ ] T2.3 **Action bar.** Reject, Skip, Approve, in that order **at
+      every width**; pinned as the bottom row; buttons at least 48px
+      tall below `lg`, gaps of at least 8px, centred and capped at
+      ~36rem; "Skip" below `lg`, "Skip for now" at `lg`;
+      `touch-action: manipulation`. Design §3d, P4. US-42.
+      **Verify:** check rows: targets, fully in viewport, Skip between
+      Reject and Approve, the bar's position unchanged across a
+      decision and across a notice appearing and being dismissed.
+- [ ] T2.4 **Photo sizing.** Whole image, `object-contain`, filling the
+      photo area; uploader name on one truncated line; `max-h-[65vh]`
+      removed. Design §3e. US-42.
+      **Verify:** check row "the image's box ends above the action bar"
+      for portrait, landscape and wide images on phone-360, phone-390
+      and landscape.
+- [ ] T2.5 **Keyboard hints** only at `lg` with a fine pointer
+      (`lg:pointer-fine:`); the key handlers unchanged. Design §3f, §2.
+      **Verify:** check rows: hidden on phone and landscape, shown on
+      desktop-1280.
+- [ ] T2.6 **The decision rule.** A pure function in `src/lib/review/`
+      (e.g. `decisionReady`) with `DECISION_DWELL_MS = 400`; component
+      state `{ photoId, load, loadedAt }` compared against the current
+      photo, with `loadedAt` taken in the `load` handler; `<img>` keyed
+      by photo id; "Loading photo…" and "This photo didn't load…"
+      states; Approve and Reject gated, by button and by key; Skip never
+      gated. **Handle an image already `complete` when it mounts** (the
+      pre-hydration `load` trap). Design §3g, P5. US-43.
+      **Verify:** unit tests for loading, failed, loaded at 399ms and at
+      400ms; check rows for the held image, the failed image and the
+      one loaded before hydration; and a spec that presses A twice in
+      quick succession after a decidable photo and confirms **exactly
+      one** PATCH was sent.
+- [ ] T2.7 **End states.** End of batch, skipped remain, nothing to
+      review and could not load fit at 360px, with every button at
+      least 44px. When `newSinceHorizon > 0`, "Review the N new photos";
+      on the empty screen, "Check again". Both call `router.refresh()`;
+      the review page passes `ReviewQueue` a `key` derived from the
+      horizon so a new horizon mounts a fresh queue. Design §3i, P13.
+      US-42.
+      **Verify:** check rows (sideways scroll and targets) for the four
+      end scenarios. The fresh-session behaviour cannot be shown on a
+      fixture, whose props do not change on refresh: it is checked by
+      the cold reviewer and by T5.3's optional step.
+
+## Phase 3 — The event page (US-45 to US-47; design §4)
+
+- [ ] T3.1 **The phone order.** `src/components/manage/phoneOrder.ts`
+      with the six literal order classes; `ManageEventView`'s container
+      `max-lg:flex max-lg:flex-col max-lg:gap-8`; `PhotoManager`'s root
+      `max-lg:contents`; the existing bottom margins only at `lg`; page
+      padding per design §4i. Design §4a, §4i. US-45.
+      **Verify:** check rows: phone section order (Share and Settings
+      still expanded until T3.6), desktop order unchanged, no sideways
+      scroll.
+- [ ] T3.2 **Needs review on phones** (P9; if T0.1 overturned it, build
+      §4b's alternative instead). Below `lg`: the live count and one
+      full-width "Review N waiting" button, rendered whenever
+      `needsReview.count > 0` and **outside** the loaded-cards branch;
+      "Nothing waiting on you." when the count is 0; no phone cards.
+      Desktop unchanged. Design §4b. US-45.
+      **Verify:** check rows: the button is present in the drained
+      scenario and at least 44 × 44; desktop rows still green.
+- [ ] T3.3 **Newest-first data.** `fetchSlideshowRecent(supabase,
+      eventId, limit)` (`approved`, `in_slideshow`, `created_at desc,
+      id desc`, `limit`), `SLIDESHOW_RECENT_COUNT = 18` in
+      `constants.ts`, fetched by the server page in the same
+      `Promise.all` as its five queries and passed through
+      `ManageEventView` to `PhotoManager` as `tvRecent`. Design §4c,
+      "Data". US-46.
+      **Verify:** unit tests against `src/test/modelSupabase.ts`: newest
+      first, ties broken by id descending, only approved photos in the
+      slideshow, at most `limit`. `npm run build` passes.
+- [ ] T3.4 **TV list state.** `src/components/manage/tvList.ts`, pure:
+      initialise, mark busy, settle (`off` or back to `live`), reconcile
+      from realtime or a write (a photo that stops matching the
+      slideshow turns `off` **in place**; nothing is ever inserted),
+      reconcile a deletion, replace on refresh, and "may this tile act
+      now". Design §4c. US-46.
+      **Verify:** unit tests, including applying the same row twice
+      (the realtime echo of the organizer's own write), a removal by
+      someone else, and a refresh while a tile is busy.
+- [ ] T3.5 **On the TV, phone UI.** Heading "On the TV · N", caption,
+      Refresh button, three-column tiles (accessible name beginning
+      "Take off the TV"; "Take off TV" strip), states from T3.4, refresh
+      on `visibilitychange` to visible with a stable callback, every
+      tile inert during a refresh, a refresh waits for a busy tile,
+      "Couldn't refresh" on failure, the footer, and "Open TV view"
+      hidden below `lg`. Wired to the existing guarded
+      `removeFromSlideshow` and to the realtime handler. Design §4c,
+      P10. US-46.
+      **Verify:** check rows: the first tile is the newest fixture
+      photo; tapping a tile marks it off and no other tile's box moves;
+      tiles do not respond while a refresh is held; tiles and Refresh at
+      least 44 × 44.
+- [ ] T3.6 **Collapsed panels.** `PhoneDisclosure` around "Share with
+      guests" and "Settings", with room for Feature 009's reviewer-link
+      panel between them: below `lg` a 48px header button with
+      `aria-expanded`, closed on every load, body hidden but mounted; at
+      `lg` and up today's card and heading. Design §4f. US-45.
+      **Verify:** check rows: collapsed by default on phones, Settings'
+      fields shown after tapping its header, desktop unchanged; and a
+      spec that types into the event-name field, collapses, re-expands,
+      and finds the text still there.
+- [ ] T3.7 **Upload row, title, banner.** Stop/Resume at least 44px
+      below `lg` (design §4d); title shows name and date only below
+      `lg` (§4g, P14); delete the phone-only top banner and its
+      `localStorage` write (§4e, P11). US-45.
+      **Verify:** check rows: Stop/Resume size, the full phone order
+      (all six positions), no banner text on phones, title counts hidden
+      on phones and shown at desktop-1280.
+- [ ] T3.8 **Header and Sign out.** Below `lg`, "Dashboard" and "Sign
+      out" get 44px targets. Sign out asks *"Sign out? Getting back in
+      needs a new sign-in email."* and signs out only on confirmation,
+      at every width. Design §4h, P12. US-48.
+      **Verify:** not reachable by the fixture check, because the header
+      reads a real session on the server. Checked by the cold reviewer
+      and in T5.3 (Sign out, then Cancel, and still signed in).
+
+## Phase 4 — Records
+
+- [x] **Amendments, made while writing this feature** (design §10),
+      listed so they can be checked rather than as work outstanding:
+      Feature 004 requirements US-15 and US-16, design §4 and §6, tasks
+      T5b.1; Feature 009 design §5, §7c and §9, tasks Phase 1 notes,
+      T3.1, T4.1, T5.1a and T5.3; `specs/PROJECT.md`, two new sections.
+- [ ] T4.1 `README.md`: how to run `npm run test:layout`, that it
+      needs the container's Chrome, and that it never contacts the live
+      project (design §7b).
+
+## Phase 5 — Verify and ship
+
+- [ ] T5.1 **Everything green:** `npm run lint`, `npm run build`,
+      `npm test`, and `npm run test:layout` on all five projects.
+      Record the counts and where the screenshots are. A row that cannot
+      pass is a spec problem: stop and fix the spec (design §3-§4), do
+      not loosen the assertion.
+- [ ] T5.2 **Cold review**, by the `reviewer` agent, of the diff against
+      this spec, started without the implementer's account
+      (`CLAUDE.md`). Record each round's findings and fixes here.
+- [ ] T5.3 **Deploy, then the owner's five-minute phone check** (P15,
+      design §7d). Push to `main`, confirm a Production deployment
+      reached a terminal state (`PROJECT.md`, deploy order), then the
+      owner, on their own phone, signed in, on an event with a few
+      pending photos and a few on the TV:
+      1. The event page opens with Needs review and its button at the
+         top, then On the TV, newest first.
+      2. Tap Review. Nothing scrolls sideways; the three buttons are at
+         the bottom. Decide two photos. Tap Exit review (top-left).
+      3. On the TV: tap one photo. It is marked "Off the TV" and leaves
+         the TV.
+      4. Open Settings and close it again.
+      5. Tap Sign out, then Cancel. Still signed in.
+      6. *Optional:* finish a batch while someone uploads from another
+         phone, and use "Review the N new photos".
+      Record the phone model and browser, and each step's result. Any
+      failure goes back to the spec, not to a quiet fix.
+      Target: live by **2027-01-15**, before the staff weekend.
+- [ ] T5.4 **Hand to the dry run** (Feature 008 §12c, D4; T6.8): ask
+      the coordinator to have approvers use Exit review and take one
+      photo off the TV from their own phones, and to report anything
+      that scrolled sideways, hid a button or was hard to tap, with the
+      phone model. A message, not code.
+
+## Handed on, not done here
+
+- **C25** (design §9): phone paging of Needs review if P9 is overturned;
+  "Show more" for On the TV beyond 18; the drained grid; component tests
+  closing Feature 009 T1.3, T1.6, T1.7 and T1.9 (including P13's
+  controls); its own scenarios in the layout check.
+- **Feature 009 Phases 3-5** (design §5): the approver and claim-page
+  scenarios, the reviewer-link panel's place, role-aware omissions, and
+  the approver's sign-out text, all recorded in Feature 009's tasks.
+- **Capacity**: Feature 008 §15g does not count C24 or C25 (design
+  §12). For the coordinator.

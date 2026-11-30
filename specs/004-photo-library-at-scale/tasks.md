@@ -50,6 +50,10 @@ where applicable, verified) — per `specs/CONSTITUTION.md`.
       inline Approve/Reject plus a prominent "Review one at a time"
       entry; Slideshow with per-photo remove; Library as a read-only
       recent-photos summary with no search/filter/bulk UI (design §6).
+      **Superseded in part by Feature 010** (design §6's amendment
+      box): the phone order, Needs Review's inline cards, the
+      slideshow's order and the banner are re-specified there and built
+      by Feature 010's tasks. This box stays ticked for what it built.
 
 ## Phase 5 — Verify
 
