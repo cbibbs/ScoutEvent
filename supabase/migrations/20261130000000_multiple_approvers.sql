@@ -132,7 +132,9 @@ begin
                  where e.id = p_event_id and e.organizer_id = auth.uid()) then
     raise exception 'not the owner of this event';
   end if;
-  v_token := translate(encode(gen_random_bytes(24), 'base64'), '+/=', '-_');
+  -- Schema-qualified: pgcrypto lives in `extensions` on Supabase and this
+  -- function pins search_path = public (design §2a, corrected 2026-11-30).
+  v_token := translate(encode(extensions.gen_random_bytes(24), 'base64'), '+/=', '-_');
   insert into public.event_approver_links (event_id, token)
     values (p_event_id, v_token)
     on conflict (event_id) do update
