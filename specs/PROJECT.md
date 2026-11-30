@@ -290,10 +290,27 @@ check whether its conclusion depended on it before reusing it (Feature
 
 ## Migrations and deploy order
 
-Migrations are applied by hand in the Supabase SQL Editor, and the code
-is deployed separately to Vercel. There is therefore always a window
-where one has landed and the other hasn't, and it is usually the code
-that goes first because deploying is the easier action.
+**Changed 2026-11-30.** Both halves now deploy from a push to `main`:
+Supabase's GitHub integration applies pending migrations from
+`supabase/migrations/`, and Vercel builds and deploys the code. Neither
+waits for the other, and neither is aware the other exists.
+
+Before this, migrations were pasted into the Supabase SQL Editor by
+hand while code went to Vercel from a CLI run on a developer's machine.
+That cost real time twice: Feature 007's migration sat unapplied long
+enough that its own task file recorded a live reconfirmation that the
+columns did not exist — a note already false when written, which later
+made Feature 008 report the photo cap as missing — and the storage
+policy fixing silent photo-delete orphaning sat unapplied for eight
+weeks while the reviewed fix waited behind it. Neither was a knowledge
+gap. Both were a step that needed a human at a dashboard.
+
+**The window did not close; it changed shape.** It used to be "somebody
+has to remember to paste the SQL", which could last weeks. It is now
+"two independent pipelines started at the same moment", which lasts as
+long as a build — but it is no longer avoidable by being careful, and
+either side can fail on its own while the other succeeds. The rule
+below therefore matters more than it did, not less.
 
 **Code must tolerate its own migration not being applied yet, and must
 never remove capability that existed before it.** Degrading a new
@@ -317,14 +334,40 @@ So, concretely:
 - A boolean gate over a possibly-absent column has to state which way it
   fails, and should fail toward the pre-existing behavior. `count <
   undefined` is `false`, which silently disables whatever it guards.
-- Prefer migrating first. But do not rely on remembering to.
+- Do not reason about which half lands first. One push starts both, and
+  the ordering is whatever the two build queues happen to do that day.
+  A change that is only correct in one order is not correct.
+- A migration that fails leaves the code deployed anyway, because Vercel
+  never hears about it. Supabase's documentation says a failed Migrate
+  step skips the steps that depend on it; it says nothing about whether
+  the database is left partially migrated, and nothing about rollback.
+  So check that the Migrate step succeeded rather than inferring it from
+  the site being up.
+- Keep migrations idempotent, so re-running a partially applied batch is
+  safe. Every migration to date is (`create table if not exists`,
+  `create index if not exists`, `drop policy if exists` before each
+  `create policy`, `create or replace` for functions, `on conflict do
+  nothing` on the bucket insert). That convention is what made this
+  switch safe: the migration history table was empty, because the first
+  three were applied out of band, so connecting the repository re-runs
+  all of them against live data.
 
-**One deliberate exception is live now**, and it is the only one:
-until `20261005000000` is applied, photo deletion refuses rather than
-degrading. The argument for it, and why it does not actually take away
-a capability that worked, is in "Reach changes made outside a feature"
-above — read it there rather than re-deriving it, and note that
-applying that migration is a **release gate**, not a follow-up.
+**One deliberate exception was live from 2026-10-05**, and it is the
+only one there has been: until `20261005000000` is applied, photo
+deletion refuses rather than degrading. The argument for it, and why it
+does not actually take away a capability that worked, is in "Reach
+changes made outside a feature" above — read it there rather than
+re-deriving it.
+
+That exception is **expected to close with the first push that reaches
+the new pipeline**, which applies every pending migration including
+that one. Expected, not confirmed: at the time of writing nothing has
+yet deployed through the integration, and the explanation the migration
+rests on — that Storage's delete needs a SELECT policy to resolve the
+object it removes — is the best-supported account of the symptom, not a
+demonstrated mechanism. It is confirmed only when an owner deletes a
+photograph and the file is gone afterwards. Until someone has seen
+that, treat both the pipeline and the fix as untested.
 
 ## Framework specifics (Next.js 16)
 
