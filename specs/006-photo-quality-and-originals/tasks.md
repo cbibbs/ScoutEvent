@@ -109,13 +109,13 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
 
 ## Phase 1 — Schema & settings (US-18)
 
-- [ ] T1.1 Migration: `events.photo_quality` (`fast`/`sharp`/`archive`,
+- [x] T1.1 Migration: `events.photo_quality` (`fast`/`sharp`/`archive`,
       default `fast`), `photos.original_path`, `photos.original_bytes`,
       `photos.display_bytes` (design §2).
       *Amended 2026-12-01:* on Pro, `photos` gains only `display_bytes`.
       An original's name lives in `photo_originals` (design §2's box,
       §3b; T3P.13).
-- [ ] T1.2 Apply to the live Supabase project and verify, same method as
+- [x] T1.2 Apply to the live Supabase project and verify, same method as
       Features 001/002.
       *Amended 2026-12-01:* on Pro, the verification is T3P.19's
       read-only block.
@@ -331,12 +331,12 @@ course (design §1a, "on a paid plan").
 > - **Not built:** nothing in `src/` calls any of this yet. The client
 >   half (T1.3, T3.3-T3.7, T3P.6) is not built, and the budget stays at 0.
 
-- [ ] T3P.1 Migration: bucket `originals`, **`public = false`, asserted**
+- [x] T3P.1 Migration: bucket `originals`, **`public = false`, asserted**
       (fail the migration if it is public), with its own
       `file_size_limit` and allowed MIME types. Idempotent, like every
       migration here (`PROJECT.md`). It ships through the push-to-`main`
       pipeline.
-- [ ] T3P.2 **Originals budget: a byte ceiling, not a flag.** It is an
+- [x] T3P.2 **Originals budget: a byte ceiling, not a flag.** It is an
       operator-set number of bytes, default 0 (closed), not writable by
       `anon` or `authenticated`, and readable by the write predicate
       below. *Clarified 2026-11-30:* only a byte ceiling protects the
@@ -387,7 +387,7 @@ course (design §1a, "on a paid plan").
 - [ ] T3P.7 With the budget closed, confirm an Archive upload still
       succeeds as a photograph and simply has no original (US-19, and
       requirements US-20's "refuse to keep them").
-- [ ] T3P.8 **The budget sum fails closed** (design §1a, the box added
+- [x] T3P.8 **The budget sum fails closed** (design §1a, the box added
       2026-12-01). `originals_upload_allowed()` and
       `attach_photo_original()` refuse unless the executing role has
       `rolbypassrls` or `rolsuper`.
@@ -746,7 +746,7 @@ implementer's.
         `(bucket_id, name)` index.
       - Hosted Storage's real behaviour (T3P.20, T3P.21) is covered
         only by a live exercise in Feature 008 T6.9.
-- [ ] T3P.19 **Live, read-only, after the migration has applied, and
+- [x] T3P.19 **Live, read-only, after the migration has applied, and
       before the budget is opened** (Feature 008 T6.9 step 1, and T5.9).
       The organizer runs this in the SQL editor. It completes T1.2.
       ```sql
@@ -830,6 +830,29 @@ implementer's.
       This query was run against the local harness while this task was
       written, to check that it parses. Rows that need Supabase (13,
       and real values in 01-02 and 10) can only be checked live.
+      **Result, 2026-12-01, run by the organizer: all 38 rows as
+      expected.**
+      - Roles and function owners: `postgres` bypasses RLS and owns both
+        new functions.
+      - `attach_photo_original` is absent; the other three functions
+        exist once each. The owner can read all six relations.
+      - Guest and authenticated privileges match rows 05-07.
+      - The `originals` bucket: `public=false`, a 25 MiB limit, image
+        MIME types. `photos` is unchanged.
+      - The budget is one row at 0.
+      - Row 10: 74 objects, all numeric sizes.
+      - Row 11: exactly the 7 expected policies. On `storage.objects`,
+        two each of INSERT, SELECT and DELETE (one per bucket). On
+        `photo_originals`, one SELECT. On `originals_budget`, none.
+      - Neither new table is in `supabase_realtime`.
+      - The migration is recorded.
+
+      Ticked from this: T1.1, T1.2, T3P.1, T3P.2 and T3P.8. **Still
+      open:**
+      - T3P.3 needs a live refusal per condition (Feature 008 T6.9).
+      - T3P.4 needs a live co-approver refusal once Feature 009 Phase 3
+        exists.
+      - T3P.7 needs a real Archive upload once the client half exists.
       **Opening the budget**, here or at T6.9 and T5.9:
       `update public.originals_budget set bytes = <n>;` must report
       **`UPDATE 1`**. `UPDATE 0` means the row is missing: originals
