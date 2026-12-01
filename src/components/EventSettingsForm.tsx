@@ -238,7 +238,7 @@ export function EventSettingsForm({ event }: { event: Event }) {
         )}
       </fieldset>
 
-      <label className="flex items-center gap-2">
+      <label className="flex items-center gap-2 max-lg:min-h-11">
         <input
           type="checkbox"
           checked={moderationEnabled}
@@ -261,7 +261,7 @@ export function EventSettingsForm({ event }: { event: Event }) {
       <button
         type="submit"
         disabled={status === "saving"}
-        className="btn btn-outline btn-sm w-fit"
+        className="btn btn-outline btn-sm w-fit max-lg:min-h-11"
       >
         {status === "saving" ? "Saving…" : "Save settings"}
       </button>

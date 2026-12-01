@@ -17,7 +17,7 @@ export function HeaderView({ signedIn }: { signedIn: boolean }) {
   return (
     <header className="border-b border-border-soft bg-surface">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-        <Link href="/" className="flex items-center gap-2">
+        <Link href="/" className="flex items-center gap-2 max-lg:min-h-11">
           <svg
             width="22"
             height="22"

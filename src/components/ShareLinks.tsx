@@ -27,7 +27,7 @@ function CopyableLink({ label, url }: { label: string; url: string }) {
           setCopied(true);
           setTimeout(() => setCopied(false), 1500);
         }}
-        className="btn btn-outline btn-sm w-full"
+        className="btn btn-outline btn-sm w-full max-lg:min-h-11"
       >
         {copied ? "Copied!" : "Copy link"}
       </button>
