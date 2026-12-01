@@ -620,32 +620,29 @@ select t.eq($q$with u as (update public.events set photo_quality = 'archive' whe
 select t.reset();
 select t.eq($q$select photo_quality from public.events where id = t.id('E1')$q$, 'sharp', 'stays what the owner set');
 
--- case: T1.1 the three photos columns exist, are nullable bigint/text, and start empty
+-- case: T3P.13 photos carries display_bytes and no original columns
 select t.eq($q$select string_agg(column_name || ':' || data_type || ':' || is_nullable, ',' order by column_name)
   from information_schema.columns where table_schema='public' and table_name='photos'
   and column_name in ('original_path','original_bytes','display_bytes')$q$,
-  'display_bytes:bigint:YES,original_bytes:bigint:YES,original_path:text:YES', 'columns');
-select t.eq($q$select count(*) from public.photos where original_path is not null or original_bytes is not null or display_bytes is not null$q$, '0', 'existing rows start empty');
-
--- case: T1.1 the new photos columns are not client-writable (only attach_photo_original writes them)
-select t.ok(not has_column_privilege('authenticated', 'public.photos', 'original_path', 'update'), 'authenticated: original_path');
-select t.ok(not has_column_privilege('authenticated', 'public.photos', 'original_bytes', 'update'), 'authenticated: original_bytes');
+  'display_bytes:bigint:YES', 'display_bytes alone, nullable bigint');
+select t.eq($q$select count(*) from information_schema.columns where table_schema='public' and table_name='photos'
+  and column_name in ('original_path','original_bytes')$q$, '0', 'original_path and original_bytes are absent');
+select t.eq($q$select count(*) from public.photos where display_bytes is not null$q$, '0', 'existing rows start empty');
 select t.ok(not has_column_privilege('authenticated', 'public.photos', 'display_bytes', 'update'), 'authenticated: display_bytes');
-select t.ok(not has_column_privilege('anon', 'public.photos', 'original_path', 'update'), 'anon: original_path');
-select t.ok(not has_column_privilege('anon', 'public.photos', 'original_bytes', 'update'), 'anon: original_bytes');
 select t.ok(not has_column_privilege('anon', 'public.photos', 'display_bytes', 'update'), 'anon: display_bytes');
 select t.seed_members();
 select t.login('A', true);
-select t.throws($q$update public.photos set original_path = 'x' where id = t.id('p_pending')$q$, 'permission denied for table photos', 'co-approver: original_path');
-select t.throws($q$update public.photos set original_bytes = 1 where id = t.id('p_pending')$q$, 'permission denied for table photos', 'co-approver: original_bytes');
 select t.throws($q$update public.photos set display_bytes = 1 where id = t.id('p_pending')$q$, 'permission denied for table photos', 'co-approver: display_bytes');
 select t.reset(); select t.login('O');
-select t.throws($q$update public.photos set original_path = 'x' where id = t.id('p_pending')$q$, 'permission denied for table photos', 'owner: original_path');
-select t.throws($q$update public.photos set status = 'approved', original_bytes = 1 where id = t.id('p_pending')$q$, 'permission denied for table photos', 'a permitted column does not carry a new one along');
+select t.throws($q$update public.photos set display_bytes = 1 where id = t.id('p_pending')$q$, 'permission denied for table photos', 'owner: display_bytes');
+select t.throws($q$update public.photos set status = 'approved', display_bytes = 1 where id = t.id('p_pending')$q$, 'permission denied for table photos', 'a permitted column does not carry display_bytes along');
+select t.reset(); select t.visitor();
+select t.throws($q$update public.photos set display_bytes = 1 where id = t.id('p_pending')$q$, 'permission denied for table photos', 'visitor: display_bytes');
+
 
 -- case: T1.1 submit_photo still creates a photo with the new columns empty
 select t.reset(); select t.visitor();
-select t.eq($q$select (public.submit_photo(t.id('E1'), t.id('E1')::text || '/new.jpg')).original_path is null$q$, 'true', 'photo created, no original');
+select t.eq($q$select (public.submit_photo(t.id('E1'), t.id('E1')::text || '/new.jpg')).display_bytes is null$q$, 'true', 'photo created, display_bytes empty');
 
 -- case: T3P.1 the originals bucket exists, is private, and has its own size limit and MIME types
 select t.eq($q$select count(*) from storage.buckets where id = 'originals'$q$, '1', 'bucket exists');
@@ -681,124 +678,138 @@ select t.ok((select relrowsecurity from pg_class where oid = 'public.originals_b
 
 -- case: T3P.3 control: with every condition met a guest can write an original
 select t.open_originals();
+select t.reserve('p_pending', t.id('E1')::text || '/' || t.id('p_pending')::text);
+select t.reserve('p_shown', t.id('E1')::text || '/' || t.id('p_shown')::text);
 select t.visitor();
-select t.put(t.id('E1')::text || '/o1.jpg');
+select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text);
 select t.reset();
 select t.eq($q$select count(*) from storage.objects where bucket_id = 'originals'$q$, '1', 'written');
 select t.reset(); select t.login('A', true);
-select t.put(t.id('E1')::text || '/o2.jpg');
+select t.put(t.id('E1')::text || '/' || t.id('p_shown')::text);
 select t.reset();
 select t.eq($q$select count(*) from storage.objects where bucket_id = 'originals'$q$, '2', 'an anonymous session can too');
 
 -- case: T3P.3 refusal: the event does not exist
 select t.open_originals();
+select t.reserve('p_pending', t.id('E1')::text || '/' || t.id('p_pending')::text);
 select t.visitor();
 select t.throws($q$select t.put('00000000-0000-0000-0000-0000000000ff/o.jpg')$q$, 'row-level security', 'no such event');
 select t.throws($q$select t.put('not-a-uuid/o.jpg')$q$, 'row-level security', 'first segment is not an event id');
 select t.throws($q$select t.put('o.jpg')$q$, 'row-level security', 'no folder at all');
-select t.put(t.id('E1')::text || '/o.jpg');
+select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text);
 
 -- case: T3P.3 refusal: the event is fast
 select t.open_originals();
+select t.reserve('p_pending', t.id('E1')::text || '/' || t.id('p_pending')::text);
 update public.events set photo_quality = 'fast' where id = t.id('E1');
 select t.visitor();
-select t.throws($q$select t.put(t.id('E1')::text || '/o.jpg')$q$, 'row-level security', 'fast refuses');
+select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text)$q$, 'row-level security', 'fast refuses');
 select t.reset();
 update public.events set photo_quality = 'archive' where id = t.id('E1');
 select t.visitor();
-select t.put(t.id('E1')::text || '/o.jpg');
+select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text);
 
 -- case: T3P.3 refusal: the event is sharp
 select t.open_originals();
+select t.reserve('p_pending', t.id('E1')::text || '/' || t.id('p_pending')::text);
 update public.events set photo_quality = 'sharp' where id = t.id('E1');
 select t.visitor();
-select t.throws($q$select t.put(t.id('E1')::text || '/o.jpg')$q$, 'row-level security', 'sharp refuses');
+select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text)$q$, 'row-level security', 'sharp refuses');
 select t.reset();
 update public.events set photo_quality = 'archive' where id = t.id('E1');
 select t.visitor();
-select t.put(t.id('E1')::text || '/o.jpg');
+select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text);
 
 -- case: T3P.3 refusal: the upload window has not opened
 select t.open_originals();
+select t.reserve('p_pending', t.id('E1')::text || '/' || t.id('p_pending')::text);
 update public.events set upload_starts_at = now() + interval '1 hour' where id = t.id('E1');
 select t.visitor();
-select t.throws($q$select t.put(t.id('E1')::text || '/o.jpg')$q$, 'row-level security', 'before the window');
+select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text)$q$, 'row-level security', 'before the window');
 select t.reset();
 update public.events set upload_starts_at = now() - interval '1 hour' where id = t.id('E1');
 select t.visitor();
-select t.put(t.id('E1')::text || '/o.jpg');
+select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text);
 
 -- case: T3P.3 refusal: the upload window has closed
 select t.open_originals();
+select t.reserve('p_pending', t.id('E1')::text || '/' || t.id('p_pending')::text);
 update public.events set upload_ends_at = now() - interval '1 hour' where id = t.id('E1');
 select t.visitor();
-select t.throws($q$select t.put(t.id('E1')::text || '/o.jpg')$q$, 'row-level security', 'after the window');
+select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text)$q$, 'row-level security', 'after the window');
 select t.reset();
 update public.events set upload_ends_at = now() + interval '1 hour' where id = t.id('E1');
 select t.visitor();
-select t.put(t.id('E1')::text || '/o.jpg');
+select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text);
 
 -- case: T3P.3 refusal: the event is paused
 select t.open_originals();
+select t.reserve('p_pending', t.id('E1')::text || '/' || t.id('p_pending')::text);
 update public.events set uploads_paused = true where id = t.id('E1');
 select t.visitor();
-select t.throws($q$select t.put(t.id('E1')::text || '/o.jpg')$q$, 'row-level security', 'paused');
+select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text)$q$, 'row-level security', 'paused');
 select t.reset();
 update public.events set uploads_paused = false where id = t.id('E1');
 select t.visitor();
-select t.put(t.id('E1')::text || '/o.jpg');
+select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text);
 
 -- case: T3P.3 refusal: the budget is closed (0), and that is the default
 select t.open_originals();
+select t.reserve('p_pending', t.id('E1')::text || '/' || t.id('p_pending')::text);
 update public.originals_budget set bytes = 0;
 select t.visitor();
-select t.throws($q$select t.put(t.id('E1')::text || '/o.jpg')$q$, 'row-level security', 'budget 0 refuses');
+select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text)$q$, 'row-level security', 'budget 0 refuses');
 select t.reset();
 update public.originals_budget set bytes = 1;
 select t.visitor();
-select t.put(t.id('E1')::text || '/o.jpg');
+select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text);
 
 -- case: T3P.3 refusal: the bytes already stored have reached the budget, and orphans count
 select t.open_originals();
+select t.reserve('p_pending', t.id('E1')::text || '/' || t.id('p_pending')::text);
+select t.reserve('p_shown', t.id('E1')::text || '/' || t.id('p_shown')::text);
 update public.originals_budget set bytes = 1000;
 -- Two objects with no photos row at all (orphans), in two events' folders.
 select t.seed_object('originals', t.id('E1')::text || '/orphan1.jpg', 600);
 select t.seed_object('originals', t.id('E2')::text || '/orphan2.jpg', 399);
 select t.visitor();
-select t.put(t.id('E1')::text || '/o.jpg');
+select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text);
 select t.reset();
 -- 600 + 399 + 100 = 1099 >= 1000 now: refused.
 select t.visitor();
-select t.throws($q$select t.put(t.id('E1')::text || '/o2.jpg')$q$, 'row-level security', 'orphans and the last upload fill the budget');
+select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('p_shown')::text)$q$, 'row-level security', 'orphans and the last upload fill the budget');
 select t.reset();
 update public.originals_budget set bytes = 1100;
 select t.visitor();
-select t.put(t.id('E1')::text || '/o2.jpg');
+select t.put(t.id('E1')::text || '/' || t.id('p_shown')::text);
 
 -- case: T3P.3 the budget boundary: below is accepted, exactly equal is refused
 select t.open_originals();
+select t.reserve('p_pending', t.id('E1')::text || '/' || t.id('p_pending')::text);
 update public.originals_budget set bytes = 1000;
 select t.seed_object('originals', t.id('E1')::text || '/orphan1.jpg', 999);
 select t.visitor();
-select t.put(t.id('E1')::text || '/o.jpg');
+select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text);
 select t.reset();
 -- 999 + 100 = 1099 >= 1000. Now make the stored total exactly equal to the budget.
-delete from storage.objects where name = t.id('E1')::text || '/o.jpg';
+delete from storage.objects where name = t.id('E1')::text || '/' || t.id('p_pending')::text;
 update storage.objects set metadata = jsonb_build_object('size', 1000) where name = t.id('E1')::text || '/orphan1.jpg';
 select t.visitor();
-select t.throws($q$select t.put(t.id('E1')::text || '/o.jpg')$q$, 'row-level security', 'stored == budget refuses');
+select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text)$q$, 'row-level security', 'stored == budget refuses');
 
 -- case: T3P.3 only the originals bucket counts toward the budget, and only its metadata size
 select t.open_originals();
+select t.reserve('p_pending', t.id('E1')::text || '/' || t.id('p_pending')::text);
+select t.reserve('p_shown', t.id('E1')::text || '/' || t.id('p_shown')::text);
 update public.originals_budget set bytes = 1000;
 select t.seed_object('photos', t.id('E1')::text || '/huge.jpg', 5000000000);
-insert into storage.objects (bucket_id, name, metadata) values ('originals', t.id('E1')::text || '/nometa.jpg', null);
 select t.visitor();
-select t.put(t.id('E1')::text || '/o.jpg');
+select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text);
 select t.reset();
 select t.seed_object('originals', t.id('E1')::text || '/o9.jpg', 1000);
 select t.visitor();
-select t.throws($q$select t.put(t.id('E1')::text || '/o2.jpg')$q$, 'row-level security', 'a real original does fill it');
+select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('p_shown')::text)$q$, 'row-level security', 'a real original does fill it');
+
 
 -- case: T3P.3 the photos bucket's INSERT policy is not widened, and originals has its own
 select t.eq($q$select count(*) from pg_policies where schemaname='storage' and tablename='objects'
@@ -810,14 +821,16 @@ select t.ok((select with_check !~ 'originals' from pg_policies where schemaname=
 
 -- case: T3P.3 the predicate is security definer with a pinned search_path, and callable by guests
 select t.ok((select bool_and(prosecdef and proconfig is not null and proconfig::text ~ 'search_path')
-  from pg_proc where proname in ('originals_upload_allowed', 'attach_photo_original')
+  from pg_proc where proname in ('originals_upload_allowed', 'submit_photo_with_original')
   and pronamespace = 'public'::regnamespace), 'security definer with a search_path');
-select t.eq($q$select count(*) from pg_proc where proname in ('originals_upload_allowed', 'attach_photo_original')
+select t.eq($q$select count(*) from pg_proc where proname in ('originals_upload_allowed', 'submit_photo_with_original')
   and pronamespace = 'public'::regnamespace$q$, '2', 'both exist');
+select t.eq($q$select count(*) from pg_proc where proname = 'attach_photo_original'$q$, '0', 'attach_photo_original is gone');
 select t.ok(has_function_privilege('anon', 'public.originals_upload_allowed(text)', 'execute'), 'anon can evaluate the predicate');
 select t.ok(has_function_privilege('authenticated', 'public.originals_upload_allowed(text)', 'execute'), 'authenticated can');
-select t.ok(has_function_privilege('anon', 'public.attach_photo_original(uuid, text, bigint)', 'execute'), 'anon can attach');
-select t.ok(has_function_privilege('authenticated', 'public.attach_photo_original(uuid, text, bigint)', 'execute'), 'authenticated can attach');
+select t.ok(has_function_privilege('anon', 'public.submit_photo_with_original(uuid, text, text, integer, integer)', 'execute'), 'anon can submit');
+select t.ok(has_function_privilege('authenticated', 'public.submit_photo_with_original(uuid, text, text, integer, integer)', 'execute'), 'authenticated can');
+
 
 -- case: T3P.4 the owner, and only the owner, reads and deletes originals of their event
 select t.seed_object('originals', t.id('E1')::text || '/o1.jpg', 10);
@@ -864,108 +877,228 @@ select t.ok((select bool_and(qual !~ 'can_moderate_event' and qual !~ 'event_app
   and roles = '{authenticated}') from pg_policies where schemaname='storage' and tablename='objects'
   and cmd in ('SELECT','DELETE') and qual ~ 'originals'), 'owner identity match, authenticated only');
 
--- case: T3.1 attach_photo_original records the path and size, once, for a guest
-select t.open_originals();
-select t.seed_object('originals', t.id('E1')::text || '/o1.jpg', 500);
-select t.visitor();
-select t.eq($q$select public.attach_photo_original(t.id('p_pending'), t.id('E1')::text || '/o1.jpg', 500)::text$q$, '', 'returns void');
-select t.reset();
-select t.eq($q$select original_path || '|' || original_bytes from public.photos where id = t.id('p_pending')$q$,
-  t.id('E1')::text || '/o1.jpg|500', 'recorded');
-select t.eq($q$select count(*) from public.photos where original_path is not null$q$, '1', 'and only that photo');
+-- case: T3P.13 no function named attach_photo_original exists, in any signature
+select t.eq($q$select count(*) from pg_proc where proname = 'attach_photo_original'$q$, '0', 'no such function, in any schema or signature');
+
+-- case: T3P.13 photo_originals: one row per photo, one photo per name, a bucket-relative name
+select t.reserve('p_pending');
+select t.throws($q$select t.reserve('p_pending')$q$, 'unique|duplicate', 'a second row for the same photo refused');
+select t.throws($q$select t.reserve('p_shown', (select original_path from public.photo_originals where photo_id = t.id('p_pending')))$q$,
+  'unique|duplicate', 'a second photo for the same name refused');
+select t.throws($q$select t.reserve('p_shown', 'originals/' || t.id('E1')::text || '/' || gen_random_uuid()::text)$q$,
+  'check', 'a bucket-prefixed name refused');
+select t.throws($q$select t.reserve('p_shown', t.id('E1')::text || '/' || gen_random_uuid()::text || '/' || gen_random_uuid()::text)$q$,
+  'check', 'a name with a third segment refused');
+select t.throws($q$select t.reserve('p_shown', t.id('E1')::text || '/o1.jpg')$q$, 'check', 'a name that is not {uuid}/{uuid} refused');
+select t.reserve('p_shown');
+select t.eq($q$select count(*) from public.photo_originals$q$, '2', 'the two valid reservations are there');
+
+-- case: T3P.13 photo_originals: the owner reads their own event's rows; nobody else reads any; nobody writes
+select t.reserve('p_pending');
+select t.reserve('q_pending');
+select t.seed_members();
+select t.login('O');
+select t.eq($q$select count(*) from public.photo_originals$q$, '1', 'the owner sees one row');
+select t.eq($q$select photo_id::text from public.photo_originals$q$, t.id('p_pending')::text, 'E1''s, and not E2''s');
+select t.throws($q$insert into public.photo_originals (photo_id, original_path)
+  values (t.id('p_shown'), t.id('E1')::text || '/' || gen_random_uuid()::text)$q$, 'permission denied', 'owner: insert');
+select t.throws($q$update public.photo_originals set original_path = t.id('E1')::text || '/' || gen_random_uuid()::text$q$, 'permission denied', 'owner: update');
+select t.throws($q$delete from public.photo_originals$q$, 'permission denied', 'owner: delete');
+select t.reset(); select t.login('O2');
+select t.eq($q$select photo_id::text from public.photo_originals$q$, t.id('q_pending')::text, 'the other owner sees only theirs');
 select t.reset(); select t.login('A', true);
-select public.attach_photo_original(t.id('p_shown'), t.id('E1')::text || '/o1.jpg', 500);
+select t.eq($q$select count(*) from public.photo_originals$q$, '0', 'a co-approver sees none');
+select t.reset(); select t.login('N');
+select t.eq($q$select count(*) from public.photo_originals$q$, '0', 'another account sees none');
+select t.reset(); select t.login('X', true);
+select t.eq($q$select count(*) from public.photo_originals$q$, '0', 'an anonymous session sees none');
+select t.reset(); select t.visitor();
+select t.throws($q$select count(*) from public.photo_originals$q$, 'permission denied', 'a visitor is denied');
+select t.throws($q$insert into public.photo_originals (photo_id, original_path)
+  values (t.id('p_shown'), t.id('E1')::text || '/' || gen_random_uuid()::text)$q$, 'permission denied', 'visitor: insert');
 select t.reset();
-select t.eq($q$select count(*) from public.photos where original_path is not null$q$, '2', 'an anonymous session can call it too');
+select t.eq($q$select count(*) from public.photo_originals$q$, '2', 'nothing changed');
+select t.ok((select relrowsecurity from pg_class where oid = 'public.photo_originals'::regclass), 'RLS is on');
+select t.eq($q$select count(*) from pg_policies where schemaname='public' and tablename='photo_originals'$q$, '1', 'one policy, and no write policy');
+select t.eq($q$select cmd from pg_policies where schemaname='public' and tablename='photo_originals'$q$, 'SELECT', 'a SELECT policy');
+select t.eq($q$select count(*) from pg_publication_tables where pubname='supabase_realtime' and tablename='photo_originals'$q$, '0', 'not in supabase_realtime');
 
--- case: T3.1 attach is write-once
-select t.open_originals();
-select t.seed_object('originals', t.id('E1')::text || '/o1.jpg', 500);
-select t.seed_object('originals', t.id('E1')::text || '/o2.jpg', 500);
-select t.visitor();
-select public.attach_photo_original(t.id('p_pending'), t.id('E1')::text || '/o1.jpg', 500);
-select t.throws($q$select public.attach_photo_original(t.id('p_pending'), t.id('E1')::text || '/o2.jpg', 500)$q$, 'already attached', 're-pointing refused');
-select t.throws($q$select public.attach_photo_original(t.id('p_pending'), t.id('E1')::text || '/o1.jpg', 1)$q$, 'already attached', 'resizing refused');
+-- case: T3P.13 deleting a photo deletes its reservation
+select t.reserve('p_pending');
+select t.reserve('p_shown');
+select t.login('O');
+select t.eq($q$with d as (delete from public.photos where id = t.id('p_pending') returning 1) select count(*) from d$q$, '1', 'the owner deletes the photo');
 select t.reset();
-select t.eq($q$select original_path || '|' || original_bytes from public.photos where id = t.id('p_pending')$q$,
-  t.id('E1')::text || '/o1.jpg|500', 'unchanged');
+select t.eq($q$select count(*) from public.photo_originals where photo_id = t.id('p_pending')$q$, '0', 'its reservation went with it');
+select t.eq($q$select count(*) from public.photo_originals where photo_id = t.id('p_shown')$q$, '1', 'another photo''s did not');
 
--- case: T3.1 attach is time-windowed: only a recent photo
+-- case: T3P.14 Archive and open: the submission returns a reserved name and the photo submit_photo would make
 select t.open_originals();
-select t.seed_object('originals', t.id('E1')::text || '/o1.jpg', 500);
-update public.photos set created_at = now() - interval '2 hours' where id = t.id('p_pending');
 select t.visitor();
-select t.throws($q$select public.attach_photo_original(t.id('p_pending'), t.id('E1')::text || '/o1.jpg', 500)$q$, 'window', 'old photo refused');
+select t.submit_original('E1') as n1 \gset
 select t.reset();
-select t.eq($q$select original_path is null from public.photos where id = t.id('p_pending')$q$, 'true', 'nothing written');
-update public.photos set created_at = now() - interval '50 minutes' where id = t.id('p_pending');
+select t.ok(:'n1' ~ ('^' || t.id('E1')::text || '/[0-9a-f-]{36}$'), 'a name in the event''s folder');
+select t.eq(format($f$select count(*) from public.photo_originals where original_path = %L$f$, :'n1'), '1', 'exactly one reservation holds it');
+select t.eq(format($f$select p.status || '|' || p.in_slideshow || '|' || (p.storage_path ~ '\.jpg$') || '|' || (p.id = any (array[t.id('p_pending'), t.id('p_shown'), t.id('p_hidden'), t.id('p_rejected')]))
+  from public.photo_originals po join public.photos p on p.id = po.photo_id where po.original_path = %L$f$, :'n1'),
+  'pending|false|true|false', 'for the new photo, which moderation holds as pending');
+select t.eq($q$select count(*) from public.photos where event_id = t.id('E1')$q$, '5', 'one photo was made');
+update public.events set moderation_enabled = false where id = t.id('E1');
 select t.visitor();
-select public.attach_photo_original(t.id('p_pending'), t.id('E1')::text || '/o1.jpg', 500);
-
--- case: T3.1 attach path guard: another event's folder
-select t.open_originals();
-select t.seed_object('originals', t.id('E2')::text || '/o1.jpg', 500);
-select t.seed_object('originals', t.id('E1')::text || '/o1.jpg', 500);
-select t.visitor();
-select t.throws($q$select public.attach_photo_original(t.id('p_pending'), t.id('E2')::text || '/o1.jpg', 500)$q$, 'path', 'a path in another event refused');
+select public.submit_photo_with_original(t.id('E1'), t.id('E1')::text || '/n2.jpg', '  Sam  ') as n2 \gset
 select t.reset();
-select t.eq($q$select original_path is null from public.photos where id = t.id('p_pending')$q$, 'true', 'nothing written');
-select t.visitor();
-select public.attach_photo_original(t.id('p_pending'), t.id('E1')::text || '/o1.jpg', 500);
+select t.eq(format($f$select p.status || '|' || p.in_slideshow || '|' || p.uploader_name
+  from public.photo_originals po join public.photos p on p.id = po.photo_id where po.original_path = %L$f$, :'n2'),
+  'approved|true|Sam', 'with moderation off: approved, in the slideshow, the uploader''s name trimmed');
+select t.ok(:'n2' <> :'n1', 'a fresh name each time');
+select t.eq($q$select count(*) from public.photo_originals$q$, '2', 'two reservations');
 
--- case: T3.1 attach path guard: an object in another bucket, one that does not exist, and a mangled path
+-- case: T3P.14 no name and no reservation when the event is Fast or Sharp, or the budget is closed or full, and the photo is accepted every time
 select t.open_originals();
-select t.seed_object('originals', t.id('E1')::text || '/o1.jpg', 500);
+update public.events set photo_quality = 'fast' where id = t.id('E1');
 select t.visitor();
--- fixtures put E1/p1.jpg in the photos bucket, and nothing by that name in originals
-select t.throws($q$select public.attach_photo_original(t.id('p_pending'), t.id('E1')::text || '/p1.jpg', 500)$q$, 'path', 'an object in the photos bucket refused');
-select t.throws($q$select public.attach_photo_original(t.id('p_pending'), t.id('E1')::text || '/never-uploaded.jpg', 500)$q$, 'path', 'an object that does not exist refused');
-select t.throws($q$select public.attach_photo_original(t.id('p_pending'), 'originals/' || t.id('E1')::text || '/o1.jpg', 500)$q$, 'path', 'a bucket-prefixed path refused');
-select t.throws($q$select public.attach_photo_original(t.id('p_pending'), null, 500)$q$, 'path', 'null path refused');
+select t.eq($q$select t.submit_original() is null$q$, 'true', 'fast: no name');
 select t.reset();
-select t.eq($q$select original_path is null from public.photos where id = t.id('p_pending')$q$, 'true', 'nothing written');
+update public.events set photo_quality = 'sharp' where id = t.id('E1');
 select t.visitor();
-select public.attach_photo_original(t.id('p_pending'), t.id('E1')::text || '/o1.jpg', 500);
-
--- case: T3.1 attach refuses an unknown photo and a nonsense size
-select t.open_originals();
-select t.seed_object('originals', t.id('E1')::text || '/o1.jpg', 500);
-select t.visitor();
-select t.throws($q$select public.attach_photo_original(gen_random_uuid(), t.id('E1')::text || '/o1.jpg', 500)$q$, 'photo not found', 'unknown photo');
-select t.throws($q$select public.attach_photo_original(t.id('p_pending'), t.id('E1')::text || '/o1.jpg', -1)$q$, 'size', 'negative size');
-select t.throws($q$select public.attach_photo_original(t.id('p_pending'), t.id('E1')::text || '/o1.jpg', null)$q$, 'size', 'null size');
+select t.eq($q$select t.submit_original() is null$q$, 'true', 'sharp: no name');
 select t.reset();
-select t.eq($q$select count(*) from public.photos where original_path is not null$q$, '0', 'nothing written');
-
--- case: T3.1 attach checks the ceiling server-side: refused when the other bytes have reached the budget
-select t.open_originals();
-update public.originals_budget set bytes = 1000;
-select t.seed_object('originals', t.id('E1')::text || '/o1.jpg', 500);
-select t.seed_object('originals', t.id('E1')::text || '/orphan.jpg', 1000);
-select t.visitor();
-select t.throws($q$select public.attach_photo_original(t.id('p_pending'), t.id('E1')::text || '/o1.jpg', 500)$q$, 'budget', 'the others already fill it');
-select t.reset();
-select t.eq($q$select original_path is null from public.photos where id = t.id('p_pending')$q$, 'true', 'nothing written');
-update storage.objects set metadata = jsonb_build_object('size', 700) where name = t.id('E1')::text || '/orphan.jpg';
-select t.visitor();
--- Others 700 < 1000: accepted although this object (500) takes the bucket to 1200: the in-flight overshoot the INSERT policy allows.
-select public.attach_photo_original(t.id('p_pending'), t.id('E1')::text || '/o1.jpg', 500);
-
--- case: T3.1 attach refuses when the budget is closed (0), even for an object that is already there
-select t.open_originals();
-select t.seed_object('originals', t.id('E1')::text || '/o1.jpg', 500);
+update public.events set photo_quality = 'archive' where id = t.id('E1');
 update public.originals_budget set bytes = 0;
 select t.visitor();
-select t.throws($q$select public.attach_photo_original(t.id('p_pending'), t.id('E1')::text || '/o1.jpg', 500)$q$, 'budget', 'closed budget');
+select t.eq($q$select t.submit_original() is null$q$, 'true', 'budget closed: no name');
 select t.reset();
-update public.originals_budget set bytes = 1000000;
+update public.originals_budget set bytes = 1000;
+select t.seed_object('originals', t.id('E1')::text || '/orphan.jpg', 1000);
 select t.visitor();
-select public.attach_photo_original(t.id('p_pending'), t.id('E1')::text || '/o1.jpg', 500);
+select t.eq($q$select t.submit_original() is null$q$, 'true', 'budget full: no name');
+select t.reset();
+select t.eq($q$select count(*) from public.photo_originals$q$, '0', 'no reservation was left behind');
+select t.eq($q$select count(*) from public.photos where event_id = t.id('E1')$q$, '8', 'and every photo was accepted');
+delete from storage.objects where name = t.id('E1')::text || '/orphan.jpg';
+select t.visitor();
+select t.eq($q$select t.submit_original() is not null$q$, 'true', 'control: open and under budget, a name');
+select t.reset();
+select t.eq($q$select count(*) from public.photo_originals$q$, '1', 'exactly that reservation');
 
--- case: T3.1 attach does not touch the F009 column scope
-select t.eq($q$select count(*) from information_schema.column_privileges
-  where table_schema='public' and table_name='photos' and privilege_type='UPDATE'
-  and grantee in ('anon','authenticated')$q$, '2', 'still exactly two (column, role) update grants');
+-- case: T3P.14 refuses exactly as submit_photo does, and leaves nothing
+select t.open_originals();
+select t.visitor();
+select t.throws($q$select public.submit_photo_with_original(gen_random_uuid(), 'x/y.jpg')$q$, '^event not found$', 'no such event');
+select t.reset();
+update public.events set upload_starts_at = now() + interval '1 hour' where id = t.id('E1');
+select t.visitor();
+select t.throws($q$select t.submit_original()$q$, '^uploads have not opened yet for this event$', 'before the window');
+select t.reset();
+update public.events set upload_starts_at = null, upload_ends_at = now() - interval '1 hour' where id = t.id('E1');
+select t.visitor();
+select t.throws($q$select t.submit_original()$q$, '^uploads are closed for this event$', 'after the window');
+select t.reset();
+update public.events set upload_ends_at = null, uploads_paused = true where id = t.id('E1');
+select t.visitor();
+select t.throws($q$select t.submit_original()$q$, '^uploads are paused for this event$', 'paused');
+select t.reset();
+update public.events set uploads_paused = false, photo_limit = 4 where id = t.id('E1');
+select t.visitor();
+select t.throws($q$select t.submit_original()$q$, '^event photo limit reached$', 'at the photo limit');
+select t.reset();
+select t.eq($q$select count(*) from public.photos where event_id = t.id('E1')$q$, '4', 'no new photo');
+select t.eq($q$select count(*) from public.photo_originals$q$, '0', 'no reservation');
+update public.events set photo_limit = 500 where id = t.id('E1');
+select t.visitor();
+select t.eq($q$select t.submit_original() is not null$q$, 'true', 'control: with everything open it works');
+
+-- case: T3P.14 a failing reservation never fails the photo
+select t.open_originals();
+create function t.boom() returns trigger language plpgsql as $$ begin raise exception 'boom'; end $$;
+create trigger t_boom before insert on public.photo_originals for each row execute function t.boom();
+select t.visitor();
+select t.eq($q$select t.submit_original() is null$q$, 'true', 'the call returns null');
+select t.reset();
+select t.eq($q$select count(*) from public.photos where event_id = t.id('E1')$q$, '5', 'and the photo exists');
+select t.eq($q$select count(*) from public.photo_originals$q$, '0', 'with no reservation');
+
+-- case: T3P.14 one function per name; submit_photo's signature is unchanged
+select t.eq($q$select count(*) from pg_proc where proname = 'submit_photo' and pronamespace = 'public'::regnamespace$q$, '1', 'one submit_photo');
+select t.eq($q$select count(*) from pg_proc where proname = 'submit_photo_with_original' and pronamespace = 'public'::regnamespace$q$, '1', 'one submit_photo_with_original');
+select t.eq($q$select count(*) from pg_proc where proname = 'originals_upload_allowed' and pronamespace = 'public'::regnamespace$q$, '1', 'one originals_upload_allowed');
+select t.eq($q$select pg_get_function_identity_arguments(oid) from pg_proc where proname = 'submit_photo' and pronamespace = 'public'::regnamespace$q$,
+  'p_event_id uuid, p_storage_path text, p_uploader_name text, p_width integer, p_height integer', 'submit_photo''s arguments');
+select t.eq($q$select pg_get_function_result(oid) from pg_proc where proname = 'submit_photo' and pronamespace = 'public'::regnamespace$q$, 'photos', 'still returns photos');
+select t.ok((select prosecdef from pg_proc where proname = 'submit_photo_with_original' and pronamespace = 'public'::regnamespace), 'security definer');
+select t.ok((select exists (select 1 from unnest(proconfig) c where c = 'search_path=""')
+  from pg_proc where proname = 'submit_photo_with_original' and pronamespace = 'public'::regnamespace), 'search_path pinned to empty');
+select t.eq($q$select pg_get_function_result(oid) from pg_proc where proname = 'submit_photo_with_original' and pronamespace = 'public'::regnamespace$q$, 'text', 'returns text');
+select t.ok(has_function_privilege('anon', 'public.submit_photo_with_original(uuid, text, text, integer, integer)', 'execute'), 'anon may execute');
+select t.ok(has_function_privilege('authenticated', 'public.submit_photo_with_original(uuid, text, text, integer, integer)', 'execute'), 'authenticated may execute');
+
+-- case: T3P.15 a stranger cannot write an original for another guest's shown photo
+select t.open_originals();
+update public.events set moderation_enabled = false where id = t.id('E1');
+select t.visitor();
+select t.submit_original() as n \gset
+select t.reset();
+select po.photo_id as pid from public.photo_originals po where po.original_path = :'n' \gset
+select t.login('B', true);
+select t.eq(format($f$select count(*) from public.photos where id = %L$f$, :'pid'), '1', 'B can read A''s photos row');
+select t.eq($q$select count(*) from public.photo_originals$q$, '0', 'but not photo_originals');
+select t.throws($q$select t.put(t.id('E1')::text || '/x.jpg')$q$, 'row-level security', 'B''s upload to E1/x.jpg refused');
+select t.throws($q$select t.put(t.id('E1')::text || '/' || gen_random_uuid()::text)$q$, 'row-level security', 'and to a well-formed name nobody reserved');
+select t.reset(); select t.visitor();
+select t.throws($q$select count(*) from public.photo_originals$q$, 'permission denied', 'a visitor cannot read photo_originals');
+select t.throws($q$select t.put(t.id('E1')::text || '/x.jpg')$q$, 'row-level security', 'a visitor''s upload to E1/x.jpg refused');
+select t.put(:'n');
+select t.reset();
+select t.eq(format($f$select count(*) from storage.objects where bucket_id = 'originals' and name = %L$f$, :'n'), '1', 'A''s upload to the name succeeded');
+select t.eq($q$select count(*) from storage.objects where bucket_id = 'originals'$q$, '1', 'and the bucket holds only A''s object');
+
+-- case: T3P.15 a reservation admits one object, for an hour, in its own event's folder
+select t.open_originals();
+update public.events set photo_quality = 'archive' where id = t.id('E2');
+select t.reserve('p_pending', t.id('E1')::text || '/' || t.id('p_pending')::text);
+select t.reserve('p_shown', t.id('E1')::text || '/' || t.id('p_shown')::text);
+select t.reserve('p_hidden', t.id('E1')::text || '/' || t.id('p_hidden')::text);
+select t.reserve('p_rejected', t.id('E2')::text || '/' || t.id('p_rejected')::text);
+select t.reserve('q_shown', t.id('E1')::text || '/' || t.id('q_shown')::text);
+update public.photo_originals set reserved_at = now() - interval '61 minutes' where photo_id = t.id('p_shown');
+update public.photo_originals set reserved_at = now() - interval '59 minutes' where photo_id = t.id('p_hidden');
+select t.visitor();
+select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text);
+select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text)$q$, 'bucketid_objname|duplicate|unique', 'a second upload to the same name refused');
+select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('p_shown')::text)$q$, 'row-level security', '61 minutes old: refused');
+select t.put(t.id('E1')::text || '/' || t.id('p_hidden')::text);
+select t.throws($q$select t.put(t.id('E2')::text || '/' || t.id('p_rejected')::text)$q$, 'row-level security', 'E1''s photo, reserved in E2''s folder: refused');
+select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('q_shown')::text)$q$, 'row-level security', 'E2''s photo, reserved in E1''s folder: refused');
+select t.reset();
+select t.eq($q$select count(*) from storage.objects where bucket_id = 'originals'$q$, '2', 'only the two admitted objects are stored');
+
+-- case: T3P.15 once the photo is deleted, its name is refused
+select t.open_originals();
+select t.reserve('p_pending', t.id('E1')::text || '/' || t.id('p_pending')::text);
+select t.reserve('p_shown', t.id('E1')::text || '/' || t.id('p_shown')::text);
+delete from public.photos where id = t.id('p_pending');
+select t.visitor();
+select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text)$q$, 'row-level security', 'the deleted photo''s name is refused');
+select t.put(t.id('E1')::text || '/' || t.id('p_shown')::text);
+
+-- case: T3P.16 an object of unknown size counts as the bucket's file size limit, and as the whole budget when the bucket has none
+select t.open_originals();
+insert into storage.objects (bucket_id, name, metadata) values ('originals', t.id('E1')::text || '/nometa.jpg', null);
+select t.reserve('p_pending', t.id('E1')::text || '/' || t.id('p_pending')::text);
+select t.reserve('p_shown', t.id('E1')::text || '/' || t.id('p_shown')::text);
+update public.originals_budget set bytes = 26214400;
+select t.visitor();
+select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text)$q$, 'row-level security', 'the unknown object counts 26214400: budget 26214400 refuses');
+select t.reset();
+update public.originals_budget set bytes = 26214401;
+select t.visitor();
+select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text);
+select t.reset();
+delete from storage.objects where name = t.id('E1')::text || '/' || t.id('p_pending')::text;
+update storage.buckets set file_size_limit = null where id = 'originals';
+update public.originals_budget set bytes = 999999999;
+select t.visitor();
+select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('p_shown')::text)$q$, 'row-level security', 'no bucket limit: it counts as the whole budget, and refuses');
 
 -- case: T3P.7 with the budget closed an Archive upload is a photograph with no original, and nothing else changes
 -- Fresh database state: the budget is the default 0. E1 is switched to archive.
@@ -974,28 +1107,30 @@ select t.eq($q$select bytes::text from public.originals_budget$q$, '0', 'closed'
 select t.visitor();
 select t.throws($q$select t.put(t.id('E1')::text || '/o1.jpg')$q$, 'row-level security', 'the original is refused');
 select t.eq($q$select (public.submit_photo(t.id('E1'), t.id('E1')::text || '/new.jpg', 'guest')).status$q$, 'pending', 'the photograph is accepted');
-select t.throws($q$select public.attach_photo_original(t.id('p_pending'), t.id('E1')::text || '/o1.jpg', 100)$q$, 'path|budget', 'and attach has nothing to attach');
+select t.eq($q$select public.submit_photo_with_original(t.id('E1'), t.id('E1')::text || '/new2.jpg') is null$q$, 'true', 'the submission returns no name');
 select t.reset();
 select t.eq($q$select count(*) from storage.objects where bucket_id = 'originals'$q$, '0', 'no original stored');
-select t.eq($q$select count(*) from public.photos where event_id = t.id('E1')$q$, '5', 'the photo row exists');
-select t.eq($q$select count(*) from public.photos where original_path is not null or original_bytes is not null$q$, '0', 'with no original recorded');
+select t.eq($q$select count(*) from public.photos where event_id = t.id('E1')$q$, '6', 'the photo rows exist');
+select t.eq($q$select count(*) from public.photo_originals$q$, '0', 'and no reservation exists');
 select t.eq($q$select count(*) from storage.objects where bucket_id = 'photos'$q$, '3', 'the photos bucket is as it was');
 
 -- case: T3P.8 the budget sum fails closed: functions owned by a role that does not bypass RLS refuse
 -- The harness migrates as a superuser, so the sum always sees every object. Re-own both functions to a
--- plain role (no BYPASSRLS, not superuser) that has every ordinary privilege they need, and a policy on
--- photos so attach's row lock works; the only thing it lacks is the RLS bypass on storage.objects.
+-- plain role (no BYPASSRLS, not superuser) that has every ordinary privilege they need, and policies
+-- where its rows are protected; the only thing it lacks is the RLS bypass on storage.objects.
 create role t_nobypass nologin;
 grant usage, create on schema public to t_nobypass;
 grant usage on schema storage to t_nobypass;
-grant select on public.events, public.originals_budget, storage.objects to t_nobypass;
-grant select, update on public.photos to t_nobypass;
+grant select on public.events, public.photos, public.originals_budget, storage.objects, storage.buckets to t_nobypass;
+grant select, insert, delete on public.photo_originals to t_nobypass;
 grant execute on function storage.foldername(text) to t_nobypass;
-create policy t_nb_photos on public.photos to t_nobypass using (true) with check (true);
+grant execute on function public.originals_upload_allowed(text) to t_nobypass;
+create policy t_nb_photos on public.photos for select to t_nobypass using (true);
 create policy t_nb_budget on public.originals_budget for select to t_nobypass using (true);
 create policy t_nb_events on public.events for select to t_nobypass using (true);
--- Partial visibility, as the design describes: the role sees o1 (so attach's existence check passes)
--- but not the orphan that fills the bucket.
+create policy t_nb_po on public.photo_originals to t_nobypass using (true) with check (true);
+create policy t_nb_buckets on storage.buckets for select to t_nobypass using (true);
+-- Partial visibility, as the design describes: the role sees o1 but not the orphan that fills the bucket.
 create policy t_nb_objects on storage.objects for select to t_nobypass
   using (bucket_id = 'originals' and name like '%/o1.jpg');
 select t.ok(not (select rolbypassrls or rolsuper from pg_catalog.pg_roles where rolname = 't_nobypass'), 'precondition: the role bypasses nothing');
@@ -1004,23 +1139,28 @@ select t.open_originals();
 update public.originals_budget set bytes = 1000;
 select t.seed_object('originals', t.id('E1')::text || '/o1.jpg', 500);
 select t.seed_object('originals', t.id('E1')::text || '/orphan.jpg', 2000000);
+select t.reserve('p_shown', t.id('E1')::text || '/' || t.id('p_shown')::text);
 -- Control: owned by a bypassing role (the migration owner), the full bucket refuses the guest.
 select t.visitor();
-select t.throws($q$select t.put(t.id('E1')::text || '/o2.jpg')$q$, 'row-level security', 'control: a full bucket refuses the upload');
-select t.throws($q$select public.attach_photo_original(t.id('p_pending'), t.id('E1')::text || '/o1.jpg', 500)$q$, 'budget', 'control: and attach');
+select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('p_shown')::text)$q$, 'row-level security', 'control: a full bucket refuses the upload');
+select t.eq($q$select t.submit_original() is null$q$, 'true', 'control: and the submission returns no name');
 select t.reset();
+select t.eq($q$select count(*) from public.photos where event_id = t.id('E1')$q$, '5', 'control: the photo was created');
 alter function public.originals_upload_allowed(text) owner to t_nobypass;
-alter function public.attach_photo_original(uuid, text, bigint) owner to t_nobypass;
+alter function public.submit_photo_with_original(uuid, text, text, integer, integer) owner to t_nobypass;
 select t.visitor();
-select t.throws($q$select t.put(t.id('E1')::text || '/o2.jpg')$q$, 'row-level security', 'non-bypass owner: the upload is refused, not waved through on a sum of 0');
-select t.throws($q$select public.attach_photo_original(t.id('p_pending'), t.id('E1')::text || '/o1.jpg', 500)$q$, 'bypass', 'non-bypass owner: attach refuses, for that reason');
+select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('p_shown')::text)$q$, 'row-level security', 'non-bypass owner: the upload to a seeded reservation is refused, not waved through on a sum of 500');
+select t.eq($q$select t.submit_original() is null$q$, 'true', 'non-bypass owner: the submission returns no name');
 select t.reset();
+select t.eq($q$select count(*) from public.photos where event_id = t.id('E1')$q$, '6', 'and the photo was still created');
 select t.eq($q$select count(*) from storage.objects where bucket_id = 'originals'$q$, '2', 'nothing was written');
-select t.eq($q$select count(*) from public.photos where original_path is not null$q$, '0', 'and nothing attached');
+select t.eq($q$select count(*) from public.photo_originals$q$, '1', 'and no reservation was left but the seeded one');
 -- Restore ownership: the guard does not break a bypassing owner (superuser here).
 alter function public.originals_upload_allowed(text) owner to postgres;
-alter function public.attach_photo_original(uuid, text, bigint) owner to postgres;
+alter function public.submit_photo_with_original(uuid, text, text, integer, integer) owner to postgres;
 update public.originals_budget set bytes = 100000000;
 select t.visitor();
-select t.put(t.id('E1')::text || '/o3.jpg');
-select public.attach_photo_original(t.id('p_pending'), t.id('E1')::text || '/o1.jpg', 500);
+select t.submit_original() as n3 \gset
+select t.put(:'n3');
+select t.reset();
+select t.eq(format($f$select count(*) from storage.objects where bucket_id = 'originals' and name = %L$f$, :'n3'), '1', 'restored: the guest submits and uploads');

@@ -19,10 +19,11 @@ to a remote database and removes its cluster, including when a run fails.
 - `run.mjs`: the runner, plus tests that cannot run inside one rolled-back
   transaction:
   - one real two-session test for the place cap (Feature 009);
-  - two re-apply tests for Feature 006's migration. Re-applying it keeps
-    an originals budget an operator has opened, and it refuses to apply,
+  - three re-apply tests for Feature 006's migration. Re-applying it keeps
+    an originals budget an operator has opened, it refuses to apply,
     without flipping the flag back, while the `originals` bucket is
-    public.
+    public, and it resets the bucket's size limit and MIME list (never
+    `public`).
 
 Needs `/usr/lib/postgresql/16/bin` (override with `PG_BIN`) and, when run as
 root, a `postgres` OS user (override with `TESTDB_OS_USER`). Port 54329

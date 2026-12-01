@@ -186,6 +186,30 @@ function publicBucketRefused() {
     `(the migration must not quietly flip it); clean re-apply exit ${reapplied.status} ${reapplied.stderr}`);
 }
 
+// --- T3P.16: every run resets the originals bucket's limit and MIME list, never `public` ---
+
+function bucketSettingsReset() {
+  const name = "T3P.16 re-applying the file resets the originals bucket's limit and MIME list, and never its public flag";
+  const file = migrations.find((m) => m.includes("originals_capture"));
+  if (!file) return record(name, false, "no originals_capture migration found");
+  const sql = fs.readFileSync(path.join(migrationsDir, file), "utf8");
+  const read = () => psql(
+    `select file_size_limit || '|' || array_to_string(allowed_mime_types, ',') || '|' || public::text
+       from storage.buckets where id = 'originals';`).stdout.trim();
+  const expected = "26214400|image/jpeg,image/png,image/heic,image/heif,image/webp|false";
+  const before = read();
+  const drift = psql(`update storage.buckets set file_size_limit = 1, allowed_mime_types = '{image/gif}'
+    where id = 'originals';`);
+  if (drift.status !== 0) return record(name, false, drift.stderr);
+  const drifted = read();
+  const reapply = psql(sql);
+  const after = read();
+  const ok = before === expected && drifted === "1|image/gif|false" && reapply.status === 0 && after === expected;
+  record(name, ok,
+    `before: ${before}; drifted: ${drifted}; re-apply exit ${reapply.status} ${reapply.stderr}; ` +
+    `after: ${after} (expected ${expected})`);
+}
+
 try {
   await concurrentClaims();
 } catch (e) {
@@ -193,6 +217,7 @@ try {
 }
 
 publicBucketRefused();
+bucketSettingsReset();
 
 stop();
 const failed = results.filter((x) => !x.ok);
