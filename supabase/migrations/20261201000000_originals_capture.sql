@@ -22,9 +22,12 @@ alter table public.events
     check (photo_quality in ('fast', 'sharp', 'archive'));
 
 alter table public.photos
-  add column if not exists original_path text,
-  add column if not exists original_bytes bigint,
   add column if not exists display_bytes bigint;
+
+-- attach_photo_original() was replaced by the reservation below. The
+-- file was never applied anywhere, but a copy applied by hand must not
+-- stay callable, so drop the old signature explicitly.
+drop function if exists public.attach_photo_original(uuid, text, bigint);
 
 -- ---------------------------------------------------------------------
 -- T3P.1 The private originals bucket
@@ -78,6 +81,40 @@ revoke all on public.originals_budget from public, anon, authenticated;
 
 insert into public.originals_budget (singleton, bytes) values (true, 0)
   on conflict (singleton) do nothing;
+
+-- ---------------------------------------------------------------------
+-- T3P.13 Reservations (design 3b)
+--
+-- One row per photo that may have an original: the server-chosen,
+-- bucket-relative object name {event_id}/{uuid}. Only
+-- submit_photo_with_original() writes it. Anonymous callers have no
+-- privilege at all; the event's owner may read, by identity (never
+-- can_moderate_event(): design 1a). Not in the realtime publication.
+-- ---------------------------------------------------------------------
+
+create table if not exists public.photo_originals (
+  photo_id      uuid primary key references public.photos (id) on delete cascade,
+  original_path text not null unique
+                check (original_path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}$'),
+  reserved_at   timestamptz not null default now()
+);
+
+alter table public.photo_originals enable row level security;
+revoke all on public.photo_originals from public, anon, authenticated;
+grant select on public.photo_originals to authenticated;
+
+drop policy if exists "owners read their event reservations" on public.photo_originals;
+create policy "owners read their event reservations"
+  on public.photo_originals for select
+  to authenticated
+  using (
+    exists (
+      select 1 from public.photos p
+      join public.events e on e.id = p.event_id
+      where p.id = photo_originals.photo_id
+        and e.organizer_id = auth.uid()
+    )
+  );
 
 -- ---------------------------------------------------------------------
 -- T3P.3 The INSERT predicate and policy
@@ -165,87 +202,3 @@ create policy "organizers delete their event originals"
         and e.organizer_id = auth.uid()
     )
   );
-
--- ---------------------------------------------------------------------
--- T3.1, T3P.5 attach_photo_original() (design §3, §5)
---
--- The only writer of original_path / original_bytes. Guests are
--- anonymous and cannot update photos, so this runs as its owner and
--- trusts none of its arguments. Refuses, each with its own message:
---   * a size that is null or negative;
---   * an unknown photo;
---   * a photo that already has an original (write once);
---   * a photo older than an hour (only the uploader's own recent photo);
---   * a path that is not {this photo's event_id}/{one segment} naming an
---     object that exists in the originals bucket (so not another event's
---     folder, not another bucket's object, not a made-up name);
---   * the ceiling, checked here as well as at the INSERT: the bytes in
---     the bucket other than this object must still be below the budget.
---     The object itself is already counted in the bucket, so excluding
---     it is what lets the last in-flight upload be recorded (the
---     overshoot the INSERT policy already allows) while a closed budget
---     (0) refuses everything.
--- ---------------------------------------------------------------------
-
-create or replace function public.attach_photo_original(
-  p_photo_id uuid,
-  p_storage_path text,
-  p_bytes bigint
-)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_photo  public.photos;
-  v_budget bigint;
-  v_others bigint;
-begin
-  -- Fail closed (T3P.8): the budget sum below is only true if this role
-  -- sees every row of storage.objects.
-  if not coalesce((select r.rolbypassrls or r.rolsuper from pg_catalog.pg_roles r
-                   where r.rolname = current_user), false) then
-    raise exception 'originals budget cannot be checked: owner does not bypass row-level security';
-  end if;
-
-  if p_bytes is null or p_bytes < 0 then
-    raise exception 'invalid original size';
-  end if;
-
-  select * into v_photo from public.photos where id = p_photo_id for update;
-  if not found then
-    raise exception 'photo not found';
-  end if;
-
-  if v_photo.original_path is not null then
-    raise exception 'original already attached';
-  end if;
-
-  if v_photo.created_at <= now() - interval '1 hour' then
-    raise exception 'attach window has closed';
-  end if;
-
-  if p_storage_path is null
-     or p_storage_path !~ ('^' || v_photo.event_id::text || '/[^/]+$')
-     or not exists (select 1 from storage.objects o
-                    where o.bucket_id = 'originals' and o.name = p_storage_path) then
-    raise exception 'original path is not valid for this photo';
-  end if;
-
-  select b.bytes into v_budget from public.originals_budget b;
-  select coalesce(sum((o.metadata ->> 'size')::bigint), 0) into v_others
-    from storage.objects o
-    where o.bucket_id = 'originals' and o.name <> p_storage_path;
-  if v_budget is null or v_others >= v_budget then
-    raise exception 'originals budget is closed or full';
-  end if;
-
-  update public.photos
-     set original_path = p_storage_path, original_bytes = p_bytes
-   where id = p_photo_id;
-end;
-$$;
-
-revoke execute on function public.attach_photo_original(uuid, text, bigint) from public, anon, authenticated;
-grant execute on function public.attach_photo_original(uuid, text, bigint) to anon, authenticated;
