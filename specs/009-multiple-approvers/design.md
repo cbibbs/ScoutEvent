@@ -1173,7 +1173,9 @@ that read `undefined` as invalid and broke every settings save; that is
 the standard being held to here.
 
 **The migration widens and never narrows** (§4): every rewritten
-predicate is "the old one OR membership". Applying it with the old code
+predicate is "the old one OR membership". *(Qualified 2026-11-30: except
+the deliberate column scope on `photos` updates, §4's box, which
+narrows nothing the application uses.)* Applying it with the old code
 deployed changes nothing observable. So **migrate first** is both safe
 and preferred — but, per PROJECT.md, do not rely on remembering to.
 *(Updated 2026-11-30: migrations now apply on push to `main`, alongside

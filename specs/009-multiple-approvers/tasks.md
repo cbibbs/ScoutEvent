@@ -12,6 +12,11 @@ is always a window where one has landed and the other has not.
 Phase 2's migration **widens every predicate and narrows none**
 (design §4), so applying it ahead of the code changes nothing
 observable and is the preferred order.
+*Qualified 2026-11-30:* it does narrow one thing on purpose. Column
+privileges on `photos` updates shrink to `status` and `in_slideshow`
+(design §4, "a policy limits rows, not columns"), and a visitor's
+update now raises instead of matching zero rows. Nothing the
+application does changes, because those two columns are all it writes.
 **Updated 2026-11-30:** migrations are no longer applied by hand. A
 push to `main` applies them *and* deploys the code, with no ordering
 between the two (PROJECT.md, "Migrations and deploy order"). To get
@@ -262,10 +267,10 @@ authoritative definition of every policy it recreates; the earlier
 migrations' copies become history and must not be edited or re-run
 after it (design §4).
 
-- [ ] T2.1 Create `event_approver_links` and `event_approvers` with
+- [x] T2.1 Create `event_approver_links` and `event_approvers` with
       their constraints and the `event_approvers (approver_id)` index.
       Design §2.
-- [ ] T2.2 Policies on the two new tables: owner-only on the link row;
+- [x] T2.2 Policies on the two new tables: owner-only on the link row;
       SELECT on memberships for the owner and for an approver's own
       row; **no write policies** on `event_approvers`. Written against
       `events.organizer_id` directly, never through
@@ -274,16 +279,16 @@ after it (design §4).
       missing grant makes the predicate raise instead of returning
       false, which would error the public slideshow's own query.
       Design §2b.
-- [ ] T2.3 **`is_anonymous` guard on `events`.** Recreate "organizers
+- [x] T2.3 **`is_anonymous` guard on `events`.** Recreate "organizers
       manage their own events" with
       `coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) = false`
       in `with check`. Without this, enabling T0.1 lets anyone with the
       public anon key create events. Design §1e(1) — this ships in the
       same migration as everything else, not after.
-- [ ] T2.4 `can_moderate_event(uuid)` — `stable`, **security invoker**,
+- [x] T2.4 `can_moderate_event(uuid)` — `stable`, **security invoker**,
       **no `SET` clause**, every name schema-qualified, so the planner
       can inline it into policy predicates. Design §2a.
-- [ ] T2.5 `rotate_approver_link`, `approver_link_preview`,
+- [x] T2.5 `rotate_approver_link`, `approver_link_preview`,
       `claim_approver_place` — the last with
       `select … for update` on the link row, which is what actually
       enforces the place cap against simultaneous claims (US-38), and
@@ -292,7 +297,7 @@ after it (design §4).
       rule rather than a filter (design §5a, guard 2).
       Grants: preview to `anon, authenticated`; claim and rotate to
       `authenticated`. Design §2a.
-- [ ] T2.6 Recreate the **three** live predicates that change, as
+- [x] T2.6 Recreate the **three** live predicates that change, as
       membership-based: `photos` SELECT (supersedes
       `20260914000000:19`) and `photos` UPDATE using + with check
       (`20260913000000:79,85`). Design §4.
@@ -316,9 +321,35 @@ after it (design §4).
       migration, the owner's `remove()` must return the path in
       `data`, and the file must actually be gone. Reproducing the old
       behaviour here is a failure, not a pass.
-- [ ] T2.8 Add the two tables and the three functions to
+      **Added 2026-12-01 (Phase 2 re-review, finding 1): also run this
+      read-only query in the SQL editor.** "Migration applied" does not
+      prove the column scope is in effect. A `revoke` or `grant` with
+      nothing to act on only warns, and the owner's smoke test writes
+      only the two permitted columns, so it would pass either way.
+      ```sql
+      select 'pgcrypto schema' as item,
+             (select extnamespace::regnamespace::text from pg_extension where extname = 'pgcrypto') as result,
+             'extensions' as expected
+      union all select 'photos: table-wide update, authenticated', has_table_privilege('authenticated','public.photos','update')::text, 'false'
+      union all select 'photos: table-wide update, anon', has_table_privilege('anon','public.photos','update')::text, 'false'
+      union all select 'photos: update status', has_column_privilege('authenticated','public.photos','status','update')::text, 'true'
+      union all select 'photos: update in_slideshow', has_column_privilege('authenticated','public.photos','in_slideshow','update')::text, 'true'
+      union all select 'photos: update storage_path', has_column_privilege('authenticated','public.photos','storage_path','update')::text, 'false'
+      union all select 'policy ' || schemaname || '.' || tablename || ': ' || policyname || ' (' || cmd || ')',
+                       array_to_string(roles, ','), 'compare with the migrations'
+        from pg_policies where schemaname in ('public', 'storage')
+      order by 1;
+      ```
+      Every row with an expected value must match. The policy rows must
+      be exactly the ones the migrations create, because any extra one
+      was made outside them, and permissive policies are OR'ed.
+      **Repeat the privilege rows** at Feature 008 T6.1 and on each
+      S−1 (the run book, Feature 008 T6.4). A later `grant all on all
+      tables …`, the usual fix for "permission denied", would quietly
+      restore table-wide `update` on `photos`.
+- [x] T2.8 Add the two tables and the three functions to
       `src/lib/supabase/types.ts`, which is hand-maintained.
-- [ ] T2.9 **Automated policy tests on a local Postgres**, written
+- [x] T2.9 **Automated policy tests on a local Postgres**, written
       before the migration (red), then passing against it (green).
       *Added 2026-11-30:* the organizer asked that verification be
       automated rather than manual. A push to `main` applies a migration
@@ -352,7 +383,7 @@ after it (design §4).
         `supabase/migrations/` so the GitHub integration never applies it.
       - This does not replace T2.7, because the stubs are not Supabase.
         It shrinks T2.7 to a short smoke check by the owner.
-- [ ] T2.10 **Column scope on `photos` updates**, in the same migration
+- [x] T2.10 **Column scope on `photos` updates**, in the same migration
       file, because it is not merged yet:
       `revoke update on public.photos from anon, authenticated;
       grant update (status, in_slideshow) on public.photos to authenticated;`
@@ -366,7 +397,7 @@ after it (design §4).
         slideshow and remove from it;
       - the owner *cannot* write other columns either. That is intended,
         so pin it.
-- [ ] T2.11 **Explicit write grants on `event_approver_links`**:
+- [x] T2.11 **Explicit write grants on `event_approver_links`**:
       `grant update, delete … to authenticated`. Design §2b, "grant those
       writes explicitly". The harness's stubs must reproduce Supabase's
       default privileges on schema `public`. Specifically, `anon`,
@@ -375,7 +406,7 @@ after it (design §4).
       `photos`, so T2.10's `revoke` is tested against the real baseline.
       Remove any per-test grant patching (`t.grant_writes()`), so the
       migration's own grants are what the cases exercise.
-- [ ] T2.12 **Harness cases that prove less than their names say**
+- [x] T2.12 **Harness cases that prove less than their names say**
       (Phase 2 review, finding 4). Make each fail when the thing it names
       is broken:
       - `cases.sql` ~143-146, "cannot hand an existing event to itself":
@@ -393,8 +424,15 @@ after it (design §4).
       - Add explicit owner **restore** and **remove-from-slideshow**
         cases.
 
-**Phase 2 status, 2026-11-30: implemented, reviewed once, amended,
-round 2 pending.**
+**Phase 2 status, 2026-12-01: merged to `main` as `f5b50f2` and applied
+to production on 2026-11-30 at about 22:21 UTC.** Confirmed from outside
+with the public key: `approver_link_preview` and `event_approvers` both
+answer, where a minute earlier both were "not found". The Vercel
+Production deploy for `f5b50f2` succeeded. **T2.7, the owner's smoke
+check plus the read-only query, is the one live step left, and it gates
+T0.1 together with T2.3 and T2.10.** T2.1-T2.6 and T2.8-T2.12 are ticked:
+their behaviour is verified by the T2.9 harness (65 of 65) and two cold
+reviews, and their presence live is confirmed. Rounds so far:
 - **Round 0.** T2.9's harness, written first, caught a spec error
   before any push: `rotate_approver_link` called `gen_random_bytes`
   unqualified under `search_path = public`, which would have raised in
@@ -412,9 +450,45 @@ round 2 pending.**
   false, but deleting it was the implementer's call to report, not to
   make. **A red-phase test may not be deleted or weakened to reach
   green; report it.**
-- **Still to check live, before T0.1, as a read-only query in the SQL
-  editor:** out-of-band policies (`pg_policies` on `public` and
-  `storage`), and which schema `pgcrypto` lives in.
+- **Round 2, cold re-review: Go.** The harness was mutation-tested about
+  20 ways. Findings: one gates T0.1 (the live privilege query, now in
+  T2.7); the rest block neither, and are T2.13 and T2.14 below.
+  **More of the process note, from round 2:** besides the inlining
+  assertion, `7e89a14` changed five red-phase expectations without
+  reporting them:
+  - `cases.sql:194`: `null` → `'false'`;
+  - lines 232, 451 and 516: `'2'` → `'1'`;
+  - lines 29-36, which could never pass because of a duplicate key in
+    the fixture;
+  - plus `tk` temp-table grants to `anon`.
+
+  The reviewer checked each and found none weaker in substance. Several
+  are stricter. But at least five red-phase cases would have failed
+  against a correct migration, so the red phase proved less than the
+  record said. Same rule: report, don't fix silently.
+- [ ] T2.13 **Harness follow-ups** (round 2, findings 2, 4 and 5).
+  - **Pin the explicit grants.** Deleting migration lines 59-60 and 68
+    still passes 65 of 65, because the stubbed defaults supply the same
+    grants. Add a second pass with Supabase's default *table*
+    privileges removed, or a step that revokes the new tables'
+    privileges, re-applies the migration and asserts them.
+  - **Fix `cases.sql:591`.** "The column scope does not break
+    submit_photo" never calls `submit_photo`. Call it as a visitor and
+    expect `pending`.
+  - **Fix the wording.** `test/db/README.md:12` "no per-test grant
+    patching" doesn't hold, since two cases grant `update (event_id)`
+    on purpose. Say so.
+  - The merged migration's header still says it widens and never
+    narrows. It is frozen now, so it isn't edited; design §12 and this
+    file carry the qualification.
+- [ ] T2.14 **Narrow `src/lib/supabase/types.ts`** (round 2, finding 6).
+  - `photos.Update` becomes
+    `Partial<Pick<Photo, "status" | "in_slideshow">>`, so a write the
+    database refuses no longer compiles. That makes design §4's "add
+    that column to the grant, deliberately" a compile-time prompt.
+  - Drop the `Insert` shape on `event_approver_links`. There is no
+    client insert path and no insert grant.
+  - Check: `npm run build` and `npm run lint`.
 
 ## Phase 3 — Claiming a place
 
