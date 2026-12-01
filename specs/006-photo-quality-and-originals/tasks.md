@@ -123,7 +123,7 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
       Features 001/002.
       *Amended 2026-12-01:* on Pro, the verification is T3P.19's
       read-only block.
-- [ ] T1.3 Quality control in `EventSettingsForm`, worded by outcome
+- [x] T1.3 Quality control in `EventSettingsForm`, worded by outcome
       ("sharp on a normal screen" / "sharp on a 4K screen" / "keeps the
       original") with the rough photos-per-GB figure beside each
       (US-18, design §1).
@@ -251,7 +251,7 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
       expiry, refuse at the ceiling (design §3a). This is the app's most
       exposed surface — anonymous callers can reach it — so it gets its
       own review pass.
-- [ ] T3.3 Upload sequencing: display copy → `submit_photo()` →
+- [x] T3.3 Upload sequencing: display copy → `submit_photo()` →
       presigned PUT to R2 → `attach_photo_original()`, so the photo is
       live before the archive copy is attempted (design §3).
       **Amended 2026-12-01: on Pro the sequence is** (design §3b, and
@@ -331,7 +331,7 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
       - **Verify:** `npm test` (record the count), lint and build. Live:
         T3.10 with the budget closed, then Feature 008 T6.9 with it
         open.
-- [ ] T3.4 Archive-copy failure is non-fatal and non-alarming — the
+- [x] T3.4 Archive-copy failure is non-fatal and non-alarming — the
       photo stays, the guest is not shown an error for it (US-19).
       *Amended 2026-12-01:* the photo's retry button re-runs only the
       photo's own pipeline, and never re-sends an original on its own.
@@ -367,7 +367,7 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
       Each photo's own status does not change.
       **Verify:** `npm test`. Live: Feature 008 T6.9 step 6b (a refusal
       at completion is given up, silently) and Phase 5's T5.3.
-- [ ] T3.5 Audit that no screen loads `original_path`: slideshow, review
+- [x] T3.5 Audit that no screen loads `original_path`: slideshow, review
       queue, one-at-a-time, and all library grids stay on
       `storage_path` (design §4). Check `PhotoManager.tsx`,
       `ReviewQueue.tsx` and `Slideshow.tsx` specifically — all three
@@ -391,7 +391,7 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
 
 ## Phase 3 additions — needed on either store (added 2026-11-30)
 
-- [ ] T3.6 **Deleting a photograph deletes its original** (design §1a,
+- [x] T3.6 **Deleting a photograph deletes its original** (design §1a,
       "a gap in both versions"; requirements US-20, last clause). Order:
       original, then display copy, then row, each object confirmed gone
       before the row goes. Bulk delete reports per-photo outcomes, as
@@ -470,7 +470,7 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
 
       **Verify:** `npm test` (record the count), lint and build. Live:
       Feature 008 T6.9 steps 6 and 6a, with the budget open.
-- [ ] T3.7 **An authenticated "is this object gone?" check** that tells
+- [x] T3.7 **An authenticated "is this object gone?" check** that tells
       *no such object*, *denied* and *transport failed* apart, made as
       the owner. The public-endpoint probe cannot see into a private
       bucket or R2. Built here once. The display-copy privacy feature
@@ -501,7 +501,7 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
       probe stays until the privacy flip.
       **Verify:** `npm test`. SQL behaviour: T3P.24-T3P.25. Live:
       Feature 008 T6.9 step 6.
-- [ ] T3.8 **Test fake: storage and RPC** (added 2026-12-01; design
+- [x] T3.8 **Test fake: storage and RPC** (added 2026-12-01; design
       §3c, "Testing"). In `src/test/fakeSupabase.ts`, additively:
       - `rpc(fn, args)`, recorded as a query on `rpc:{fn}`;
       - `storage.from(bucket)` with `remove`, `upload`, `list` and
@@ -517,6 +517,43 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
         second to land rebases onto the first.
       - **Verify:** `npm test`, with the same count as before plus any
         self-tests of the fake.
+> **Client half built, 2026-12-01 (not yet reviewed or merged).**
+> - **Commits:**
+>   - T3.8: `8ba5f69` and `1136f0a`;
+>   - T1.3: `bfd3cf6`;
+>   - T3.3 and T3.4: `69b8518`;
+>   - T3.7: `d75d946`;
+>   - T3.6: `7677bf5`;
+>   - T3P.6: `fe328d8`;
+>   - T3.5 is an audit, so it has no commit.
+> - **Checks:** `npm test` passes 218 of 218 and `npm run test:db` 115 of
+>   115. Lint and build are clean. `test:layout` fails only Feature 010's
+>   45 known event-page rows.
+> - **T3.5's grep** names only allowed files, plus the tests of allowed
+>   files (`deletePhotos.test.ts`, `fakeSupabase.test.ts`). Those count
+>   as allowed. `PhotoManager.tsx`, `ReviewQueue.tsx` and `Slideshow.tsx`
+>   have no match.
+>
+> **Judgement calls, accepted by the planner role on 2026-12-01:**
+> 1. **The originals page lists every reservation with its photo's
+>    status badge**, and does not filter. The status filter in §7 belongs
+>    to the bulk download.
+> 2. **When an existence-check chunk fails with `42501`, the answer is
+>    `denied`; otherwise `unknown`.** Both keep the photo; the reasons
+>    differ.
+> 3. **The orphan sweep skips its confirming second call when the first
+>    returns nothing.**
+> 4. **Reserved names never reach the page payload.** The button reads
+>    `original_path` as the owner when pressed, then mints a 60-second
+>    URL.
+> 5. **Dates show in UTC for now.**
+> 6. **`fakeSupabase.ts` gained `delete` and `like`.** The change is
+>    additive.
+>
+> **Not yet seen in a browser:** the upload page's O1 line and the
+> originals page at 360 px. Both are covered by T3.10's live checks and
+> Feature 008 T6.9.
+
 - [ ] T3.9 **Cold review of the client half** (added 2026-12-01). The
       `reviewer` agent, briefed with design §3b-§3c, requirements US-18
       to US-20, these tasks and the diff of `src/` since the client half
@@ -705,7 +742,7 @@ course (design §1a, "on a paid plan").
       reservation. The name is chosen by the server inside the photo's
       event, and the INSERT policy checks it (T3P.15). "No route
       handler" stands.
-- [ ] T3P.6 Owner download: a short-lived signed URL per original,
+- [x] T3P.6 Owner download: a short-lived signed URL per original,
       minted on an explicit action, and never embedded in a cached page
       (design §6's rule for originals, unchanged).
       *Amended 2026-12-01:* the name comes from `photo_originals`. It
