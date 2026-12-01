@@ -202,3 +202,55 @@ create policy "organizers delete their event originals"
         and e.organizer_id = auth.uid()
     )
   );
+
+-- ---------------------------------------------------------------------
+-- T3P.14 submit_photo_with_original() (design 3b)
+--
+-- Calls public.submit_photo(), unchanged, so every Feature 007 rule runs
+-- by the same code and its refusals reach the caller with the same
+-- messages. Then, in its own exception block so that nothing below can
+-- undo the photo (US-19), it reserves the original's name: only if the
+-- event is Archive and originals_upload_allowed() agrees right now.
+-- Otherwise it returns null: no original for this photo.
+-- ---------------------------------------------------------------------
+
+create or replace function public.submit_photo_with_original(
+  p_event_id uuid,
+  p_storage_path text,
+  p_uploader_name text default null,
+  p_width int default null,
+  p_height int default null
+)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_photo public.photos;
+  v_path  text;
+begin
+  v_photo := public.submit_photo(p_event_id, p_storage_path,
+                                 p_uploader_name, p_width, p_height);
+  begin
+    if exists (select 1 from public.events e
+               where e.id = p_event_id and e.photo_quality = 'archive') then
+      v_path := p_event_id::text || '/' || pg_catalog.gen_random_uuid()::text;
+      insert into public.photo_originals (photo_id, original_path)
+        values (v_photo.id, v_path);
+      if not coalesce(public.originals_upload_allowed(v_path), false) then
+        delete from public.photo_originals where photo_id = v_photo.id;
+        v_path := null;
+      end if;
+    end if;
+  exception when others then
+    v_path := null;
+  end;
+  return v_path;
+end;
+$$;
+
+revoke execute on function public.submit_photo_with_original(uuid, text, text, integer, integer)
+  from public, anon, authenticated;
+grant execute on function public.submit_photo_with_original(uuid, text, text, integer, integer)
+  to anon, authenticated;
