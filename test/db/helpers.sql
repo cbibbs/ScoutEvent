@@ -134,4 +134,37 @@ begin
     values (p_bucket, p_name, jsonb_build_object('size', p_size));
 end $$;
 
+-- Feature 006 (reservations). Inserts a reservation as the superuser for
+-- a photo (named as in t.id, e.g. 'p_shown'), at p_path or, by default,
+-- {that photo's event}/{a fresh uuid}. Returns the name. Dynamic SQL so
+-- this file loads before public.photo_originals exists.
+create or replace function t.reserve(p_photo text, p_path text default null)
+returns text language plpgsql as $$
+declare v_name text;
+begin
+  execute $q$select coalesce($2, p.event_id::text || '/' || gen_random_uuid()::text)
+               from public.photos p where p.id = t.id($1)$q$
+    into v_name using p_photo, p_path;
+  if v_name is null then
+    raise exception 't.reserve: no such photo %', p_photo;
+  end if;
+  execute $q$insert into public.photo_originals (photo_id, original_path)
+               values (t.id($1), $2)$q$ using p_photo, v_name;
+  return v_name;
+end $$;
+
+-- Feature 006 (submission). Calls public.submit_photo_with_original as
+-- whoever is logged in, with a fresh display path in the event's folder,
+-- and returns the result (the reserved name, or null). Dynamic SQL so
+-- this file loads before the function exists.
+create or replace function t.submit_original(p_event text default 'E1')
+returns text language plpgsql as $$
+declare v_name text;
+begin
+  execute $q$select public.submit_photo_with_original($1,
+               $1::text || '/' || gen_random_uuid()::text || '.jpg')$q$
+    into v_name using t.id(p_event);
+  return v_name;
+end $$;
+
 grant execute on all functions in schema t to anon, authenticated;

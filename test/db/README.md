@@ -5,14 +5,15 @@ local Postgres 16, then asserts the access rules per role. It never connects
 to a remote database and removes its cluster, including when a run fails.
 
 - `stubs.sql`: stand-ins for what Supabase provides (roles, `auth`, `storage`,
-  `pgcrypto` in an `extensions` schema). Not Supabase: T2.7 stays a live check.
+  `pgcrypto` in an `extensions` schema, and Supabase's `bucketid_objname` unique
+  index on `storage.objects (bucket_id, name)`). Not Supabase: T2.7 stays a live check.
   Supabase's default privileges on `public` are reproduced (`all` for `anon`,
   `authenticated`, `service_role` on new tables, functions and sequences), so
   the cases exercise the migration's own grants and revokes against the real
   baseline. No per-test grant patching.
 - `helpers.sql`, `fixtures.sql`: the `t` schema (`t.login`, `t.visitor`,
   `t.eq`, `t.throws`..., and for Feature 006 `t.open_originals`, `t.put`,
-  `t.seed_object`) and two events with photos of every status.
+  `t.seed_object`, `t.reserve`, `t.submit_original`) and two events with photos of every status.
 - `cases.sql`: one case per `-- case:` line, each in its own transaction that
   rolls back. A failure prints the case name and the assertion that failed.
 - `run.mjs`: the runner, plus tests that cannot run inside one rolled-back

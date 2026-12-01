@@ -45,6 +45,9 @@ create table storage.objects (
   created_at timestamptz default now(),
   metadata jsonb
 );
+-- Supabase's own index. "One object per name in a bucket" (Feature 006
+-- design 3b) rests on it.
+create unique index bucketid_objname on storage.objects (bucket_id, name);
 alter table storage.buckets enable row level security;
 alter table storage.objects enable row level security;
 
