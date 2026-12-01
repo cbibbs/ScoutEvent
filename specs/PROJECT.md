@@ -469,7 +469,8 @@ this, per the repo's `AGENTS.md`.
 
 Every realtime subscription is paired with a polling fallback, because a
 screen or dashboard may be open for hours and a dropped socket must
-self-heal. Two rules learned the hard way:
+self-heal. Two rules learned the hard way, and a third read from the
+provider's documentation:
 
 - **Counts come from the server, never from arithmetic on payloads.** A
   change arrives twice — once as the local optimistic update, once as
@@ -477,6 +478,22 @@ self-heal. Two rules learned the hard way:
 - **Never silently insert a new row into an already-loaded, paginated
   page**; it misrepresents the pagination bounds. Update what's loaded,
   refresh the count, let the user page to the rest.
+- **A subscriber is not told when a row leaves its view.** Added
+  2026-12-01 (Feature 011 design §1c), **read from the provider's
+  documentation, not yet observed here**. Postgres Changes "authorizes
+  every event against each subscriber", so an update that takes a row
+  out of what the subscriber may read is not sent to it: a signed-out
+  slideshow is never told a photo was rejected or taken off the TV,
+  while the owner's screens are. Separately, RLS is not applied to
+  deletions, but a deletion can be matched to a filter such as
+  `event_id=eq.…` only when the table has replica identity full,
+  which `photos` does not. So filtered subscriptions, the organizer's
+  included, probably receive **no deletions at all**. Consequence:
+  **design every removal around the poll.** It is the only path that
+  reaches every screen, so its interval is the removal bound, and a
+  poll made cheaper must still be able to report that a row has gone
+  (Feature 008 §2b-i). Feature 011 T4.3 observes this; correct this
+  paragraph from what it finds.
 
 ## Organizer screens on phones
 

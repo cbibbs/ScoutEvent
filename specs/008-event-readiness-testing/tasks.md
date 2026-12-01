@@ -576,6 +576,11 @@ in front of them.
         off, the browser in full screen on the slideshow, and the
         owner signed in there the day before. The same laptop for the
         dry run, S1 and S2.
+        **Added 2026-12-01 (Feature 011 P2, provisional):** open the
+        slideshow with "Open TV view" in that same signed-in browser,
+        never a private window or another browser. Signed in, a
+        photograph pulled from the TV leaves it at once; signed out,
+        it can stay up to 30 s (Feature 011 §4b).
       - **The gap** (design §12a-i). Who checks the project on which
         dates, and how to restore it.
       - **Retention and downgrade.** Retrieve, verify, then delete
@@ -806,6 +811,11 @@ verified by the organizer**, not when it is merged. IDs match §15f.
       01-15, cutoff 01-20. Needs T5.10 first.
 - [ ] K3 **[Free] Not built: Pro decided 2026-11-30.** Keep-alive (new small spec; F001 §7's deferred item).
       Live 12-18 if decided by 12-04, else 01-15.
+- [ ] C26 Slideshow steady advance (F011): the TV holds the photograph
+      on screen instead of jumping when photographs are approved,
+      removed or refreshed. **[both] Specced 2026-12-01; live 01-15
+      (target), cutoff 01-20; before the staff weekend whatever Q8
+      decides.** Ticked when F011 T4.3 is done.
 - [ ] K4 Select-all and a larger review page (new spec, design §5b).
       Specced by 12-04. **[Pro] live 01-15; [Free] live 02-26.**
 - [ ] K5 Bounded slideshow poll (new spec, design §2b-i). **[Pro] 01-15;

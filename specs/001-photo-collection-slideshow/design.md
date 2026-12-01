@@ -211,6 +211,23 @@ Supabase client:
 4. Falls back to re-fetching the photo list every 30s if the realtime
    subscription drops, so a screen left running overnight self-heals.
 
+> **Amended by Feature 011 (design §1-§6), 2026-12-01.** Steps 2 and 3
+> no longer describe the screen. Step 3's "advances the displayed
+> index" was the defect: the photo shown was `photos[tick %
+> photos.length]`, so every photo joining or leaving moved the screen
+> to an unrelated one. The screen now holds **which photo it is
+> showing**, by id, and advances to the next one in playing order,
+> which it computes itself from `created_at` and `id` for every row
+> from every source, so step 2's append and step 4's re-fetch can no
+> longer disagree about order. A change to the list never moves the
+> screen, except that a photo leaving while on screen is cut at once
+> to the one that would have followed it. Two corrections to step 4:
+> the re-fetch runs every 30s whether or not realtime is healthy
+> (Feature 008 §2b-i); and for a signed-out screen it is the **only**
+> way a removal arrives, because realtime does not send a screen the
+> change that takes a row out of its view (Feature 011 §1c, inferred
+> from the provider's documentation, not yet observed).
+
 > **Note for the private-bucket change (Feature 006 §6).** Step 1's
 > photo list becomes a list of objects that must be *signed* before they
 > can be shown, and this screen is the hard case: it runs unattended for

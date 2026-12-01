@@ -59,6 +59,19 @@ in the slideshow, without ever deleting anything I might want later.
   both approved and currently marked as in the slideshow; removing a
   photo from the slideshow SHALL take effect there without a page
   reload, consistent with US-5's realtime behavior.
+  - **Clarified by Feature 011 (US-51, design §1c, §4), 2026-12-01.**
+    "Without a page reload" holds on every screen; "consistent with
+    US-5's realtime behavior" does not. Realtime does not send a
+    screen the change that takes a row out of its view, so a
+    signed-out screen (a guest's phone, or a TV in a private window)
+    learns of a removal from its 30-second background refresh, not
+    live. A screen in the owner's signed-in browser, which the course
+    TV is, does learn live. *Inferred from the provider's
+    documentation; Feature 011 T4.3 observes it.* Either way, once a
+    screen knows, a removed photo that is on screen is cut at once,
+    and a refresh already under way cannot bring it back (Feature 011
+    US-51). The open-tab path was left unverified by this feature's
+    T5.1 and has not been checked since.
 
 ## Out of scope (this feature)
 

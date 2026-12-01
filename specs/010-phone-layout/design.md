@@ -726,6 +726,29 @@ scenario.
   claim that the desktop panel "matches what's coming up next on the
   TV" has the same limit: it shows playing order, not position.)
 
+> **Amended by Feature 011 (plan item C26), 2026-12-01.** The third
+> bullet's jumping is fixed there: the TV holds the photo on screen by
+> identity, and no approval, removal elsewhere or refresh changes it
+> (Feature 011 US-50). A newly approved photo is first shown when the
+> rotation reaches its place in upload order, within one pass (Feature
+> 011 US-52, provisional P1). That is the same bound as "typically
+> within one loop" above, now predictable rather than random, so the
+> sizing of 18 below still holds. The fourth bullet stays true and
+> becomes a rule: a photo taken off the TV while on screen is cut at
+> once to the photo that would have followed it, and a refresh already
+> under way can no longer bring it back (Feature 011 US-51).
+> **Correction to "dropped from the list at once over realtime":** that
+> holds only for a screen signed in as the owner or a co-approver, as
+> the course laptop is. Realtime does not send a signed-out screen the
+> change that takes a photo out of its view, and probably sends no
+> deletions at all, so such a screen learns from the 30-second refresh
+> (Feature 011 §1c, inferred from the provider's documentation and to
+> be observed at Feature 011 T4.3). Deletion reaches even the signed-in
+> TV only by the refresh. If Feature 011's P1 is overturned (a new
+> photo shown about 90 s after approval), a mistaken approval reaches
+> the TV in about 90 s rather than somewhere in the next pass; the
+> newest-first list still finds it.
+
 **Why newest uploaded first finds the photo that just went up.** Every
 review path walks pending photos oldest first: the review screen and
 the Needs review grid both do (Feature 009 §7a). So photos are approved

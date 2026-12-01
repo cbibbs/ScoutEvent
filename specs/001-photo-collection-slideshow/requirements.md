@@ -136,6 +136,17 @@ running on a screen at the event without touching it.
   within a stated time, and a viewer must see recent activity within a
   few minutes. Feature 008 §7 holds the shape of the fix and the
   tension it has with egress; the behaviour has **not** changed yet.
+  **Amended by Feature 011 (US-50 to US-52), 2026-12-01.** Including a
+  new photo no longer moves the screen: before this, every photo
+  joining or leaving made the screen jump to an unrelated photo,
+  because the photo shown was computed from a count. The screen now
+  holds the photo it is showing and advances from it. The bound the
+  paragraph above asks for is stated in Feature 011 US-52: a new photo
+  is shown when the rotation reaches its place in upload order, within
+  one pass. *Provisional (Feature 011 P1) until the organizer
+  confirms.* Where a viewer **starts** is unchanged, so the other half
+  of that bound (recent activity within minutes of opening) is still
+  Feature 008's W3.
 - IF an event has zero approved photos, THE SYSTEM SHALL show a
   waiting/empty state instead of a blank screen.
 - THE SYSTEM SHALL let the organizer configure the slideshow's

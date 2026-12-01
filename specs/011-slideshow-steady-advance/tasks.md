@@ -1,0 +1,209 @@
+# Tasks: Slideshow Steady Advance
+
+Ordered. Each task names the requirement and design section it
+implements and says how it is verified. A box is ticked `[x]` only when
+the work is done **and exercised**, per `specs/CONSTITUTION.md`; a task
+that is built but unverified says so in its own text instead.
+
+**Schedule (design §11; Feature 008 §15f, C26).** Specced 2026-12-01.
+P1-P3 answered by Fri 12-04. Live by **Fri 2027-01-15** (target),
+cutoff Wed 01-20, and in any case **before the staff weekend**, whatever
+Q8 decides. Most likely built 01-04 to 01-15; start by Fri 01-08. It
+can start earlier if a lane frees: nothing else in flight touches
+`Slideshow.tsx`. **K5 (bounded refresh) must come after this**, not
+before (design §5c).
+
+**How verification works here.** Phase 1 is test-first: the reducer's
+tests are written before its behaviour and seen failing, as Feature 009
+Phase 1 did for `src/lib/review/`. They run under `npm test`, need no
+sign-in and never touch the network. Phase 2's wiring is checked by
+lint, build and a cold review, then once on the live project (T4.3,
+P3). The browser check (T5.1) follows when Feature 010's harness
+exists.
+
+**Before writing code**, read the relevant guide in
+`node_modules/next/dist/docs/` (`AGENTS.md`) and `PROJECT.md`'s
+framework specifics (React Compiler rules).
+
+**Provisional defaults.** Tasks that implement one name it (P1-P3,
+design §10). Only **P1** blocks code: if T0.1 overturns it, the spec
+changes before T1.1.
+
+## Phase 0 — Before code
+
+- [ ] T0.1 **Put design §10's three questions to the organizer** (P1-P3)
+      and record each answer, with the date, in §10's Status column.
+      Then each requirements.md criterion naming a default in brackets
+      is left as decided or rewritten.
+      **If P1 is overturned:** make design §3c the rule in §3a, specify
+      its state in §8a and its cases in §9a, rewrite US-52, make the
+      extra amendments design §12 lists for that case, all before T1.1.
+      T6.1 below then runs straight after T1.6, before Phase 2.
+      **If P2 is declined**, change US-51's P2 criterion, design §4b and
+      the T6.4 line in Feature 008's tasks to say the TV may take up to
+      30 s. **If P3 is
+      declined**, T4.3 shrinks to deploying, and design §1c stays
+      inferred until the dry run (Feature 008 §12c, D6).
+      Not code.
+
+## Phase 1 — The rotation, test-first (US-50 to US-53; design §2-§8a, §9a)
+
+- [ ] T1.1 **Skeleton and the whole test file.** Create
+      `src/lib/slideshow/rotation.ts` exporting design §8a's types and
+      functions, every body throwing "not implemented", and
+      `src/lib/slideshow/rotation.test.ts` with **every case in design
+      §9a**, the seeded property test included. Fixture rows are
+      made-up ids and timestamps; no photographs.
+      **Verify:** `npm test` runs; every new case fails, and fails on
+      "not implemented", not on a type or import error; every existing
+      test still passes. Record both counts here.
+- [ ] T1.2 **`comparePlayingOrder` and `actionFromChange`** (design §2,
+      §8a). Normalise before parsing (space to `T`, `±HH` to `±HH:00`,
+      fraction cut to three digits); an unparseable value sorts last;
+      ties by id.
+      **Verify:** the playing-order and `actionFromChange` cases in
+      `npm test` pass.
+- [ ] T1.3 **`initRotation`, `advance`, `currentPhoto`** (design §2, §6,
+      §8a). `advance` returns **the same state object** when there is
+      nothing to change (empty; one photo), so React does not re-render.
+      **Verify:** the advance cases pass, including the identity checks
+      (`toBe`, not `toEqual`).
+- [ ] T1.4 **`upsert` and `remove`** (design §3a, §4a, §5a, §6, §8a):
+      insertion at the photo's place; the cut to the next photo after
+      the departed one's place; `fresh` set by a cut and by a first
+      photo into an empty screen, and by nothing else.
+      **Verify:** the join, another-leaves, current-leaves and bulk
+      cases pass for the live-update path.
+- [ ] T1.5 **`refreshStarted` and `refreshed`** (design §4c, §5b, §8a),
+      with live changes since the request winning for their ids, and
+      the bulk-removal equivalence with T1.4's path.
+      **Verify:** the refresh, update, bulk and no-resurrection cases
+      pass.
+- [ ] T1.6 **The property holds** (US-53, second criterion; design
+      §9a): the seeded run of at least 2,000 actions passes.
+      **Verify:** `npm test` all green and `npm run lint` clean. Record
+      the seed, the number of actions and the total test count.
+
+## Phase 2 — Wiring (design §8b)
+
+- [ ] T2.1 **`Slideshow.tsx` uses the reducer.** Replace `photos` and
+      `tick` with `useReducer(rotationReducer, initialPhotos,
+      initRotation)`; render `currentPhoto(rotation)` with
+      `<img key={current.id}>` kept; the auto-advance interval
+      dispatches `advance` in place of `setTick` and keeps its
+      upload-window re-check unchanged (Feature 005 §2); the photos
+      channel dispatches `actionFromChange(payload, eventId)` when not
+      null. Rewrite the comments that describe `tick` and appending.
+      **Verify:** `npm run lint` (React Compiler rules) and
+      `npm run build` pass, and `npm test` stays green. In the diff:
+      no `tick`, no `% photos.length`, no `setPhotos`; the interval
+      effect's dependencies are `intervalSeconds` (and at most the
+      stable `dispatch`); the event-row channel and the QR are
+      untouched. Record each.
+- [ ] T2.2 **The refresh goes through the reducer** (design §4c, §8b).
+      A ref marks a refresh in flight; the interval callback returns at
+      once while it is set; otherwise it sets it, dispatches
+      `refreshStarted`, and clears it in a `finally`. A photos answer
+      with data dispatches `refreshed`. The event and count halves are
+      unchanged.
+      **Verify:** lint and build pass; in the diff, the ref is written
+      only inside callbacks, and a failed photos query dispatches
+      nothing. Record each.
+
+## Phase 3 — Records
+
+- [x] **Amendments, made while writing this feature** (design §12),
+      listed so they can be checked rather than as work outstanding:
+      Feature 001 requirements US-5 and design §6; Feature 002
+      requirements US-9; Feature 008 requirements US-28, design §2b-i,
+      §7, §12c, §15e, §15f and §15g, and tasks T6.4 and the build-items
+      list; Feature 010 design §6; `PROJECT.md`, Realtime.
+- [ ] T3.1 **Settle design §1c from T4.3's observation.** If the
+      signed-in TV dropped a pulled photo at once and the signed-out
+      phone within ~30 s, replace "inferred" with "observed" and the
+      date in design §1c and in `PROJECT.md`'s Realtime bullet. If not,
+      correct §1c's table, the `PROJECT.md` bullet, the Feature 010 §6
+      amendment and the Feature 002 US-9 note to what was seen, and
+      re-check P2. Not code.
+
+## Phase 4 — Verify and ship
+
+- [ ] T4.1 **Everything green:** `npm run lint`, `npm run build`,
+      `npm test`. Record the counts. A case that cannot pass is a spec
+      problem: stop and fix the spec, do not loosen the assertion.
+- [ ] T4.2 **Cold review**, by the `reviewer` agent, of the diff against
+      this spec, briefed with the spec and the diff and **not** the
+      implementer's account (`CLAUDE.md`). Record each round's findings
+      and fixes here.
+- [ ] T4.3 **Deploy, then the owner's five-minute check** (P3; design
+      §9c). Push to `main`; confirm a Production deployment reached a
+      terminal state and the live site serves it (`PROJECT.md`, deploy
+      order). Then, in the same sitting as Feature 010's T5.3, on an
+      event with moderation on and at least six photos in the
+      slideshow, interval 5 s:
+      - **TV:** the laptop, owner signed in, the TV view opened with
+        "Open TV view" from that browser (P2).
+      - **Signed-out screen:** a private window on a phone, on the
+        event's slideshow URL.
+      1. Upload a photo and approve it while watching both screens.
+         Neither changes photo at the moment of approval. Note when the
+         new photo first appears on the TV.
+      2. When a known photo is on both screens, take it off the TV.
+         Record the seconds until it left the TV, and until it left the
+         phone (expected: at once; within ~30 s). On each, the next
+         photo is the one after it in the event page's desktop
+         Slideshow order.
+      3. The same with Reject on a photo that is on screen.
+      4. One minute with no changes: every photo keeps its time, and
+         nothing jumps when the refresh lands.
+      5. *Optional:* delete a junk photo while it is on the TV.
+         Expected: it leaves within ~30 s on both screens (design §1c).
+      Record the devices and browsers, each step's result, and which
+      path delivered each removal on each screen; then do T3.1. A jump,
+      or a pulled photo lingering on the signed-in TV, goes back to the
+      spec, not to a quiet fix.
+      Target: live by **2027-01-15**, before the staff weekend.
+- [ ] T4.4 **Hand to the dry run** (Feature 008 §12c, D6): ask the
+      coordinator to have the TV opened from the owner's signed-in
+      browser (P2), and to note any jump when photos are approved and
+      how quickly a pulled photo leaves the TV. A message, not code.
+
+## Phase 5 — Follow-on, not on C26's critical path
+
+- [ ] T5.1 **Browser check of the wiring** (design §9b), once Feature
+      010 T1.1-T1.2 (the layout harness and its network fake) exist. If
+      they exist before T2.1, do this inside this change. A fixture page
+      `src/app/fixtures/slideshow/page.fixture.tsx` renders `Slideshow`
+      from synthetic rows and images; the fake gains
+      `rpc/event_photo_count` and rows the test can change between
+      refreshes; time is driven with `page.clock`. Steps: a photo joins,
+      another leaves, the same rows return reordered, the current photo
+      leaves. Interval and list sizes are chosen so that the pre-C26
+      `Slideshow.tsx` (as at `74f011a`) shows a different photo after
+      the first refresh.
+      **Verify:** the scenario fails against the pre-C26 component and
+      passes against the new one under `npm run test:layout`. Record
+      both.
+
+## Conditional — only if T0.1 overturns P1
+
+- [ ] T6.1 **Hold, then show ahead of the rotation** (design §3c, as
+      amended at T0.1), test-first, after T1.6: a photo that joins is
+      not shown before its hold ends; is shown at the first advance
+      after; comes up again at its place; a held photo that leaves is
+      never shown; a cut from an out-of-order photo continues the walk;
+      the property test is extended to the new state.
+      **Verify:** `npm test` green, the new cases seen failing first.
+      Adds about a day (design §11).
+
+## Handed on, not done here
+
+- **Feature 008 K5** (bounded refresh) inherits design §5c: a
+  signed-out screen must still learn of removals. Recorded in Feature
+  008 §2b-i.
+- **Feature 008 W3** (where a screen starts) may choose the starting
+  photo by the clock, but must advance by identity. Recorded in Feature
+  008 §7.
+- **Faster removal on signed-out screens**, **preloading the next
+  photo**, and **a deleted photo shown before the screen learns of it**
+  (design §13).

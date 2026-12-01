@@ -235,9 +235,22 @@ attending, not only its opening hours.
   photographs "in the rotation" and "shown this century" have come
   apart, and the requirement no longer means what it was written to
   mean. **This amends Feature 001 US-5.**
+  **Bound stated by Feature 011 (US-52), 2026-12-01:** a photograph
+  approved while a screen runs is shown when the rotation reaches its
+  place in upload order, **within one pass**: about 38 minutes at 450
+  photographs and the default 5 s, ~62 at 750, ~92 at 1,100. Before
+  that, the screen jumped to an unrelated photograph on every approval,
+  which made the time random within the same bound. *Provisional
+  (Feature 011 P1)*; the main alternative is about 90 seconds after
+  approval, ahead of the rotation (Feature 011 design §3c).
 - THE PROJECT SHALL state the bound it is choosing and the trade it
   implies, since showing recent photographs more often necessarily
   means showing older ones less.
+  **Stated by Feature 011 (US-52), 2026-12-01:** under its default,
+  nothing is pushed ahead of the rotation, so older photographs are not
+  shown less and no photograph is shown twice in a pass; recency comes
+  from keeping the pass short (day-3 curation, §7), not from
+  reordering it.
 - WHERE the set of photographs the screen actually plays differs from
   the set an organizer has placed in the slideshow, THE SYSTEM SHALL
   not present the two as identical to the organizer. **This touches
