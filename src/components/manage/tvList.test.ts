@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+import type { Photo } from "@/lib/supabase/types";
+import {
+  canAct,
+  canRefresh,
+  initTiles,
+  liveCount,
+  markBusy,
+  reconcileDeleted,
+  reconcileRows,
+  replaceTiles,
+  settle,
+} from "./tvList";
+
+const photo = (id: string, over: Partial<Photo> = {}): Photo =>
+  ({
+    id,
+    event_id: "e1",
+    status: "approved",
+    in_slideshow: true,
+    created_at: "2026-11-30T10:00:00+00:00",
+    ...over,
+  }) as Photo;
+
+const ids = (t: { photo: Photo }[]) => t.map((x) => x.photo.id);
+const states = (t: { state: string }[]) => t.map((x) => x.state);
+const three = () => initTiles([photo("c"), photo("b"), photo("a")]);
+
+describe("initTiles", () => {
+  it("keeps the order it is given (newest first) and starts every tile live", () => {
+    const t = three();
+    expect(ids(t)).toEqual(["c", "b", "a"]);
+    expect(states(t)).toEqual(["live", "live", "live"]);
+  });
+});
+
+describe("markBusy and settle", () => {
+  it("a tile in flight is busy; the others are untouched", () => {
+    expect(states(markBusy(three(), "b"))).toEqual(["live", "busy", "live"]);
+  });
+  it("a successful removal settles to off, in place", () => {
+    const t = settle(markBusy(three(), "b"), "b", "off");
+    expect(states(t)).toEqual(["live", "off", "live"]);
+    expect(ids(t)).toEqual(["c", "b", "a"]);
+  });
+  it("a failed write settles back to live", () => {
+    expect(states(settle(markBusy(three(), "b"), "b", "live"))).toEqual(["live", "live", "live"]);
+  });
+  it("an unknown id changes nothing", () => {
+    const t = three();
+    expect(markBusy(t, "zzz")).toEqual(t);
+    expect(settle(t, "zzz", "off")).toEqual(t);
+  });
+});
+
+describe("reconcileRows (realtime or this organizer's own write)", () => {
+  it("a photo that stops matching the slideshow turns off in place", () => {
+    const t = reconcileRows(three(), [photo("b", { in_slideshow: false })]);
+    expect(states(t)).toEqual(["live", "off", "live"]);
+    expect(ids(t)).toEqual(["c", "b", "a"]);
+  });
+  it("rejected elsewhere also turns it off", () => {
+    const t = reconcileRows(three(), [photo("a", { status: "rejected", in_slideshow: false })]);
+    expect(states(t)).toEqual(["live", "live", "off"]);
+  });
+  it("a row that still matches refreshes the photo and leaves the state alone", () => {
+    const t = reconcileRows(markBusy(three(), "b"), [photo("b", { uploader_name: "Sam" })]);
+    expect(t[1].photo.uploader_name).toBe("Sam");
+    expect(t[1].state).toBe("busy");
+  });
+  it("never inserts: a photo that is not in the list does not appear", () => {
+    const t = reconcileRows(three(), [photo("new")]);
+    expect(ids(t)).toEqual(["c", "b", "a"]);
+  });
+  it("applying the same row twice gives the same list (the realtime echo)", () => {
+    const row = photo("b", { in_slideshow: false });
+    const once = reconcileRows(three(), [row]);
+    const twice = reconcileRows(once, [row]);
+    expect(twice).toEqual(once);
+  });
+  it("an off tile stays off if the photo is put back; only a refresh brings it back", () => {
+    const off = reconcileRows(three(), [photo("b", { in_slideshow: false })]);
+    expect(states(reconcileRows(off, [photo("b")]))).toEqual(["live", "off", "live"]);
+  });
+  it("a busy tile whose write is echoed as off becomes off, and settling again is harmless", () => {
+    const t = reconcileRows(markBusy(three(), "b"), [photo("b", { in_slideshow: false })]);
+    expect(t[1].state).toBe("off");
+    expect(states(settle(t, "b", "off"))).toEqual(["live", "off", "live"]);
+  });
+});
+
+describe("reconcileDeleted", () => {
+  it("a deleted photo turns off in place, and doing it twice is harmless", () => {
+    const once = reconcileDeleted(three(), new Set(["c"]));
+    expect(states(once)).toEqual(["off", "live", "live"]);
+    expect(ids(once)).toEqual(["c", "b", "a"]);
+    expect(reconcileDeleted(once, new Set(["c"]))).toEqual(once);
+  });
+});
+
+describe("replaceTiles (refresh)", () => {
+  it("replaces the whole list, all live, in the order given", () => {
+    const before = reconcileRows(three(), [photo("b", { in_slideshow: false })]);
+    const after = replaceTiles([photo("d"), photo("c")]);
+    expect(ids(after)).toEqual(["d", "c"]);
+    expect(states(after)).toEqual(["live", "live"]);
+    expect(ids(before)).toEqual(["c", "b", "a"]);
+  });
+});
+
+describe("canAct and canRefresh", () => {
+  it("only a live tile acts, and never during a refresh", () => {
+    const t = reconcileRows(markBusy(three(), "b"), []);
+    expect(canAct(t, "c", false)).toBe(true);
+    expect(canAct(t, "b", false)).toBe(false); // busy
+    expect(canAct(t, "c", true)).toBe(false); // refreshing
+    expect(canAct(t, "zzz", false)).toBe(false);
+    expect(canAct(settle(t, "b", "off"), "b", false)).toBe(false); // off
+  });
+  it("a refresh waits for a busy tile", () => {
+    expect(canRefresh(three())).toBe(true);
+    expect(canRefresh(markBusy(three(), "a"))).toBe(false);
+    expect(canRefresh(settle(markBusy(three(), "a"), "a", "off"))).toBe(true);
+  });
+});
+
+describe("liveCount", () => {
+  it("counts the tiles that are still on the TV", () => {
+    expect(liveCount(three())).toBe(3);
+    expect(liveCount(markBusy(three(), "a"))).toBe(3);
+    expect(liveCount(settle(three(), "a", "off"))).toBe(2);
+  });
+});
