@@ -11,7 +11,7 @@ function cmp(a: unknown, b: unknown): number {
 }
 
 // Parses `created_at.gt.X,and(created_at.eq.X,id.gt.Y)` style filters.
-function parseOr(expr: string): Pred {
+export function parseOr(expr: string): Pred {
   const terms: string[] = [];
   let depth = 0;
   let cur = "";

@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The layout check's fixture build output (Feature 010).
+    ".next-fixtures/**",
+    "test-results/**",
+    "playwright-report/**",
   ]),
 ]);
 
