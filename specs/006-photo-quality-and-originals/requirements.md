@@ -38,9 +38,16 @@ event is archived properly.
     snapshot size.
   - **Archive** — keeps each guest's original photo exactly as their
     phone took it, for printing, cropping, or editing later.
+  *(Amended 2026-12-01: until Sharp's larger display copy is built,
+  Sharp is shown but cannot be chosen, and is marked "not available
+  yet", because choosing it would change nothing. Feature 008 §3
+  already says not to enable it for the course (design.md §3c).)*
 - THE SYSTEM SHALL tell the organizer, at the point of choosing, roughly
   how many photos each choice fits in the available free storage, since
   that is the real trade being made.
+  *(Amended 2026-12-01: shown as photos per GB. The allowance depends on
+  the plan and on how much space has been set aside for originals, and
+  the settings screen can read neither (design.md §3c).)*
 - WHEN an organizer changes this setting, THE SYSTEM SHALL apply it to
   photos uploaded from then on. It SHALL NOT retroactively change photos
   already uploaded — the quality that was discarded in the guest's
@@ -60,6 +67,15 @@ chosen to keep.
 - IF uploading the original fails, times out, or the guest closes the
   page before it finishes, THE SYSTEM SHALL keep the photo. Losing the
   archive copy SHALL NOT lose the photo or block it from the slideshow.
+- *(Added 2026-12-01.)* IF sending an original fails for a reason that
+  may pass, such as a dropped connection, THE SYSTEM SHALL try again
+  quietly, a small number of times, without showing the guest an error
+  (design.md §3c).
+- *(Added 2026-12-01; provisional until the organizer answers design.md
+  §3c, O1.)* WHILE a guest's originals are still being sent, THE SYSTEM
+  SHALL say so in one quiet line on the guest's page. It SHALL NOT show
+  this as an error, and SHALL NOT change what each photo's own status
+  says.
 - *(Added 2026-12-01.)* THE SYSTEM SHALL accept an original only from
   the guest who submitted that photograph, and only as that
   photograph's original (design.md §3b).
@@ -93,6 +109,11 @@ event.
 - *(Added 2026-11-30.)* WHEN the owner deletes a photograph, THE SYSTEM
   SHALL delete its original as well. Feature 001 US-4's "remove its
   file" covers every copy.
+- *(Added 2026-12-01.)* IF an original arrives after its photograph was
+  deleted, THE SYSTEM SHALL remove it no later than the owner's next
+  deletion in that event. Such an original can arrive up to two hours
+  late, and the run book that treats an event's originals as final
+  waits that out (design.md §3c; Feature 008 T6.9, T7.3).
 - WHEN stored photos approach the free-tier limit, THE SYSTEM SHALL warn
   the organizer plainly, while uploads still work.
 - IF the limit is reached, THE SYSTEM SHALL stop saving new originals

@@ -703,8 +703,88 @@ in front of them.
       8. **By Wed 01-20:** delete every test photograph, confirm in the
          dashboard that the `originals` bucket is empty, delete the
          test event, and **set the budget closed**.
+         *Amended 2026-12-01 (Feature 006 design §3c, Decision 2;
+         T3P.20). The order changes, and there is a wait:*
+         1. delete every test photograph in the app;
+         2. **set the budget closed**;
+         3. **wait at least the lifetime step 6a measured** (2 hours if
+            6a was not run). A signed upload URL minted earlier can land
+            until then, whatever the budget is;
+         4. only then, confirm in the dashboard that the `originals`
+            bucket is empty. Anything still there has no photograph,
+            by construction. Delete it in the dashboard, and record it
+            as a finding with its time and size;
+         5. delete the test event.
       Not covered, and still first met at the dry run: the venue
       network, many phones at once, and staff's own phones.
+      **Added 2026-12-01 (Feature 006 design §3c; T3P.20, T3P.21):
+      two more steps, after step 6, and changed preconditions.** Hosted
+      Storage's behaviour was read from open source, not observed. These
+      steps observe it. Record each answer here, in design A16, and in
+      Feature 006 §3c's "What the design does not depend on".
+      - **Preconditions, added:**
+        - Feature 006's client half is live (its T3.10), including
+          migration `20261202000000`;
+        - Feature 006 T3P.23's block has passed;
+        - the owner's originals page (Feature 006 T3P.6) is live. It
+          shows each original's size and format for step 3, and whether
+          it arrived for step 4.
+      - **The window can open as soon as those are true.** That is
+        targeted for **2026-12-18**, not 01-15. Running this before the
+        holidays leaves early January to fix what it finds.
+      - **6a. The signed upload URL's lifetime, and a late landing after
+        deletion.**
+        1. From a phone, upload one photo to the test event. As soon as
+           it shows "Uploaded ✓", switch the phone to airplane mode,
+           then close the page, so its original is never sent. Confirm
+           the originals page says "Not received" for it. If not,
+           repeat with another photo.
+        2. In the SQL editor, read its reserved name:
+           `select po.original_path from public.photo_originals po join
+           public.photos p on p.id = po.photo_id where p.event_id =
+           '<test event id>' order by po.reserved_at desc limit 1;`
+        3. On a computer, open the browser console on any page of the
+           app. The project URL and the anon key are public, in the
+           page's source. Run:
+           ```js
+           const U = '<project url>', K = '<anon key>', N = '<name>';
+           const r = await fetch(`${U}/storage/v1/object/upload/sign/originals/${N}`,
+             { method: 'POST', headers: { apikey: K, Authorization: `Bearer ${K}` } });
+           const { url } = await r.json();
+           const token = new URL(`${U}/storage/v1${url}`).searchParams.get('token');
+           const { iat, exp } = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+           console.log('lifetime (s):', exp - iat);
+           ```
+           Record the lifetime. 7200 is expected.
+        4. Delete that photograph in the app.
+        5. Send a tiny generated image to the URL. It is not a
+           photograph, so nobody's picture is involved:
+           ```js
+           const blob = await new Promise(res => { const c = document.createElement('canvas'); c.width = c.height = 8; c.toBlob(res, 'image/jpeg'); });
+           const put = await fetch(`${U}/storage/v1${url}`, { method: 'PUT', headers: { 'content-type': 'image/jpeg', 'x-upsert': 'false' }, body: blob });
+           console.log(put.status, await put.text());
+           ```
+           **A 200 confirms T3P.20 on hosted Storage:** an original
+           landed after its photograph was deleted. A refusal means
+           signed uploads are re-checked after all. Record either.
+        6. If it landed, delete any other test photograph in the app.
+           The deletion's sweep should remove the late object. Confirm
+           in the dashboard that it is gone.
+      - **6b. Is a direct upload re-checked when it completes?**
+        1. On a computer, open the test event's guest page. In devtools,
+           throttle the network to "Slow 3G", or to a custom profile
+           with about 400 kbit/s up. Pick one large photo, 8-15 MB.
+        2. Its display copy shows "Uploaded ✓", and a request to
+           `/storage/v1/object/originals/…` is pending in the Network
+           panel. While it is pending, press Stop uploads on the manage
+           page, in another tab or on the phone.
+        3. When the request finishes, record its status and body.
+           **A 4xx about row-level security means completion is
+           re-checked.** A 200 means the policy runs only at the start.
+        4. Resume uploads. Confirm the photograph itself stayed in
+           review (US-19). Confirm that, with a refusal, the guest page
+           shows no error, and that its "full-size copies" line counted
+           down (Feature 006 T3.4).
       **Added 2026-12-01 (Feature 006 design §3b, "The budget").** The
       budget's overshoot is set by uploaders, not the server: uploads
       that passed the check while under budget × 25 MiB. A stranger
@@ -798,6 +878,18 @@ gets set up. Design §15b and §12a-i.
       **then** downgrade if the paid plan was taken. A downgrade is refused
       while usage exceeds free limits, so this order is load-bearing on
       the bill (design §11e).
+      *Amended 2026-12-01 (Feature 006 design §3c, Decision 2; T3P.20).*
+      1. Close the budget **before** T7.2's deletions start.
+      2. Wait at least the signed-upload-URL lifetime T6.9 step 6a
+         measured (2 hours if unmeasured) after the later of: closing
+         the budget, and each event's window closing.
+      3. Only then confirm that the `originals` bucket is empty and
+         storage is under the free ceiling.
+
+      Both windows close weeks before, so normally nothing can arrive.
+      The wait is what makes "empty" final rather than momentary.
+      Anything still in the bucket has no photograph, because T7.2
+      deleted them all. Delete it in the dashboard and record it.
 - [ ] T7.4 **Write up what the event actually cost**, against every
       projection in Phase 5, and update `specs/PROJECT.md`. This is the
       first real data this project has ever had, and the next event's

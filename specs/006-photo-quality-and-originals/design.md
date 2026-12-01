@@ -911,6 +911,12 @@ migration.
 | Budget (finding 3) | the INSERT, then again at attach | the INSERT alone |
 | Size (finding 4) | the caller's argument | read from the object's metadata wherever it is needed (§5); no column |
 
+> **Amended 2026-12-01 (§3c, Decision 1).** From migration
+> `20261202000000`, a reservation lasts **24 hours**, not one. The SQL
+> sketch above and the "Only a recent photo" row show the hour as
+> `20261201000000` wrote it. What the lifetime still bounds, and why the
+> hour was too short for slow venue Wi-Fi, is in §3c.
+
 **A failed reservation never fails the photo.** The reservation runs in
 its own exception block, after `submit_photo()` has returned. Any error
 there returns null and keeps the photo. It is part of the same request,
@@ -995,6 +1001,16 @@ shared (requirements US-19, added 2026-12-01).
     is exact. It would refuse originals during every upload burst, and
     for up to an hour after abandoned uploads, losing the originals the
     course requires.
+
+  > **Amended 2026-12-01 (§3c, Decision 2).** "Uploads that passed the
+  > check" undercounts. A signed upload URL is checked once, when it is
+  > minted, and its upload lands up to the URL's lifetime later (2
+  > hours, per the SDK), whatever the budget is by then. The bound is
+  > now (direct uploads in flight, plus signed URLs minted while under
+  > budget and not yet used) × 25 MiB, still bounded by reservations
+  > and so by photo limits. On Pro the worst case for one event is
+  > ~27 GB, inside 100 GB. The rejected alternative above would now
+  > also hold originals back for 24 hours, not one.
 - **The bucket's settings belong to the migration.** Every run of the
   file resets the `originals` bucket's `file_size_limit` and MIME list
   to the migration's values. It never sets `public` (it refuses to run
@@ -1021,6 +1037,16 @@ A16). The residual is a deleted photograph's original, left behind only
 when the owner deletes a photo during the minute its original is
 arriving. The retention sweep (Feature 008 §8c) empties the folder
 regardless, and T6.9 step 8 checks that the bucket is empty.
+
+> **Superseded 2026-12-01 (§3c, Decision 2; T3P.20).** The residual
+> above is wrong. A signed upload URL lets a crafted client land an
+> original up to two hours after its photo was deleted, not only during
+> the minute it is arriving, and a check of one name cannot see that
+> far ahead. T3.6 therefore no longer checks the name once more.
+> Instead, after every deletion, it sweeps the event's folder for every
+> object that no reservation points at (`orphan_originals()`). §3c
+> restates the residual, and Feature 008 T6.9 step 8 and T7.3 wait out
+> the token before reading the bucket as empty.
 
 ### Deploy order and PostgREST
 
@@ -1080,6 +1106,644 @@ regardless, and T6.9 step 8 checks that the bucket is empty.
 its signing endpoint must sign only a name reserved by the submission,
 in the same way, and its attach step goes too.
 
+## 3c. Uploads that land after their check, and the client half (added 2026-12-01)
+
+Added after the second cold review of the database half (T3P.18). Its
+findings are tasks T3P.20-T3P.23. The reviewer read the open-source
+storage-api and supabase-js, **not hosted Storage**, so every statement
+here about how Storage behaves comes from source and is unverified on
+the hosted service. Feature 008 T6.9 steps 6a and 6b observe it. The
+design is chosen to be correct whichever way they come out (see "What
+the design does not depend on", below).
+
+`20261201000000` is merged, applied and verified live (T3P.19, 38 of
+38), so it is frozen. Every database change below goes in a new
+migration, `20261202000000` (T3P.25).
+
+### What the second review found
+
+When Storage checks the `originals` INSERT policy depends on how the
+bytes are sent:
+
+| Path | Policy checked | When the object is recorded, it is written as | Lifetime |
+|---|---|---|---|
+| Direct upload: `upload()`, one `POST /object/originals/{name}` | when the request starts, and again in the transaction that records the object | the caller's role, so the policy runs again, with the object's real `metadata` | the request |
+| Signed upload URL: `createSignedUploadUrl()`, then a `PUT` | once, when the URL is minted | superuser: no check | 2 hours (the SDK's own comment) |
+| Resumable (TUS) | when the upload is created | not read | not read |
+
+Two consequences:
+
+1. **T3P.20.** A guest with a crafted client and a reservation can mint
+   a signed URL while every condition holds, and land the original up
+   to two hours later. That can be after the reservation's lifetime,
+   after the window closes, during a pause, after a switch to Fast,
+   after the budget goes back to 0, and **after the owner has deleted
+   the photo**. §3b's "only when the owner deletes a photo during the
+   minute its original is arriving" was wrong. The bytes stay bounded:
+   each URL needs a reservation, only the photo's submitter holds it,
+   and each object is at most 25 MiB.
+2. **T3P.21.** A direct upload is checked again when it completes,
+   against a reservation that lasted one hour from **submission**. T3.3
+   sends originals one at a time, after every display copy. On slow
+   venue Wi-Fi the last of a large batch is then refused after all its
+   bytes are sent, and T3.4 gives up silently. The course requires
+   originals (Feature 008 US-30).
+
+### Decision 1 (T3P.21): a reservation lasts 24 hours
+
+`20261202000000` replaces `originals_upload_allowed(text)` with the same
+signature and the same body, except that `interval '1 hour'` becomes
+`interval '24 hours'`. `create or replace` keeps the function's OID,
+owner and grants, so the INSERT policy that calls it does not change.
+
+**What the hour protected, and why it no longer needs to be an hour.**
+In §3's attach design, the window was the only thing stopping a caller
+attaching to an old photo. Under §3b the reservation's name is the
+credential: only the submitter's page ever holds it, and deleting the
+photo deletes it. What the lifetime still bounds:
+
+- *How long a submitter can wait before sending the original.*
+  Moderation does not rest on it: a crafted client can swap the picture
+  inside any lifetime (§3b, "What it does not close").
+- *How many reservations one holder of the anon key can have open.*
+  The event's photo limit already bounds this, because each one needs a
+  submitted photo that moderators see.
+- *When the bucket stops changing.* That now comes from the event's
+  window and the budget, both still checked at completion, plus the
+  signed-URL lifetime (Decision 2). The reservation's lifetime no longer
+  sets it.
+
+So the slowest honest guest sets the lifetime. 24 hours covers a large
+batch on a poor network (about 2 hours for 50 originals at
+0.2 Mbit/s), a phone locked mid-queue, and a page left open overnight.
+
+**What still refuses at completion, on purpose.** The event's window
+has closed, uploads are paused, the event is no longer Archive, the
+budget is reached, or the photo was deleted. Each of these is a brake
+the owner or operator pulls. A brake that let in-flight uploads through
+would not mean what it says. For the course this costs little, because
+each event's window closes the day after its session, not during it
+(Feature 008 Q7).
+
+**The client's half of the fix (T3.3, T3.4):**
+
+- originals go oldest reservation first;
+- an original is not started if its reservation is more than 23 hours
+  old by the page's clock (an hour of margin for clock skew);
+- transient failures are retried twice, at the same name (below).
+
+**The incoming size is not relied on.** The same source suggests the
+completion check sees the object's real `metadata.size`, which could
+make the budget nearly exact (Feature 008 A16). It is not adopted for
+the course:
+
+- it changes the INSERT policy's expression and the function's
+  signature, to `originals_upload_allowed(text, jsonb)`. That is the
+  riskiest kind of change to make two weeks before C7;
+- signed-URL uploads skip the completion check entirely, so the budget
+  could not be exact anyway;
+- on Pro the overshoot it would remove is negligible (§3b, "The
+  budget"). On the free plan, T6.9's procedure bounds it.
+
+T6.9 step 6b observes whether completion is re-checked at all. The
+answer goes in A16. Counting the incoming size is a candidate after the
+course.
+
+*Rejected:*
+
+| Alternative | Why not |
+|---|---|
+| Measure the lifetime from when the upload starts | The server cannot see an upload start. The start check runs in a transaction Storage rolls back, so nothing can be recorded there. It would need a new anonymous "starting now" RPC that refreshes `reserved_at`: a second write path, which a name holder could call to extend the reservation indefinitely |
+| Exempt a reserved original from the window, pause and mode at completion | The owner's brakes would leak exactly the uploads in flight when they are pulled. The course's windows close the day after each session, so the only honest guests it helps are the few uploading at the deadline |
+| Signed upload URLs for our own client, so completion is never re-checked | Decision 2 |
+| Interleave originals with display copies, so they start sooner | US-19: a display copy must not wait for an original |
+| Keep the hour and cap how many originals a guest may queue | The course requires originals. A cap throws away exactly what was asked for |
+
+### Decision 2 (T3P.20): our client uploads directly; late arrivals are swept, not prevented
+
+**Our client uses direct uploads only**, `upload(name, file, { upsert:
+false })`. It never uses `createSignedUploadUrl` or `uploadToSignedUrl`,
+and never resumable uploads.
+
+- A direct upload is re-checked at completion. So deleting the photo,
+  pausing, closing the budget and switching to Fast all stop an honest
+  upload still in flight.
+- A signed URL would put our own guests on the unchecked path, for a
+  second request per original.
+- Resumable uploads would help on flaky networks, but bring a new
+  dependency (`tus-js-client`) and completion behaviour nobody here has
+  read.
+
+**A crafted client's late arrival cannot be prevented.**
+
+- The policy sees minting a signed URL exactly as it sees the start of
+  an upload, and the upload itself runs as superuser.
+- Shortening the URL's lifetime is not offered. The installed SDK
+  (2.116) takes only `upsert` in `createSignedUploadUrl`, and no project
+  setting for it has been found.
+
+**So T3.6 sweeps, instead of checking one name once.** After every
+owner deletion, the client asks the database for every object in the
+event's `originals` folder that no reservation points at. It deletes
+those, then asks again to confirm. A reservation exists before its
+object can, and is removed only when its photo is deleted. So **an
+object with no reservation is always an orphan** (§3b). For that
+reason, never delete a reservation by hand. The sweep needs no record
+of which photos were deleted when, and it also catches:
+
+- the original of a photo deleted while its honest upload was in
+  flight, if completion turns out not to be re-checked (T6.9 6b);
+- a late arrival from any earlier deletion in the event;
+- anything a failed deletion stranded.
+
+It is one SQL function, `orphan_originals(p_event_id)` (T3P.25), not a
+client-side listing.
+
+*Rejected:* listing the folder with `storage.list()`, reading the
+event's reservations from `photo_originals`, and diffing them in the
+client. At ~1,100 originals per event that is two list calls and two
+pages of reservations per deletion, about half a megabyte on venue
+Wi-Fi. It also has two ways to delete a legitimate original:
+
+- PostgREST returns at most 1,000 rows without saying so. An unpaged
+  reservation read silently drops some, and their originals look
+  orphaned.
+- A reservation hidden by RLS looks exactly like a missing one. A
+  dropped or wrong SELECT policy would make every original look like an
+  orphan.
+
+The function avoids both. It sees objects and reservations in one
+snapshot, as a role that bypasses RLS on `storage.objects` and owns
+`photo_originals`. It raises, rather than returning nothing, when its
+owner cannot bypass RLS (the same guard as T3P.8). A sweep error never
+fails a deletion. It is logged to the console, and the next deletion
+sweeps again.
+
+**No ordering race can make a live original look orphaned.** A guest's
+object is committed after its reservation was committed. Any snapshot
+that contains the object therefore contains its reservation, unless the
+photo has been deleted.
+
+**The residual, accepted.**
+
+- An object that lands after the last sweep stays until the owner's
+  next deletion in that event, or the retention deletion (Feature 008
+  T7.2).
+- It is readable only by the owner, counts against the budget, and is
+  at most 25 MiB.
+- It needs a crafted client, or an honest upload in flight on a Storage
+  that does not re-check at completion.
+- **Resumable uploads are the unread case.** If a crafted client used
+  one and its completion were not re-checked either, it could land
+  later than a signed URL's 2 hours. Nothing in the course's timeline
+  depends on the shorter figure. T7.3 runs weeks after both windows
+  close, and T6.9's test event has no reason to attract a crafted
+  client. Every later deletion's sweep, and the dashboard check, would
+  still find such an object.
+- Principle 2: a deleted photograph's original can outlive its deletion
+  by that long, and never past the retention window.
+
+**The run book waits out the token.** Before treating the `originals`
+bucket as final (Feature 008 T6.9 step 8, T7.3):
+
+1. close the budget, so no new URL can be minted;
+2. wait at least the signed-URL lifetime T6.9 step 6a measured (2 hours
+   if it was not measured);
+3. read the bucket. Anything left with no photograph is deleted in the
+   dashboard and recorded.
+
+**The budget's overshoot, amended (§3b, "The budget").** Signed URLs
+add a term. An object admitted when its URL was minted lands up to the
+URL's lifetime later, whatever the budget is by then. The bound becomes:
+(direct uploads in flight, plus signed URLs minted while under budget
+and not yet used) × 25 MiB. Each still needs a reservation, so the
+count is still bounded by the remaining photo limits of open Archive
+events.
+
+- On Pro, the worst case for one event is ~1,100 × 25 MiB ≈ 27 GB. With
+  the ~12 GB budget that is inside 100 GB.
+- On the free plan, T6.9's rule of a photo limit just above what is
+  about to be uploaded is what bounds it.
+
+### Decision 3 (T3.7): the existence check is a database function
+
+T3.7 must tell *no such object*, *denied* and *transport failed* apart
+(PROJECT.md, "Where the data lives"). In a private bucket the Storage
+API cannot:
+
+- **Every read runs under the caller's RLS.** An object hidden from the
+  caller answers "not found", exactly as an absent one does. `remove()`
+  already has this ambiguity, and it is why the public probe exists.
+- **The SDK's `exists()` sends a `HEAD` and maps every 400 and 404 to
+  `false`.** Storage answers several authentication failures with 400,
+  and a `HEAD` has no body to tell them apart. An expired session would
+  read as "absent", which is the one answer deletion must never get
+  wrongly.
+
+So the check is `owner_objects_present(p_bucket text, p_names text[])
+returns text[]` (T3P.25): the subset of `p_names` that exist in that
+bucket. It raises `42501` unless every name's first segment is an event
+the caller owns, by identity. It also raises `42501` unless its own
+owner bypasses RLS, because it must never answer "absent" when it could
+not see. Called through the RPC, the three answers are:
+
+- a name not in the result: **no such object**;
+- error `42501`: **denied** (not the owner, or the function cannot see);
+- any other error, including `PGRST202` before the migration applies,
+  or a network failure: **unknown**.
+
+It accepts `photos` as well as `originals`, so the display-copy privacy
+feature (§6) can replace the public probe with it. This feature does
+not: the public probe is verified, and works while the bucket is
+public.
+
+### The migration (T3P.25)
+
+A sketch for the implementer, not the file:
+
+```sql
+-- 20261202000000_originals_lifetime_and_checks.sql
+-- Additive. 20261201000000 is frozen and is not edited.
+
+-- 1. Decision 1: 20261201000000's body, character for character,
+--    except the interval. Restate its revoke and grant exactly.
+create or replace function public.originals_upload_allowed(p_name text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  ... and po.reserved_at > now() - interval '24 hours' ...
+$$;
+
+-- 2. Decision 3.
+create or replace function public.owner_objects_present(p_bucket text, p_names text[])
+returns text[] language plpgsql stable security definer set search_path = '' as $$
+begin
+  if p_bucket is null or p_bucket not in ('photos', 'originals') then
+    raise exception 'unsupported bucket' using errcode = '22023';
+  end if;
+  if coalesce(pg_catalog.cardinality(p_names), 0) > 1000 then
+    raise exception 'too many names' using errcode = '22023';
+  end if;
+  if not coalesce((select r.rolbypassrls or r.rolsuper from pg_catalog.pg_roles r
+                   where r.rolname = current_user), false) then
+    raise exception 'existence check cannot see storage' using errcode = '42501';
+  end if;
+  if exists (select 1 from pg_catalog.unnest(coalesce(p_names, '{}')) n(name)
+             where not exists (select 1 from public.events e
+                               where e.id::text = (storage.foldername(n.name))[1]
+                                 and e.organizer_id = auth.uid())) then
+    raise exception 'not the owner of every named event' using errcode = '42501';
+  end if;
+  return coalesce((select pg_catalog.array_agg(o.name order by o.name)
+                     from storage.objects o
+                    where o.bucket_id = p_bucket and o.name = any (p_names)), '{}');
+end $$;
+
+-- 3. Decision 2.
+create or replace function public.orphan_originals(p_event_id uuid)
+returns text[] language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not coalesce((select r.rolbypassrls or r.rolsuper from pg_catalog.pg_roles r
+                   where r.rolname = current_user), false) then
+    raise exception 'orphan sweep cannot see storage' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.events e
+                 where e.id = p_event_id and e.organizer_id = auth.uid()) then
+    raise exception 'not the owner of this event' using errcode = '42501';
+  end if;
+  return coalesce((select pg_catalog.array_agg(x.name order by x.name) from (
+            select o.name from storage.objects o
+             where o.bucket_id = 'originals'
+               and o.name like p_event_id::text || '/%'
+               and not exists (select 1 from public.photo_originals po
+                               where po.original_path = o.name)
+             order by o.name
+             limit 1000) x), '{}');
+end $$;
+
+-- 2 and 3: revoke execute from public, anon, authenticated;
+--          grant execute to authenticated.
+```
+
+- **Arrays, not `setof`.** PostgREST silently caps a set at 1,000
+  rows.
+- **No reach widens.** An owner can already list their own event's
+  folders in both buckets through the SELECT policies.
+- **Anonymous sessions** (Feature 009's co-approvers) are
+  `authenticated`, and fail the identity check.
+
+### The client: modules and contracts
+
+All new logic lives in pure modules, with Vitest tests beside them, as
+Feature 009 Phase 1 did in `src/lib/review/`. Components only wire them
+up.
+
+| Module | Holds | Task |
+|---|---|---|
+| `src/lib/originals/quality.ts` | reading the mode; the settings patch; the option wording | T1.3 |
+| `src/lib/originals/submit.ts` | which submission to call; the `PGRST202` fallback; checking the returned name | T3.3 |
+| `src/lib/originals/queue.ts` | the originals queue: when to start, which next, retry or give up | T3.3, T3.4 |
+| `src/lib/storage/objectsPresent.ts` | the existence check's three answers | T3.7 |
+| `src/components/manage/deletePhotos.ts` (existing) | the deletion order and the sweep | T3.6 |
+| `src/lib/originals/filename.ts` | the download's filename | T3P.6 |
+
+**Reading the mode (T1.3, T3.3).**
+
+- `readQuality(event)` is `'fast'` unless `event.photo_quality` is
+  exactly one of the three values.
+- `qualityKnown(event)` is whether the property is **present** on the
+  loaded object (`"photo_quality" in event`), not whether it is truthy.
+- `qualityPatch(known, chosen)` returns `{ photo_quality: chosen }`
+  when known, and `{}` otherwise.
+- Sharp behaves as Fast everywhere until Phase 2 is built (T2.1): it
+  compresses to 1600 px and submits through `submit_photo`.
+
+**The settings control (T1.3).** In `EventSettingsForm`, below the
+photo limit, a radio group headed "Photo quality", with these exact
+labels and descriptions:
+
+| Value | Label | Description |
+|---|---|---|
+| `fast` | Fast | Sharp on a normal (1080p) screen. Smallest and quickest for guests to upload. About 1,500 photos per GB. |
+| `sharp` | Sharp | Sharp on a 4K screen, and big enough to print at snapshot size. About 650 photos per GB. Not available yet. |
+| `archive` | Archive | Photos as Fast, plus each guest's original photo exactly as their phone took it, for printing or editing later. Originals are about 4 MB each, about 250 per GB, and are kept only while this site has space set aside for them. Photos upload normally either way. |
+
+- Under the group: "Applies to photos uploaded from now on. Photos
+  already uploaded keep the quality they had."
+- Under Archive's description, a link: "See the originals kept for this
+  event", to `/dashboard/{slug}/originals`, with `prefetch={false}`.
+- **Sharp's radio is disabled.** If an event already reads `sharp`
+  (possible only from SQL), it shows as checked, and the organizer can
+  move off it.
+- **When the column is absent at load**, the group is replaced by the
+  photo-limit field's pattern: "Not available on this event yet — a
+  database update for this feature hasn't been applied. Everything else
+  on this form still saves normally." The save then omits
+  `photo_quality`.
+- Each option's whole row, and the link, are at least 44 px tall.
+  Nothing scrolls sideways at 360 px (PROJECT.md, "Organizer screens on
+  phones").
+- The form makes no request when it renders.
+
+**Submitting (T3.3).** `submitPhoto(db, args, wantsOriginal)`, where
+`db` is `Pick<SupabaseClient<Database>, "rpc">`:
+
+| Situation | Calls | Returns |
+|---|---|---|
+| not Archive | `submit_photo(args)` | its error, or accepted with no name |
+| Archive, success | `submit_photo_with_original(args)` | accepted, with the name if it is a string matching `^{event_id}/[0-9a-f-]{36}$` for this event, otherwise no name |
+| Archive, error `code === "PGRST202"` | then `submit_photo(args)`, once | as "not Archive" |
+| Archive, any other error | nothing more | that error, unchanged. **Never a second submission** |
+
+- `UploadForm` turns a returned error into messages exactly as today.
+  It matches on `message`; only the fallback matches on `code`.
+- It reads the event fresh with `select("*")`, and never names
+  `photo_quality` in a select list.
+- **A reserved name is a write credential.** Never log it, render it,
+  or put it in a URL.
+
+**The originals queue (T3.3, T3.4).** `queue.ts` is a pure state
+machine. It holds jobs `{ key, name, reservedAt, attempts, notBefore }`
+(`reservedAt` is `Date.now()` when the submission returned), and the
+set of display copies in this page that are being prepared, uploaded or
+submitted.
+
+- **Nothing starts while any display copy is busy.** At most one
+  original uploads at a time.
+- The next job is the one with the **earliest `reservedAt`** among
+  those whose `notBefore` has passed. A job waiting for a retry does not
+  hold back a later one that is ready.
+- A job whose reservation is more than **23 hours** old is given up,
+  not started.
+- An original already uploading is not cancelled when the guest picks
+  more photos, because the installed SDK's `upload()` takes no abort
+  signal. A new display copy therefore shares the network with at most
+  one original. Accepted.
+
+`UploadForm` keeps the queue in a ref and pumps it whenever a display
+copy settles, an original settles, a job is added, or a retry timer
+fires. The original is the untouched `File`, sent with `upload(name,
+file, { upsert: false })`. Its content type travels with it.
+
+**Retry and give-up (T3.4).** `classifyUploadError(error)`:
+
+| Error | Outcome |
+|---|---|
+| none | done |
+| `name === "StorageUnknownError"` (no answer came back: offline, dropped, timed out), or anything thrown that is not a Storage error | retry |
+| `StorageApiError` with `status` ≥ 500, or `status` 408 or 429, or `statusCode` "500", "502", "503", "504", "408" or "429" | retry |
+| `code` `ResourceAlreadyExists` or `KeyAlreadyExists`, or `status` 409, or `statusCode` "409" | done. Only this page holds the name, so it was this page's earlier attempt, whose reply was lost |
+| anything else (an RLS refusal, too large, a MIME type the bucket refuses, an invalid session) | give up |
+
+- At most **3 attempts** per original. Wait 30 seconds before the
+  second and 2 minutes before the third, and make each only while the
+  reservation is under 23 hours old.
+- A give-up shows nothing.
+- The photo's own Retry button re-runs only the photo's pipeline: a new
+  display copy, a new submission and a new reservation. It never
+  re-sends an original on its own.
+- *Rejected:* a client copy of the bucket's MIME list. A client rule
+  stricter than the server's loses originals the server would accept
+  (Feature 007's lesson). An unsupported type is sent once and refused.
+
+**What the guest sees (O1, provisional).** Each photo's status is
+exactly as today: "Uploaded ✓" once the photo is done, whatever happens
+to its original. Below the list, and only while at least one original
+is waiting or uploading, there is one quiet line in the soft text
+colour, never an error colour: "Also saving full-size copies for the
+organizer (N left). Leaving this page open helps." It disappears when
+the count reaches 0, including through give-ups. This is the one change
+a guest can see, so it is put to the organizer (O1, below). Until they
+answer, it is built as described, behind one exported constant,
+`SHOW_ORIGINALS_PROGRESS`, in `queue.ts`.
+
+**Deleting (T3.6).** `deletePhotos(supabase, photos)` keeps its
+signature and its existing result fields, so `PhotoManager.tsx` is not
+edited. For each chunk of 50:
+
+1. **Reservations.** `photo_originals`, `select("photo_id,
+   original_path").in("photo_id", ids)`.
+   - Error code `PGRST205` or `42P01`: the table does not exist, so no
+     original can. Carry on as today.
+   - Any other error: keep every photo in the chunk, with the reason
+     "Could not check whether this photo has a full-size original, so
+     the photo was kept. Nothing was lost or changed. Try again." Stop
+     the run.
+2. **Originals**, if the chunk has any: `storage.from("originals")
+   .remove(names)`.
+   - An error: keep the whole chunk, as today's display-copy storage
+     error does, and stop.
+   - Names `remove()` reported are gone. For the rest,
+     `objectsPresent("originals", unreported)`:
+     - not present: gone. An upload that never finished is gone;
+     - present: keep the photo with the "refused" reason below, warn in
+       the console, and stop after this chunk;
+     - denied or unknown: keep the photo, with the reason "Storage did
+       not confirm this photo's full-size original was deleted, so the
+       photo was kept. Try again; if it keeps happening, Storage may be
+       unreachable, so try again later." Stop after this chunk.
+3. **Display copies**, only for photos with no original or an original
+   confirmed gone. Today's logic, unchanged.
+4. **Rows**, only for photos whose display copy is confirmed gone.
+   Today's logic, unchanged.
+5. **After the last chunk, however the run ended, the sweep.** For each
+   distinct `event_id` among the photos:
+   1. call `orphan_originals`;
+   2. `remove()` what it returns, in chunks of 50;
+   3. call `orphan_originals` again. Names returned both times were
+      refused: warn in the console.
+
+   Any error: warn and go on. The sweep never changes `deletedIds` or
+   `failures`. It reports in a new optional result field, `sweep`, for
+   the tests and the console.
+
+The "refused" reason: "Storage refused to delete this photo's
+full-size original, so the photo was kept. This is a setup problem that
+only the site maintainer can fix, so please tell them. In the meantime,
+Reject or Remove from slideshow will still take the photo off the
+screen." Its console diagnostic names `20261201000000`'s owner SELECT
+and DELETE policies on `originals`.
+
+A photo whose original is not confirmed gone keeps its display copy and
+its row, so it stays visible, and a second Delete finishes it. The
+other order would leave a photograph's original with no row to find it
+by (principle 2).
+
+**The owner's originals page (T3P.6).** A server page at
+`/dashboard/[slug]/originals`, in `(site)`, behind the manage page's
+guard: the event's `organizer_id` is the signed-in user, otherwise
+`notFound()`. It reads, as the owner:
+
+- the event's reservations, `like("original_path", "{event_id}/%")`,
+  newest first, with an exact count, the first 100;
+- those photos' status, uploader name, display path and time, 50 ids
+  per query;
+- the event's folder in `originals`, through `storage.list(event_id, {
+  limit: 1000, offset })`, page by page, for each object's size and
+  MIME type. `list()` returns names relative to the folder.
+
+It shows, in order:
+
+1. the moderated-by-proxy line (below);
+2. "N photos were offered an original. M original files are stored, X
+   MB in all.";
+3. a row per reservation: a lazy-loaded display-copy thumbnail, the
+   uploader, the time and a status badge, then either "4.2 MB · JPEG"
+   with a **Download original** button, or "Not received";
+4. beyond 100: "Showing the 100 most recent. The bulk download will
+   include all of them."
+
+Any read error shows "Couldn't load the originals for this event. Try
+again." It never shows a zero in place of an error.
+
+- **The button** is a small client component. Only when pressed, it
+  mints `createSignedUrl(name, 60, { download: filename })` and goes to
+  it with `window.location.assign`. Nothing signed is ever rendered into
+  the page (§6).
+- **The filename** is `{event slug}-{first 8 characters of the photo
+  id}.{ext}`. The extension comes from the stored MIME type:
+  `image/jpeg` gives `jpg`; `png`, `heic`, `heif` and `webp` give
+  themselves; anything else gives no extension.
+- **The moderated-by-proxy line** (requirements US-19): "Reviewers
+  approved the display copies, not these original files. Nothing checks
+  that an original shows the same picture as its display copy, so look
+  at an original before you share it."
+- Rejected and pending photos are listed with their status, and the
+  owner may download any of them. The bulk download filters by status
+  (§7).
+- It is an organizer screen, so PROJECT.md's phone rules apply. Its
+  thumbnails are one more display-copy reader for the privacy feature
+  (§6) to convert.
+
+### Deploy order
+
+Both halves deploy from one push, in either order (PROJECT.md,
+"Migrations and deploy order"). For each call, what happens if its half
+is not there yet:
+
+| Call | If missing | Effect |
+|---|---|---|
+| `events.photo_quality` (column) | absent from `select("*")` | read as Fast. T1.3 shows "not available yet" and leaves it out of the save |
+| `submit_photo_with_original` | `PGRST202` | `submit_photo`, same arguments: a photo with no original |
+| `photo_originals`, in deletion | `PGRST205` or `42P01` | deletion as today |
+| `owner_objects_present` | `PGRST202` | unknown, so the photo is kept. Reached only when a reservation exists, which needs the budget open, which does not happen before T6.9 |
+| `orphan_originals` | `PGRST202` | the sweep is skipped, with a console warning |
+| `originals_upload_allowed` at 24 hours | the old body still live | the hour applies: T3P.21's failure for very slow batches, nothing worse |
+| the originals page | `photo_originals` missing | "Couldn't load the originals" |
+
+### What the design does not depend on
+
+T6.9 steps 6a and 6b observe hosted Storage. Each outcome is already
+handled:
+
+| Observation | If yes | If no |
+|---|---|---|
+| A direct upload is re-checked when it completes | The brakes stop honest uploads in flight. The 24-hour lifetime keeps slow batches inside it | Honest uploads in flight land after a delete or a pause. The sweep removes a deleted photo's one at the next deletion |
+| A signed upload URL lands after its photo is deleted | The sweep removes it at the next deletion, and the run book waits it out | T3P.20 was conservative. Nothing changes |
+| The signed-URL lifetime is 2 hours | The run book waits 2 hours | The run book waits the measured value |
+
+### Testing
+
+- **SQL:** `npm run test:db`, red phase first (T3P.24), as T3P.12 did.
+- **Pure logic:** Vitest, written red first, in `src/**/*.test.ts`,
+  which runs in Node with no DOM. This repo has no component-test
+  harness, and adding one is out of scope. Components stay thin, and
+  their logic lives in the modules above.
+- **Deletion order:** `src/test/fakeSupabase.ts` gains, additively:
+  - `rpc()`, and `storage.from(bucket)` with `remove()`, `upload()`,
+    `list()` and `createSignedUrl()`, all recorded in the same ordered
+    `queries` log and answered from the same result queue;
+  - error objects that can carry `code`, `status`, `statusCode` and
+    `name`.
+
+  Order across tables, buckets and functions can then be asserted
+  directly. Nothing it does today changes.
+- **Wiring** (the form, the queue's pump in `UploadForm`, the page): by
+  the cold reviewer, then live (T3.10 with the budget closed, then
+  Feature 008 T6.9).
+
+### Organizer question
+
+- **O1** (requirements US-19, provisional): show the quiet line "Also
+  saving full-size copies for the organizer (N left). Leaving this page
+  open helps." on the guest page while originals are uploading?
+  *Default: yes.* A page closed early loses its originals, and the
+  capture rate is a course measure (Feature 008 US-30). The cost is one
+  extra line of text on guests' screens. If no, turn the constant off;
+  nothing else changes.
+
+### Overlap with Feature 010
+
+Feature 010 (`specs/010-phone-layout/`) is being built at the same
+time, in the same working tree.
+
+- **No file is edited by both features.**
+  - Feature 006 edits `EventSettingsForm.tsx`, `UploadForm.tsx`,
+    `deletePhotos.ts`, `src/lib/supabase/types.ts` and
+    `src/test/fakeSupabase.ts`. It adds files under
+    `src/lib/originals/`, `src/lib/storage/`, `src/components/originals/`
+    and `src/app/(site)/dashboard/[slug]/originals/`.
+  - It does **not** edit `PhotoManager.tsx`, `ReviewQueue.tsx`, the
+    manage page or `ManageEventView.tsx`, `ShareLinks.tsx`,
+    `src/test/layoutFixtures.ts`, anything under `src/app/fixtures/` or
+    `test/layout/`, `next.config.ts`, `package.json` or the README.
+    That is why the download is a page of its own, and why
+    `deletePhotos` keeps its signature.
+- **One behavioural overlap: `EventSettingsForm`.**
+  - Feature 010 renders it inside `PhoneDisclosure` (its T3.6) and in
+    its manage fixture (its T1.6). That fixture's network fake fails any
+    request to the Supabase host that it does not recognise.
+  - So T1.3's control makes no request on render, its link does not
+    prefetch, and it meets the phone rules itself.
+  - The fixture's event already carries `photo_quality: "fast"`, as of
+    the tree on 2026-12-01. So Feature 010's check renders the real
+    control, and its no-sideways-scroll and Settings rows cover it.
+    Feature 006 does not edit the fixture.
+  - Feature 010's specs find the panel by the exact text "Settings", and
+    by a button whose name starts with "Settings". The control must add
+    neither.
+- **Build order: either feature may land first.** Whichever lands
+  second runs the other's checks before committing: `npm test` always,
+  and `npm run test:layout` once Feature 010 T1.1 exists.
+
 ## 4. Where originals must never be used
 
 State this as a rule because it is easy to violate by accident later:
@@ -1087,7 +1751,11 @@ the slideshow, the review queue, the one-at-a-time view, and all library
 grids load `storage_path`. Only an explicit download action loads
 `original_path`. *(On Pro, amended 2026-12-01: only an explicit
 download, and deletion (T3.6), may read `photo_originals` or the
-`originals` bucket, §3b.)* A future thumbnail (Feature 004 design §5, deferred)
+`originals` bucket, §3b.)* *(Amended again 2026-12-01, §3c: the
+explicit download lives on the owner's originals page, which also
+lists the folder for sizes and types and shows display-copy
+thumbnails, never originals. The guest's upload form writes to the
+bucket and reads nothing. Nothing else in `src/` names either.)* A future thumbnail (Feature 004 design §5, deferred)
 would sit below the display copy, giving a ladder of thumb → display →
 original, with each screen using the smallest that will do.
 
@@ -1295,6 +1963,15 @@ owns these:
   public probe safe today. See `PROJECT.md`, "Where the data lives",
   which records the coupling, and the banner comment on `probeObject`
   in `src/components/manage/deletePhotos.ts`.
+
+  > **Amended 2026-12-01 (§3c, Decision 3).** Neither Storage route
+  > above can make that distinction in a private bucket. Every read
+  > runs under the caller's RLS, so a hidden object answers "not found"
+  > just as an absent one does. And `exists()` maps every 400 to
+  > "absent", including Storage's 400 for an expired session. The check
+  > is therefore a database function, `owner_objects_present(bucket,
+  > names)`, built in this feature for `originals` (T3.7) and accepting
+  > `photos` too. The flip should switch the display-copy probe to it.
 - **The owner SELECT policy added on 2026-10-05 sits *beside* this
   feature's mirrored policy; it is not a draft of it.** Migration
   `20261005000000` added SELECT on `storage.objects` for
@@ -1333,3 +2010,18 @@ Originals are only worth storing if they can be retrieved. The bulk
 download deferred since Feature 001 §7 is what makes this feature pay
 off, and it is the natural consumer of `original_path`. Not in scope
 here, but these two should be scheduled as a pair.
+
+> **Added 2026-12-01 (§3b, §3c; T3P.22), for the bulk download's spec
+> (Feature 008 W1):**
+> - **Filter by the photo's status, and default to `approved`.** An
+>   original can arrive up to 24 hours after submission, so a photo
+>   rejected in that time can still have one. Pending and rejected
+>   originals are left out unless the owner asks for them.
+> - **The name is in `photo_originals`.** A name with no object means
+>   the upload never finished. Name each file from its stored MIME type,
+>   as T3P.6 does (`src/lib/originals/filename.ts`).
+> - **Say "moderated by proxy" before the archive is shared**, in the
+>   words the originals page uses (§3c; requirements US-19).
+> - **Do not read the bucket as final** until the budget is closed and
+>   the signed-URL lifetime has passed (§3c, Decision 2). Anything
+>   counted earlier can still change.

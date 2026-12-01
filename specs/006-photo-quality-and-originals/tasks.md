@@ -50,7 +50,11 @@ tolerance, and no screen loading an original); and the new **T3.6/T3.7**
 (deleting an original, and the authenticated existence check that
 needs). *(Amended 2026-12-01: on Pro there is no attach function. T3.1
 is replaced by T3P.13-T3P.15, which reserve the original at submission
-(design §3b).)* Phase 2 (Sharp) is **not** needed. Archive's display copy stays
+(design §3b).)* *(Amended again 2026-12-01, after the second cold
+review: the client half also needs a second migration,
+`20261202000000` (T3P.24-T3P.27), and the owner's originals page
+(T3P.6). The build order is in Phase 3P's "Client half" block, and the
+design is §3c.)* Phase 2 (Sharp) is **not** needed. Archive's display copy stays
 1600 px, and Feature 008 §3 still says not to enable Sharp. Dates are
 in Feature 008 §15f (C7, C8, C8F). There is no backlog of existing
 photographs to migrate: the organizer confirmed none were taken at the
@@ -135,11 +139,44 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
         setting, Feature 007's bug again.
       Test both with a component or unit test. "Absent" here means the
       property is missing, not `null`.
+      **Amended 2026-12-01 (design §3c, "Reading the mode" and "The
+      settings control"). Ready to build, test-first.**
+      - **Logic** in `src/lib/originals/quality.ts`: `readQuality`,
+        `qualityKnown`, `qualityPatch`, and the three options' labels and
+        descriptions as data, word for word from §3c's table. Write
+        `quality.test.ts` first and record the red count. Cases:
+        - a missing property reads as `fast`, and as unknown;
+        - `null`, `""` and `"ultra"` read as `fast`, and as known;
+        - each valid value reads back as itself;
+        - the patch is `{}` when unknown, and `{ photo_quality: v }`
+          when known, for each value;
+        - Sharp is marked unavailable; Fast and Archive are not.
+      - **"Component or unit test" above means unit tests of these
+        helpers.** Vitest runs `src/**/*.test.ts` in Node with no DOM,
+        and this repo has no component-test harness. Adding one is out
+        of scope.
+      - **The control** in `EventSettingsForm.tsx`: §3c's radio group,
+        the line under it, the "not available yet" text when the column
+        is absent, Sharp disabled, and the link to T3P.6's page with
+        `prefetch={false}`. The form spreads `qualityPatch(...)` into
+        its update, as it does for `photo_limit` today.
+      - **Feature 010 overlap** (§3c): this form is rendered in Feature
+        010's layout check. It must make no request on render, every
+        option row and the link must be at least 44 px tall, and nothing
+        may scroll sideways at 360 px. Do not edit Feature 010's
+        fixtures.
+      - **Verify:** `npm test` (record the count), `npm run lint`,
+        `npm run build`, and `npm run test:layout` if Feature 010 T1.1
+        has landed. Live, in T3.10: the owner switches a test event to
+        Archive and back, and every other setting still saves.
 
 ## Phase 2 — Display sizing (US-18)
 
 - [ ] T2.1 `UploadForm` reads the event's mode and compresses to 1600px
       or 2560px accordingly; record `display_bytes` (design §1, §2).
+      *Note 2026-12-01:* until this is built, Sharp behaves as Fast and
+      the settings control shows it as "not available yet" (design §3c;
+      T1.3). This task enables it there.
 - [ ] T2.2 Confirm the mode change applies only to new uploads and
       nothing retroactively rewrites existing photos (US-18).
 - [ ] T2.3 **Determine the storage origin's cache-control rule, and
@@ -250,6 +287,50 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
          success.
       Unit-test the decision logic (mode, error code, queue order)
       without a network.
+      **Amended again 2026-12-01, after the second cold review (design
+      §3c, "Submitting" and "The originals queue"). Ready to build,
+      test-first.** Steps 1-7 stand, with these changes:
+      - **Step 5 uploads directly**: `upload(name, file, { upsert:
+        false })` on `originals`. Never use `createSignedUploadUrl`,
+        `uploadToSignedUrl` or resumable uploads (Decision 2).
+      - **Step 6 is oldest reservation first.** A job whose reservation
+        is over 23 hours old is given up, not started.
+      - **Step 7's "already exists" is decided by T3.4's
+        classification.**
+      - **Never log, render or put a reserved name in a URL.** It is a
+        write credential.
+
+      The work:
+      - **`src/lib/originals/submit.ts`**: `submitPhoto(db, args,
+        wantsOriginal)`, per §3c's table. Write `submit.test.ts` first,
+        with a fake `rpc`, and record the red count. Cases:
+        - not Archive calls only `submit_photo`;
+        - Archive success returns the name;
+        - a name of the wrong shape, or in another event's folder, or
+          `null`, returns no name and the photo is still accepted;
+        - `PGRST202` calls `submit_photo` exactly once, with identical
+          arguments;
+        - any other error (including one whose message is "event photo
+          limit reached") makes no second call, and returns that error
+          unchanged.
+      - **`src/lib/originals/queue.ts`**: the queue (§3c). Write
+        `queue.test.ts` first. Cases:
+        - nothing starts while a display copy is busy, including one
+          that becomes busy after a job was queued;
+        - only one runs at a time;
+        - the earliest reservation goes first;
+        - a job waiting for its retry does not hold back a later job
+          that is ready;
+        - a job over 23 hours old is given up;
+        - the count of jobs left, which drives O1's line.
+      - **`UploadForm.tsx`**: the fresh read becomes `select("*")`, the
+        mode is `readQuality`, and Archive means `wantsOriginal`. The
+        queue lives in a ref and is pumped on every settle, every add
+        and every timer. Each display copy marks itself busy from the
+        moment its file is picked until it reaches done or error.
+      - **Verify:** `npm test` (record the count), lint and build. Live:
+        T3.10 with the budget closed, then Feature 008 T6.9 with it
+        open.
 - [ ] T3.4 Archive-copy failure is non-fatal and non-alarming — the
       photo stays, the guest is not shown an error for it (US-19).
       *Amended 2026-12-01:* the photo's retry button re-runs only the
@@ -257,6 +338,56 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
       The original may be retried once, quietly, at the same name while
       its reservation is under an hour old. After that it is given up
       without a message.
+      **Amended again 2026-12-01 (design §3c, "Retry and give-up";
+      T3P.21).** "Retried once ... under an hour old" is replaced:
+      - **At most 3 attempts**, waiting 30 seconds and then 2 minutes,
+        each made only while the reservation is under 23 hours old;
+      - **only for failures that may pass**, using
+        `classifyUploadError` in `queue.ts` and §3c's table: done,
+        retry, or give up. "Already exists" counts as done;
+      - **a give-up shows nothing.**
+
+      Write the classification and retry cases in `queue.test.ts`
+      first:
+      - a `StorageUnknownError`, and a plain thrown `TypeError`, are
+        retried;
+      - `status` 503, and `statusCode` "504" with `status` 400, are
+        retried;
+      - `ResourceAlreadyExists`, `KeyAlreadyExists` and 409 are done;
+      - an RLS refusal (403, "new row violates row-level security
+        policy"), 413, an invalid MIME type and an invalid JWT are given
+        up;
+      - the third failure is given up whatever its kind;
+      - a retry due after the 23-hour mark is given up.
+
+      **The guest's line (O1, provisional; requirements US-19):**
+      "Also saving full-size copies for the organizer (N left). Leaving
+      this page open helps." It is shown only while N > 0, in the soft
+      text colour, below the list, behind `SHOW_ORIGINALS_PROGRESS`.
+      Each photo's own status does not change.
+      **Verify:** `npm test`. Live: Feature 008 T6.9 step 6b (a refusal
+      at completion is given up, silently) and Phase 5's T5.3.
+- [ ] T3.5 Audit that no screen loads `original_path`: slideshow, review
+      queue, one-at-a-time, and all library grids stay on
+      `storage_path` (design §4). Check `PhotoManager.tsx`,
+      `ReviewQueue.tsx` and `Slideshow.tsx` specifically — all three
+      build image URLs from `storage_path` today and are where a
+      well-meaning "show the full-quality one" change would land.
+      *Amended 2026-12-01:* on Pro, also check that nothing but the
+      owner's download (T3P.6) and deletion (T3.6) reads
+      `photo_originals` or the `originals` bucket.
+      **Amended again 2026-12-01 (design §4, §3c).** Run `grep -rnE
+      "originals|photo_originals|original_path" src`. Paste the output
+      here. The only files it may name are:
+      - `src/lib/originals/*`, `src/lib/storage/objectsPresent.ts` and
+        their tests;
+      - `src/components/UploadForm.tsx` (writes only);
+      - `src/components/manage/deletePhotos.ts`;
+      - `src/components/EventSettingsForm.tsx` (the link only);
+      - the originals page and its button (T3P.6);
+      - `src/lib/supabase/types.ts` and `src/test/fakeSupabase.ts`.
+
+      Any other match is a finding.
 - [ ] T3.5 Audit that no screen loads `original_path`: slideshow, review
       queue, one-at-a-time, and all library grids stay on
       `storage_path` (design §4). Check `PhotoManager.tsx`,
@@ -293,11 +424,141 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
         the name once more and delete anything that landed. Write the
         residual in the code comment: an upload already past its check
         can land after this check, and the retention sweep catches it.
+      **Amended again 2026-12-01, after the second cold review (design
+      §3c, Decision 2 and "Deleting"; T3P.20). Ready to build,
+      test-first.**
+      - **The last bullet above is replaced by the sweep.** One name
+        checked once cannot see an original that lands up to two hours
+        later through a signed URL.
+      - **The order is §3c's five steps**: reservations, then originals,
+        then display copies, then rows, then the sweep. Use its three
+        reason texts word for word.
+      - `deletePhotos(supabase, photos)` keeps its signature and its
+        existing result fields, and gains an optional `sweep` field. So
+        `PhotoManager.tsx` is **not** edited (Feature 010 is changing
+        it).
+      - The display-copy steps (today's public probe and circuit
+        breaker) are unchanged.
+      - Comment in the code: the residual (an object that lands after
+        the last sweep, until the next deletion or retention), and that
+        a reservation must never be deleted by hand.
+
+      Write `deletePhotos.test.ts` first, using T3.8's fake, and record
+      the red count. Cases:
+      - **Order.** Originals are removed before display copies, display
+        copies before rows, and the sweep runs last. Assert it on the
+        ordered call log.
+      - **Reservation read.** A `PGRST205` error, or `42P01`, makes no
+        call to the `originals` bucket, and the calls on `photos` are
+        exactly today's. Any other error keeps every photo in the chunk
+        with the "could not check" reason, makes no storage or row call
+        for that chunk, and marks the rest not attempted.
+      - **No reservation rows**: no `originals` call.
+      - **Originals.**
+        - Reported names count as gone.
+        - Unreported names go to `owner_objects_present`. Absent means
+          the photo goes on.
+        - Present keeps the photo with the "refused" reason, and stops
+          the run after the chunk.
+        - `PGRST202`, `42501` or a transport error keeps the photo with
+          the "did not confirm" reason, and stops the run after the
+          chunk.
+        - A `remove()` error keeps the chunk and stops.
+      - **A kept photo is never touched later.** A photo whose original
+        is not confirmed gone appears in neither the display-copy
+        `remove()` nor the row delete.
+      - **Sweep.**
+        - It runs once per distinct event, even when the run stopped
+          early.
+        - It removes what `orphan_originals` returns, then asks again.
+        - Names returned both times are counted as remaining.
+        - An error, including `PGRST202`, never changes `deletedIds` or
+          `failures`.
+      - **The whole flow** for a photo with an original that never
+        arrived (absent) deletes the photo.
+
+      **Verify:** `npm test` (record the count), lint and build. Live:
+      Feature 008 T6.9 steps 6 and 6a, with the budget open.
 - [ ] T3.7 **An authenticated "is this object gone?" check** that tells
       *no such object*, *denied* and *transport failed* apart, made as
       the owner. The public-endpoint probe cannot see into a private
       bucket or R2. Built here once. The display-copy privacy feature
       reuses it (design §6; `PROJECT.md`, "Where the data lives").
+      **Amended 2026-12-01 (design §3c, Decision 3). Ready to build,
+      test-first.**
+      - **It is a database function**, `owner_objects_present(bucket,
+        names)` (T3P.25). The Storage API cannot tell a hidden object
+        from an absent one in a private bucket, and `exists()` turns
+        Storage's 400 for an expired session into "absent".
+      - **The client side is `src/lib/storage/objectsPresent.ts`:**
+        `objectsPresent(db, bucket, names)`, returning `known` (the
+        present set: every other name asked about is absent), `denied`
+        or `unknown`.
+
+      Write `objectsPresent.test.ts` first. Cases:
+      - an empty list makes no call;
+      - present names are returned; names that were not asked about are
+        ignored;
+      - error `42501` is `denied`;
+      - `PGRST202`, any other code, or an error with no code, is
+        `unknown`;
+      - `data` that is not an array of strings is `unknown`;
+      - more than 100 names are sent in chunks of 100, and any one
+        chunk failing makes the whole answer `unknown`.
+
+      Do not use it for the `photos` bucket in this feature: the public
+      probe stays until the privacy flip.
+      **Verify:** `npm test`. SQL behaviour: T3P.24-T3P.25. Live:
+      Feature 008 T6.9 step 6.
+- [ ] T3.8 **Test fake: storage and RPC** (added 2026-12-01; design
+      §3c, "Testing"). In `src/test/fakeSupabase.ts`, additively:
+      - `rpc(fn, args)`, recorded as a query on `rpc:{fn}`;
+      - `storage.from(bucket)` with `remove`, `upload`, `list` and
+        `createSignedUrl`, each recorded as a query on
+        `storage:{bucket}`.
+
+      All of these go in the same ordered `queries` log and resolve from
+      the same result queue. `FakeResult.error` may also carry `code`,
+      `status`, `statusCode` and `name`.
+      - **Nothing it does today changes.** The existing tests in
+        `src/lib/review/` must pass untouched.
+      - Feature 010 does not plan to edit this file. If it does, the
+        second to land rebases onto the first.
+      - **Verify:** `npm test`, with the same count as before plus any
+        self-tests of the fake.
+- [ ] T3.9 **Cold review of the client half** (added 2026-12-01). The
+      `reviewer` agent, briefed with design §3b-§3c, requirements US-18
+      to US-20, these tasks and the diff of `src/` since the client half
+      began. Never give it the implementer's account (`CLAUDE.md`). It
+      checks specifically:
+      - the deletion order;
+      - that no path makes a second submission;
+      - that no reserved name is logged or rendered;
+      - the `PGRST202` paths;
+      - the Feature 010 file list in §3c.
+
+      Record each round's findings and fixes here. **Gates merging the
+      client half.**
+- [ ] T3.10 **Ship, and the first live checks** (added 2026-12-01).
+      1. Push. Confirm a Production deployment has reached a terminal
+         state, and that `20261202000000` applied (Branching → `main`,
+         per PROJECT.md).
+      2. The organizer runs T3P.23's block.
+      3. **With the budget still 0**:
+         - **T3P.7:** set a test event to Archive (T1.3), and upload two
+           photos from a phone. Both arrive and are reviewable. The
+           originals page says no photo was offered an original. No O1
+           line appears.
+         - **T1.3:** switch the event back to Fast, and confirm that
+           every other setting still saves.
+         - **Deletion still works with no originals:** delete one of the
+           photos. No error appears, and the console shows no sweep
+           warning.
+         - **A Fast event behaves exactly as before.**
+      4. Record the live commit.
+
+      This is C7's "live" for 12-18. Capture itself, with the budget
+      open, is first exercised by Feature 008 T6.9.
 
 ## Phase 3P — Originals in a private Supabase bucket (Pro only; added 2026-11-30)
 
@@ -330,6 +591,81 @@ course (design §1a, "on a paid plan").
 >   live project.
 > - **Not built:** nothing in `src/` calls any of this yet. The client
 >   half (T1.3, T3.3-T3.7, T3P.6) is not built, and the budget stays at 0.
+>
+> **Updated 2026-12-01, later: live, and the client half is specced.**
+> - **Live.** T3P.19's block passed 38 of 38 on the live project.
+> - **Second cold review.** Its findings (T3P.20-T3P.23) are resolved
+>   in design §3c:
+>   - a reservation lasts 24 hours, by a **new** migration,
+>     `20261202000000`;
+>   - our client uploads directly, never through signed URLs;
+>   - deletion sweeps the event's folder for originals with no
+>     reservation;
+>   - the existence check is a database function.
+> - **The budget stays at 0** until Feature 008 T6.9.
+>
+> **Client half: build order** (design §3c). Test-first throughout:
+> write the red cases, record the failing count, then make them pass.
+> A red case may not be deleted or weakened to reach green; report it
+> instead.
+>
+> | # | Task | Needs | Critical for C7 (12-18)? |
+> |---|---|---|---|
+> | 1 | T3P.24 red phase (SQL) | — | yes |
+> | 2 | T3P.25 migration `20261202000000` | 1 | yes |
+> | 3 | T3P.26 types | 2's signatures | yes |
+> | 4 | T3P.27 cold review of 1-3. Gates merging the migration | 1-3 | yes |
+> | 5 | T3.8 test fake | — | yes |
+> | 6 | T1.3 quality setting | 3 | yes |
+> | 7 | T3.3, T3.4 sequencing, retry, O1 line | 3, 5 | yes |
+> | 8 | T3.7 existence check (client) | 3, 5 | yes |
+> | 9 | T3.6 deletion and sweep | 8 | yes |
+> | 10 | T3P.6 owner's originals page | 3 | no: C8, needed by T6.9 step 4. May follow by 01-08 |
+> | 11 | T3.5 audit | 6-10 | yes |
+> | 12 | T3.9 cold review of the client half. Gates merging it | 5-11 | yes |
+> | 13 | T3.10 ship, T3P.23 (organizer), T3P.7 live | 4, 12 | yes |
+>
+> Rows 1-4 and rows 5-11 can proceed side by side. The client compiles
+> against T3P.26's types and is tested with fakes. Its calls to the new
+> functions degrade safely while the migration is unapplied (§3c,
+> "Deploy order").
+>
+> **Feature 010 is being built in the same working tree** (design §3c,
+> "Overlap with Feature 010").
+> - **No file is edited by both.** Feature 006 must not edit
+>   `PhotoManager.tsx`, `ReviewQueue.tsx`,
+>   `src/app/(site)/dashboard/[slug]/page.tsx`, `ManageEventView.tsx`,
+>   `ShareLinks.tsx`, `src/test/layoutFixtures.ts`, `src/app/fixtures/`,
+>   `test/layout/`, `next.config.ts`, `package.json` or `README.md`, and
+>   adds no dependency. Feature 010 has already changed several of these
+>   in the working tree.
+> - **Shared by behaviour: `EventSettingsForm.tsx`** (T1.3). Feature 010
+>   wraps it in `PhoneDisclosure` and renders it in its layout check,
+>   whose fixture event already has `photo_quality: "fast"`. So the real
+>   control is checked there. Add no element whose whole text is
+>   "Settings", and no button whose name starts with "Settings": Feature
+>   010's specs locate the panel that way.
+> - **Order: either.** Whichever lands second runs both features'
+>   checks (`npm test`, lint, build, and `npm run test:layout` once it
+>   exists) before committing.
+>
+> **Estimate:** about 8 implementer-days plus two review rounds, against
+> 13 working days from 12-02 to Fri 12-18.
+> - The DB part (rows 1-4) takes about 1.5 days.
+> - Rows 5-9 and 11 (the fake, the setting, sequencing, the check,
+>   deletion, the audit) take about 4 days.
+> - The originals page takes about 1 day.
+> - The review fix rounds and shipping take about 1.5 days.
+>
+> C7 holds 12-18 with about 4 days of slack, if one lane works on it
+> from 12-02. That is within Feature 008 §15g's allotment for C7 and C8
+> together, but above its 1 lane-week for C7 alone. If it runs late,
+> T3P.6 is the item that moves: it is C8, not C7. Feature 008 T6.9's
+> earliest start moves with it, and T6.9 must still finish by 01-20.
+>
+> **Ticking.** T3P.20-T3P.22 are planner work, done in this spec, but
+> each is ticked only when the tasks that carry it are done and
+> exercised. Each names those tasks.
 
 - [x] T3P.1 Migration: bucket `originals`, **`public = false`, asserted**
       (fail the migration if it is public), with its own
@@ -361,10 +697,12 @@ course (design §1a, "on a paid plan").
       not evidence). On the free plan before the upgrade, this is
       Feature 008 T6.9.
       *Amended 2026-12-01:* the predicate also requires a reservation
-      for the name, under an hour old, in its photo's event's folder
-      (T3P.15). An object of unknown size counts at the bucket's limit
+      for the name, under an hour old (24 hours from `20261202000000`,
+      design §3c), in its photo's event's folder (T3P.15). An object of unknown size counts at the bucket's limit
       (T3P.16). The overshoot bound, and why one holder of the anon key
       can still open many uploads, is in design §3b, "The budget".
+      Signed upload URLs add to it (§3b's box, §3c). The live refusals
+      are Feature 008 T6.9 steps 5, 6a and 6b.
 - [ ] T3P.4 SELECT and DELETE policies for `originals`: **owner identity
       match only** (`organizer_id = auth.uid()`, as `20261005000000`),
       never `can_moderate_event()`. Verify that a co-approver session
@@ -384,6 +722,39 @@ course (design §1a, "on a paid plan").
       taken from the object's stored content type. Next to the download,
       say that reviewers saw the display copies, not the originals
       (requirements US-19, added 2026-12-01; design §3b).
+      **Amended again 2026-12-01 (design §3c, "The owner's originals
+      page"). Ready to build.**
+      - **Its own owner-only page**, `/dashboard/[slug]/originals`, in
+        `src/app/(site)/dashboard/[slug]/originals/page.tsx`, with the
+        manage page's guard. The button is
+        `src/components/originals/OriginalDownloadButton.tsx`. Not a
+        button in `PhotoManager`'s library tiles:
+        - that file is Feature 010's to change now;
+        - its tiles would have to query `photo_originals` on render,
+          which Feature 010's layout check refuses;
+        - the page also shows each original's size and format, which
+          Feature 008 T6.9 step 3 and D2 record.
+      - Its link is in T1.3's control. Settings is owner-only, and
+        Feature 009 T5.3 omits it for co-approvers.
+      - Read Next 16's docs in `node_modules/next/dist/docs/` before
+        writing the page. `params` is a `Promise` (PROJECT.md,
+        "Framework specifics").
+      - **Contents**, from §3c:
+        - the moderated-by-proxy line, word for word;
+        - the counts;
+        - the 100 most recent reservations, with status, size and type,
+          or "Not received";
+        - the error state, which never shows a zero.
+      - **The button:** a 60-second signed URL with `download`, minted
+        only on press. Nothing signed is rendered into the page.
+      - **The filename:** `src/lib/originals/filename.ts`. Write
+        `filename.test.ts` first. Cases: each of the five MIME types; an
+        unknown type gives no extension; the slug and the first 8
+        characters of the id.
+      - Phone rules apply (PROJECT.md): 44 px targets, nothing sideways
+        at 360 px.
+      - **Verify:** `npm test`, lint and build. Live: T3.10 (the counts
+        read 0 with the budget closed), then Feature 008 T6.9 steps 3-4.
 - [ ] T3P.7 With the budget closed, confirm an Archive upload still
       succeeds as a photograph and simply has no original (US-19, and
       requirements US-20's "refuse to keep them").
@@ -711,6 +1082,15 @@ implementer's.
           lifetime before treating the bucket as final.
       - It cannot be fixed in SQL: the policy sees URL creation exactly
         as it sees the start of a direct upload.
+      - **Decided 2026-12-01 (design §3c, Decision 2).**
+        - Our client uses direct uploads only (T3.3).
+        - Late arrivals are swept by `orphan_originals()` after every
+          deletion (T3P.25, T3.6), not prevented.
+        - Feature 008 T6.9 step 8 and T7.3 now close the budget, then
+          wait at least the signed-URL lifetime before reading the
+          bucket as final. T6.9 step 6a measures that lifetime and
+          exercises a late landing on hosted Storage.
+        - Tick when T3.6 is live and T6.9 step 6a is recorded.
 - [ ] T3P.21 **The hour runs from submission and is re-checked when an
       upload completes** (T3P.18 finding 2).
       - **The mechanism.** Current storage-api runs the INSERT policy
@@ -727,6 +1107,20 @@ implementer's.
         `metadata.size`, so "the incoming size is not visible"
         (Feature 008 A16) may be false for direct uploads. The budget
         could be nearly exact. Verify on hosted Storage first.
+      - **Decided 2026-12-01 (design §3c, Decision 1).**
+        - A reservation lasts **24 hours**, by `create or replace` in
+          the new migration `20261202000000` (T3P.25).
+        - The window, the pause, the mode, the budget and deletion are
+          still re-checked at completion, deliberately.
+        - The client goes oldest reservation first, skips a reservation
+          over 23 hours old, and retries transient failures twice
+          (T3.3, T3.4).
+        - **The incoming size is not relied on** for the course. It
+          would change the policy and the function's signature two weeks
+          before C7, and signed URLs bypass it anyway. T6.9 step 6b
+          observes whether completion is re-checked at all, and records
+          the answer in A16.
+        - Tick when T3P.25 is live and T6.9 step 6b is recorded.
 - [ ] T3P.22 **Small follow-ups** (T3P.18 findings 4 and 5). None blocks.
       - Add a harness case for a missing budget row; a probe shows it
         fails closed.
@@ -738,6 +1132,13 @@ implementer's.
       - The INSERT policy's name, "…while the budget is open", now
         understates what it checks. Leave it, since the file is frozen;
         note it in PROJECT.md's policy table.
+      - **Folded 2026-12-01:**
+        - the missing-budget-row case goes in T3P.24;
+        - `display_bytes` optional goes in T3P.26;
+        - the status filter is in design §7's box and the bulk-download
+          bullet at the end of this file;
+        - the policy-name note is made in PROJECT.md's table.
+        - Tick when T3P.24 and T3P.26 are done.
 - [ ] T3P.23 **Extend T3P.19's live block** (T3P.18, "could not check").
       - Add `storage.buckets.versioning_status` to row 08. If versioning
         were on, an owner's delete might archive rather than remove an
@@ -746,6 +1147,74 @@ implementer's.
         `(bucket_id, name)` index.
       - Hosted Storage's real behaviour (T3P.20, T3P.21) is covered
         only by a live exercise in Feature 008 T6.9.
+      **Amended 2026-12-01: one new block, run once `20261202000000`
+      has applied (T3.10 step 2), and before the budget is opened
+      (Feature 008 T6.9 step 1).** It replaces extending T3P.19's block,
+      which has already run. The organizer runs it in the SQL editor;
+      it is read-only.
+      ```sql
+      select '01 functions named ' || v.n as item, count(p.oid)::text as result, v.expected
+        from (values ('originals_upload_allowed', '1'), ('owner_objects_present', '1'),
+                     ('orphan_originals', '1'), ('attach_photo_original', '0')) v(n, expected)
+        left join pg_proc p on p.proname = v.n and p.pronamespace = 'public'::regnamespace
+       group by v.n, v.expected
+      union all
+      select '02 owner of ' || p.oid::regprocedure::text,
+             pg_get_userbyid(p.proowner) || ' super=' || r.rolsuper || ' bypassrls=' || r.rolbypassrls,
+             'bypassrls=true or super=true'
+        from pg_proc p join pg_roles r on r.oid = p.proowner
+       where p.pronamespace = 'public'::regnamespace
+         and p.proname in ('originals_upload_allowed', 'owner_objects_present', 'orphan_originals')
+      union all
+      select '03 ' || v.who || ' may call ' || v.fn,
+             has_function_privilege(v.who, v.fn, 'execute')::text, v.expected
+        from (values ('anon',          'public.owner_objects_present(text, text[])', 'false'),
+                     ('authenticated', 'public.owner_objects_present(text, text[])', 'true'),
+                     ('anon',          'public.orphan_originals(uuid)',              'false'),
+                     ('authenticated', 'public.orphan_originals(uuid)',              'true'),
+                     ('anon',          'public.originals_upload_allowed(text)',      'true')) v(who, fn, expected)
+      union all
+      select '04 reservation lifetime is 24 hours',
+             (strpos(pg_get_functiondef('public.originals_upload_allowed(text)'::regprocedure),
+                     'interval ''24 hours''') > 0)::text,
+             'true'
+      union all
+      select '05 originals bucket versioning_status',
+             coalesce(to_jsonb(b) ->> 'versioning_status', '(no such column)'),
+             '(no such column), or a value meaning off'
+        from storage.buckets b where b.id = 'originals'
+      union all
+      select '06 originals bucket columns',
+             (select string_agg(k, ',' order by k) from jsonb_object_keys(to_jsonb(b)) k),
+             '(record it)'
+        from storage.buckets b where b.id = 'originals'
+      union all
+      select '07 unique (bucket_id, name) index on storage.objects', count(*)::text, '1'
+        from pg_indexes i
+       where i.schemaname = 'storage' and i.tablename = 'objects'
+         and i.indexdef ilike 'create unique index % on storage.objects using btree (bucket_id, name)'
+      union all
+      select '08 originals budget: rows, bytes', count(*) || ', ' || coalesce(sum(g.bytes)::text, 'none'), '1, 0'
+        from public.originals_budget g
+      union all
+      select '09 migration 20261202000000 recorded', count(*)::text, '1'
+        from supabase_migrations.schema_migrations m where m.version = '20261202000000'
+      order by 1;
+      ```
+      Every row with an expected value must match. **If a row differs,
+      do not open the budget**, and tell the planner:
+      - **Row 05 shows a value, or row 06 lists any key mentioning
+        versions:** the bucket may keep a deleted original as an older
+        version. Then T3.6's "gone" would not mean gone (principle 2),
+        and deletion needs redesigning.
+      - **Row 07 is 0:** paste `select indexdef from pg_indexes where
+        schemaname = 'storage' and tablename = 'objects';`. "One object
+        per name" rests on that index.
+      - **Rows 01-04:** the migration did not apply as written.
+
+      The implementer runs the block against the local harness to check
+      it parses (as for T3P.19), with row 09 removed there, and records
+      that here. Tick when the organizer's run matches.
 - [x] T3P.19 **Live, read-only, after the migration has applied, and
       before the budget is opened** (Feature 008 T6.9 step 1, and T5.9).
       The organizer runs this in the SQL editor. It completes T1.2.
@@ -862,6 +1331,124 @@ implementer's.
       Feature 009 T2.7's privilege rows at Feature 008 T6.1 and on each
       S−1.
 
+### Second migration, for the client half (added 2026-12-01; design §3c)
+
+`20261201000000` is frozen. Everything here goes in a **new** file,
+`supabase/migrations/20261202000000_originals_lifetime_and_checks.sql`.
+Any later timestamp is fine, as long as it sorts after
+`20261201000000`; if it differs, use it everywhere these tasks say
+`20261202000000`. The work also touches `test/db/` and
+`src/lib/supabase/types.ts`. It is idempotent like every migration here
+(PROJECT.md), and the harness applies it twice. No signature changes,
+so no `drop` is needed. T3P.23 is the organizer's block for after it
+applies.
+
+- [ ] T3P.24 **Red phase: write every case below before writing the
+      migration**, run them, and record here which fail. New cases
+      should fail because the function or the lifetime they need does
+      not exist yet. Every other case should pass. Same rule as T3P.12:
+      **a red-phase case may not be deleted or weakened later to reach
+      green; report it instead.** The one change to an existing case is
+      the planner's, signed off here. Name each new case after T3P.25.
+      - **Changed** (the T3P.15 case "a reservation admits one object,
+        for an hour, in its own event's folder", `cases.sql` ~1055-1073):
+        - 61 minutes becomes `interval '24 hours 1 minute'`, still
+          refused;
+        - 59 minutes becomes `interval '23 hours 59 minutes'`, still
+          accepted;
+        - the title says "for 24 hours";
+        - the message says "24 hours and 1 minute old: refused".
+
+        It will fail until T3P.25, for the reason it names.
+      - "a missing budget row refuses" (T3P.22). As superuser, delete
+        the row, then open E1 as Archive. A fresh reservation's upload
+        is refused. The submission returns null, and the photo is
+        accepted.
+      - "`owner_objects_present`: the owner learns which of their names
+        exist":
+        - seed two objects in E1's `originals` folder and one in E1's
+          `photos` folder;
+        - the owner asks for those three names plus two absent ones,
+          once per bucket;
+        - each answer is exactly the present names, sorted;
+        - an empty array gives `{}`.
+      - "`owner_objects_present` refuses everyone else":
+        - a list including a name in E2's folder (another owner's
+          event) raises `42501`, even when the rest are the caller's;
+        - a co-approver session raises `42501`, and so does any other
+          account;
+        - a visitor gets `permission denied`;
+        - bucket `avatars` raises `22023`;
+        - 1,001 names raise `22023`.
+      - "`owner_objects_present` never answers absent when it cannot
+        see". Re-own it to `t_nobypass`, built as in the T3P.8 case, so
+        it can read `events` and see only some objects through a policy.
+        It raises `42501`; it does not return a partial array.
+      - "`orphan_originals` returns exactly the objects no reservation
+        points at". In E1's folder:
+        - A has a reservation, and its photo exists: not returned;
+        - B's photo has been deleted: returned;
+        - C was seeded with no reservation: returned.
+
+        An orphan in E2's folder is not returned for E1. A `photos`
+        object in E1's folder is not returned. With 1,001 orphans,
+        exactly 1,000 come back.
+      - "`orphan_originals` refuses everyone but the owner". A
+        co-approver raises `42501`, and so does another account. A
+        visitor gets `permission denied`.
+      - "`orphan_originals` fails closed". Re-owned to `t_nobypass`, it
+        raises `42501`.
+      - "the two new functions: one each, `security definer`, search
+        path pinned, execute for `authenticated` only". `pg_proc` has
+        one row for each. `prosecdef` is true. `proconfig` pins
+        `search_path`. `has_function_privilege` is false for `anon` and
+        true for `authenticated`.
+
+- [ ] T3P.25 **The migration** (design §3c, "The migration").
+      - **`originals_upload_allowed(text)`:** copy the body from
+        `20261201000000` exactly, and change only `interval '1 hour'` to
+        `interval '24 hours'`, written exactly so (T3P.23 row 04 reads
+        it). Restate its revoke and grant exactly.
+      - **`owner_objects_present` and `orphan_originals`:** as
+        sketched. Revoke execute from `public, anon, authenticated`,
+        then grant it to `authenticated`.
+      - **A header comment** naming the tasks and design §3c, and
+        saying:
+        - the bucket's settings still belong to `20261201000000`;
+        - an object without a reservation is treated as an orphan, so a
+          reservation must never be deleted by hand.
+      - **Verify:**
+        - every T3P.24 case passes, and no case that passed before
+          fails. Record the count;
+        - a textual diff of the two definitions of
+          `originals_upload_allowed` shows only the interval;
+        - mutation checks, each recorded:
+          - `'24 hours'` back to `'1 hour'` fails the changed T3P.15
+            case;
+          - removing `owner_objects_present`'s ownership check fails its
+            refusal case;
+          - removing its bypass guard fails the "never answers absent"
+            case;
+          - removing `orphan_originals`'s `not exists` fails its first
+            case;
+          - removing its ownership check fails its refusal case.
+        - T3P.23's block parses against the harness.
+
+- [ ] T3P.26 **Types** (`src/lib/supabase/types.ts`).
+      - Add `owner_objects_present` (`{ p_bucket: string; p_names:
+        string[] }` returns `string[]`) and `orphan_originals` (`{
+        p_event_id: string }` returns `string[]`) to `Functions`.
+      - Make `Photo.display_bytes` optional, `display_bytes?: number |
+        null` (T3P.22): it is absent until applied.
+      - **Verify:** lint, build and `npm test` are clean, with
+        `decidePhoto.test.ts` unchanged.
+
+- [ ] T3P.27 **Cold review of T3P.24-T3P.26**, by the `reviewer`
+      agent. Brief it with design §3c, these tasks, and the diff of
+      `supabase/migrations/20261202000000_*`, `test/db/` and `types.ts`.
+      Never give it the implementer's account. **Gates merging the
+      migration.** Its findings come back to the planner.
+
 ## Phase 4 — Storage visibility (US-20)
 
 - [ ] T4.1 Per-event usage from `display_bytes` + `original_bytes`, shown
@@ -889,6 +1476,11 @@ implementer's.
 - [ ] T5.3 Deliberately fail the original's upload (offline mid-upload)
       and confirm the photo survives, appears in review, and shows no
       error to the guest.
+      *Amended 2026-12-01 (T3.4):* also go back online within 2 minutes,
+      and confirm the original arrives on a retry. Then stay offline
+      past the third attempt, and confirm the guest's line counts down
+      to nothing with no message. Needs the budget open, so run it with
+      Feature 008 T6.9.
 - [ ] T5.4 Confirm the 4K claim rather than trusting the arithmetic:
       view a Sharp photo and a Fast photo on a 4K display and check the
       difference is real and worth the storage.
@@ -924,6 +1516,13 @@ implementer's.
       upload never finished. Name the files from the stored content
       type. Before the archive is shared, tell the owner it is
       moderated by proxy (requirements US-19, added 2026-12-01).
+      *Added later on 2026-12-01 (design §7's box; T3P.22):*
+      - filter by photo status, defaulting to `approved`. An original
+        can arrive up to 24 hours after submission, so a rejected photo
+        may have one;
+      - reuse `src/lib/originals/filename.ts`;
+      - do not read the bucket as final until the budget is closed and
+        the signed-URL lifetime has passed.
 - [x] Private storage + signed URLs **for originals** — resolved by
       choosing R2 (design §1a, §6). Originals are private by
       construction: no public URL exists for one.
