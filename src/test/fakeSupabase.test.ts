@@ -37,7 +37,7 @@ describe("fake: rpc and storage share one log and one result queue", () => {
       { data: 2 },
       { data: 3 },
     ]);
-    const a = (await (client.from("photos").select("id") as PromiseLike<{ data: unknown }>));
+    const a = await (client.from("photos") as unknown as { select(c: string): PromiseLike<{ data: unknown }> }).select("id");
     const b = await client.storage.from("photos").remove(["p"]);
     const c = await client.rpc("orphan_originals", {});
     expect([a.data, b.data, c.data]).toEqual([1, 2, 3]);
