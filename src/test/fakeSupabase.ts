@@ -4,9 +4,18 @@
 // it (or calling maybeSingle/single) resolves with the next queued result.
 
 export type Call = { method: string; args: unknown[] };
+// Storage and PostgREST errors carry more than a message; the originals code
+// classifies on these (design §3c).
+export type FakeError = {
+  message: string;
+  code?: string;
+  status?: number;
+  statusCode?: string;
+  name?: string;
+};
 export type FakeResult = {
   data?: unknown;
-  error?: { message: string } | null;
+  error?: FakeError | null;
   count?: number | null;
 };
 
@@ -21,7 +30,28 @@ export function createFakeSupabase(results: FakeResult[] = []) {
     return { data: r.data ?? null, error: r.error ?? null, count: r.count ?? null };
   }
 
+  // Records one call as its own query in the shared, ordered log, and answers
+  // from the shared result queue.
+  function recorded(table: string, method: string, args: unknown[]) {
+    queries.push({ table, calls: [{ method, args }] });
+    return Promise.resolve(next());
+  }
+
   const client = {
+    rpc(fn: string, args?: unknown) {
+      return recorded(`rpc:${fn}`, "rpc", [args]);
+    },
+    storage: {
+      from(bucket: string) {
+        const t = `storage:${bucket}`;
+        return {
+          remove: (...a: unknown[]) => recorded(t, "remove", a),
+          upload: (...a: unknown[]) => recorded(t, "upload", a),
+          list: (...a: unknown[]) => recorded(t, "list", a),
+          createSignedUrl: (...a: unknown[]) => recorded(t, "createSignedUrl", a),
+        };
+      },
+    },
     from(table: string) {
       const q: Query = { table, calls: [] };
       queries.push(q);
