@@ -89,6 +89,12 @@ insert into public.originals_budget (singleton, bytes) values (true, 0)
 -- the policy, so the cap can be overshot by (uploads in flight) x
 -- (the bucket's per-object limit). A missing budget row, or an
 -- unreadable event, makes the result null or false: refused.
+-- Fail closed (design §1a, T3P.8): the sum runs as the function's owner,
+-- and an owner that does not bypass RLS on storage.objects would see
+-- fewer objects than exist (0, for the migration owner) and the budget
+-- would never fill. So it refuses unless current_user (the owner,
+-- inside security definer) has rolbypassrls or rolsuper. A missing
+-- pg_roles row gives null: refused.
 -- ---------------------------------------------------------------------
 
 create or replace function public.originals_upload_allowed(p_name text)
@@ -98,7 +104,9 @@ stable
 security definer
 set search_path = ''
 as $$
-  select exists (
+  select (select r.rolbypassrls or r.rolsuper from pg_catalog.pg_roles r
+          where r.rolname = current_user)
+     and exists (
            select 1 from public.events e
            where e.id::text = (storage.foldername(p_name))[1]
              and e.photo_quality = 'archive'
@@ -194,6 +202,13 @@ declare
   v_budget bigint;
   v_others bigint;
 begin
+  -- Fail closed (T3P.8): the budget sum below is only true if this role
+  -- sees every row of storage.objects.
+  if not coalesce((select r.rolbypassrls or r.rolsuper from pg_catalog.pg_roles r
+                   where r.rolname = current_user), false) then
+    raise exception 'originals budget cannot be checked: owner does not bypass row-level security';
+  end if;
+
   if p_bytes is null or p_bytes < 0 then
     raise exception 'invalid original size';
   end if;

@@ -980,3 +980,47 @@ select t.eq($q$select count(*) from storage.objects where bucket_id = 'originals
 select t.eq($q$select count(*) from public.photos where event_id = t.id('E1')$q$, '5', 'the photo row exists');
 select t.eq($q$select count(*) from public.photos where original_path is not null or original_bytes is not null$q$, '0', 'with no original recorded');
 select t.eq($q$select count(*) from storage.objects where bucket_id = 'photos'$q$, '3', 'the photos bucket is as it was');
+
+-- case: T3P.8 the budget sum fails closed: functions owned by a role that does not bypass RLS refuse
+-- The harness migrates as a superuser, so the sum always sees every object. Re-own both functions to a
+-- plain role (no BYPASSRLS, not superuser) that has every ordinary privilege they need, and a policy on
+-- photos so attach's row lock works; the only thing it lacks is the RLS bypass on storage.objects.
+create role t_nobypass nologin;
+grant usage, create on schema public to t_nobypass;
+grant usage on schema storage to t_nobypass;
+grant select on public.events, public.originals_budget, storage.objects to t_nobypass;
+grant select, update on public.photos to t_nobypass;
+grant execute on function storage.foldername(text) to t_nobypass;
+create policy t_nb_photos on public.photos to t_nobypass using (true) with check (true);
+create policy t_nb_budget on public.originals_budget for select to t_nobypass using (true);
+create policy t_nb_events on public.events for select to t_nobypass using (true);
+-- Partial visibility, as the design describes: the role sees o1 (so attach's existence check passes)
+-- but not the orphan that fills the bucket.
+create policy t_nb_objects on storage.objects for select to t_nobypass
+  using (bucket_id = 'originals' and name like '%/o1.jpg');
+select t.ok(not (select rolbypassrls or rolsuper from pg_catalog.pg_roles where rolname = 't_nobypass'), 'precondition: the role bypasses nothing');
+-- The budget is open, and the bucket is genuinely over it: a correct sum refuses everything.
+select t.open_originals();
+update public.originals_budget set bytes = 1000;
+select t.seed_object('originals', t.id('E1')::text || '/o1.jpg', 500);
+select t.seed_object('originals', t.id('E1')::text || '/orphan.jpg', 2000000);
+-- Control: owned by a bypassing role (the migration owner), the full bucket refuses the guest.
+select t.visitor();
+select t.throws($q$select t.put(t.id('E1')::text || '/o2.jpg')$q$, 'row-level security', 'control: a full bucket refuses the upload');
+select t.throws($q$select public.attach_photo_original(t.id('p_pending'), t.id('E1')::text || '/o1.jpg', 500)$q$, 'budget', 'control: and attach');
+select t.reset();
+alter function public.originals_upload_allowed(text) owner to t_nobypass;
+alter function public.attach_photo_original(uuid, text, bigint) owner to t_nobypass;
+select t.visitor();
+select t.throws($q$select t.put(t.id('E1')::text || '/o2.jpg')$q$, 'row-level security', 'non-bypass owner: the upload is refused, not waved through on a sum of 0');
+select t.throws($q$select public.attach_photo_original(t.id('p_pending'), t.id('E1')::text || '/o1.jpg', 500)$q$, 'bypass', 'non-bypass owner: attach refuses, for that reason');
+select t.reset();
+select t.eq($q$select count(*) from storage.objects where bucket_id = 'originals'$q$, '2', 'nothing was written');
+select t.eq($q$select count(*) from public.photos where original_path is not null$q$, '0', 'and nothing attached');
+-- Restore ownership: the guard does not break a bypassing owner (superuser here).
+alter function public.originals_upload_allowed(text) owner to postgres;
+alter function public.attach_photo_original(uuid, text, bigint) owner to postgres;
+update public.originals_budget set bytes = 100000000;
+select t.visitor();
+select t.put(t.id('E1')::text || '/o3.jpg');
+select public.attach_photo_original(t.id('p_pending'), t.id('E1')::text || '/o1.jpg', 500);
