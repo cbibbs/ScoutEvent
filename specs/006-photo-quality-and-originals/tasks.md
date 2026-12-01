@@ -263,6 +263,22 @@ course (design §1a, "on a paid plan").
 - [ ] T3P.7 With the budget closed, confirm an Archive upload still
       succeeds as a photograph and simply has no original (US-19, and
       requirements US-20's "refuse to keep them").
+- [ ] T3P.8 **The budget sum fails closed** (design §1a, the box added
+      2026-12-01). `originals_upload_allowed()` and
+      `attach_photo_original()` refuse unless the executing role has
+      `rolbypassrls` or `rolsuper`.
+      - Harness case: re-own both functions to a role without
+        BYPASSRLS, open the budget, and expect a refusal. Today that
+        case would wrongly succeed with a sum of 0.
+      - Live, read-only, after the migration applies: the owner and
+        `rolbypassrls` query in that box.
+      - Added before the first review, in the same unmerged file.
+- [ ] T3P.9 **`display_bytes` has no writer** (found 2026-12-01).
+      `submit_photo()` does not take it, and T2.1, which was to record
+      it, is not built for the course. Decide in T4.1 whether to record
+      it at upload or derive display usage from `storage.objects`
+      metadata, as the budget does. Until then the column stays null.
+      Not on the critical path: T4.1 is storage *visibility*.
 
 ## Phase 4 — Storage visibility (US-20)
 

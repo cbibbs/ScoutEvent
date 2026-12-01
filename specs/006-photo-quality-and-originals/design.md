@@ -323,6 +323,38 @@ the alternative. It is not recommended, because it re-creates §3a's
 endpoint for no gain. `attach_photo_original()` and its three guards
 (§3) are unchanged, except that the path guard names the new bucket.
 
+> **Added 2026-12-01 (found while implementing): the sum must not be
+> able to fail open.**
+> The predicate sums `storage.objects` as the function's owner. If that
+> owner does not bypass row-level security on `storage.objects`, the
+> sum sees only what a SELECT policy grants that role. That is nothing
+> for the migration owner, because those policies are written `to
+> authenticated` or `to anon`. The sum is then 0 and **the budget
+> never fills.**
+> The local harness cannot show this, because it migrates as a
+> superuser. Whether Supabase's migration owner (`postgres`) has
+> `rolbypassrls` is believed but not verified.
+> **Rule: the predicate and `attach_photo_original()` refuse, i.e. fail
+> closed, unless the executing role bypasses RLS:**
+> `if not (select r.rolbypassrls or r.rolsuper from pg_catalog.pg_roles r
+> where r.rolname = current_user) then return false;` (and the
+> equivalent refusal in attach).
+> - With the budget at 0, this changes nothing: the budget already
+>   refuses.
+> - With the budget open, a misconfigured owner now refuses every
+>   original instead of filling the shared 1 GB.
+> - Every photograph still succeeds as a display copy (US-19, T3P.7).
+>
+> **Verify live, read-only, once the migration has applied:**
+> `select p.proname, pg_get_userbyid(p.proowner) as owner, r.rolbypassrls, r.rolsuper
+> from pg_proc p join pg_roles r on r.oid = p.proowner
+> where p.proname in ('originals_upload_allowed', 'attach_photo_original');`
+> Then prove a refusal at a small open budget during Feature 008 T6.9,
+> as T3P.3 already requires.
+> *Rejected:* a running byte counter maintained by
+> `attach_photo_original()`. It cannot see orphans, and orphans are
+> exactly the bytes a fail-closed budget must count (T3P.2).
+
 **What this does not settle:** R2 remains the **only** way to keep
 originals on the free plan. This section's original design stands for
 that case. It is deferred for future free-plan events, not deleted, and
