@@ -1,0 +1,234 @@
+import type { Event, Photo } from "@/lib/supabase/types";
+import type { Cursor } from "@/lib/review/keyset";
+import { cursorOf } from "@/lib/review/keyset";
+
+// Synthetic scenario data for the layout check (Feature 010 design §7a). Used
+// by the fixture pages (to build props) and by the Playwright network fake (to
+// answer queries), so both sides agree on what "the database" holds.
+//
+// Everything here is invented. The images the fake serves are plain SVG
+// shapes: no photograph, nothing resembling a person (CONSTITUTION principle 2).
+
+export const FIXTURE_EVENT_ID = "00000000-0000-4000-8000-0000000000e1";
+export const FIXTURE_SLUG = "fixture-event";
+
+export type ImageShape = "portrait" | "landscape" | "wide";
+export const SHAPE_SIZE: Record<ImageShape, { w: number; h: number }> = {
+  portrait: { w: 1200, h: 1600 },
+  landscape: { w: 1600, h: 1200 },
+  wide: { w: 2560, h: 800 },
+};
+const SHAPES: ImageShape[] = ["portrait", "landscape", "wide"];
+
+export const LONG_NAME = "Bartholomew-Maximilian Featherstonehaugh-Cholmondeley III";
+
+const BASE = Date.parse("2026-12-01T10:00:00.000Z");
+
+/** `<shape>-<n>.svg`: the fake serves an SVG of that shape's size at this path. */
+export function fixturePhoto(
+  n: number,
+  over: Partial<Photo> & { shape?: ImageShape } = {},
+): Photo {
+  const shape = over.shape ?? SHAPES[n % SHAPES.length];
+  const { w, h } = SHAPE_SIZE[shape];
+  return {
+    id: `p${String(n).padStart(5, "0")}`,
+    event_id: FIXTURE_EVENT_ID,
+    storage_path: `${FIXTURE_EVENT_ID}/${shape}-${n}.svg`,
+    uploader_name: `Guest ${n}`,
+    status: "pending",
+    in_slideshow: false,
+    width: w,
+    height: h,
+    display_bytes: null,
+    created_at: new Date(BASE + n * 60_000).toISOString(),
+    ...over,
+  };
+}
+
+export type ReviewScenarioName =
+  | "deciding"
+  | "notice"
+  | "held"
+  | "failed"
+  | "preload"
+  | "end"
+  | "skipped"
+  | "empty"
+  | "loadfail";
+
+export const REVIEW_SCENARIOS: ReviewScenarioName[] = [
+  "deciding",
+  "notice",
+  "held",
+  "failed",
+  "preload",
+  "end",
+  "skipped",
+  "empty",
+  "loadfail",
+];
+
+export type ReviewScenario = {
+  props: {
+    initialPhotos: Photo[] | null;
+    horizon: Cursor | null;
+    batchTotal: number | null;
+  };
+  /** What the fake database holds (may differ from what the page was given). */
+  db: Photo[];
+  /** The fake answers every read of `photos` with a server error. */
+  failPhotoReads?: boolean;
+};
+
+export function reviewScenario(name: string): ReviewScenario {
+  switch (name) {
+    // 1100 waiting, three image shapes, a 60-character uploader name first.
+    case "deciding":
+    case "held":
+    case "failed":
+    case "preload": {
+      const db = Array.from({ length: 1100 }, (_, i) => fixturePhoto(i));
+      db[0] = { ...db[0], uploader_name: LONG_NAME };
+      return {
+        props: {
+          initialPhotos: db.slice(0, 10),
+          horizon: cursorOf(db[db.length - 1]),
+          batchTotal: 1100,
+        },
+        db,
+      };
+    }
+    // The first photo was decided elsewhere after this page loaded: the
+    // reviewer's first Approve is refused and a notice appears.
+    case "notice": {
+      const db = [0, 1, 2].map((i) => fixturePhoto(i));
+      const stale = db.map((p) => ({ ...p }));
+      db[0] = { ...db[0], status: "approved", in_slideshow: true };
+      return {
+        props: { initialPhotos: stale, horizon: cursorOf(db[2]), batchTotal: 3 },
+        db,
+      };
+    }
+    // One photo to decide, two more that arrive after the horizon.
+    case "end": {
+      const db = [0, 1, 2].map((i) => fixturePhoto(i));
+      return {
+        props: { initialPhotos: [db[0]], horizon: cursorOf(db[0]), batchTotal: 1 },
+        db,
+      };
+    }
+    // Two photos; skipping both reaches "skipped remain".
+    case "skipped": {
+      const db = [0, 1].map((i) => fixturePhoto(i));
+      return {
+        props: { initialPhotos: db, horizon: cursorOf(db[1]), batchTotal: 2 },
+        db,
+      };
+    }
+    case "empty":
+      return { props: { initialPhotos: [], horizon: null, batchTotal: 0 }, db: [] };
+    case "loadfail": {
+      const db = [0, 1].map((i) => fixturePhoto(i));
+      return {
+        props: { initialPhotos: null, horizon: cursorOf(db[1]), batchTotal: null },
+        db,
+        failPhotoReads: true,
+      };
+    }
+    default:
+      throw new Error(`Unknown review scenario: ${name}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The event page (ManageEventView), owner scenarios (design §7c).
+
+export type ManageScenarioName = "busy" | "empty" | "drained";
+export const MANAGE_SCENARIOS: ManageScenarioName[] = ["busy", "empty", "drained"];
+
+export const FIXTURE_ORIGIN = "https://scoutevent.fixture.test";
+
+export type ManageScenario = {
+  event: Event;
+  needsReview: { items: Photo[]; count: number };
+  slideshow: { items: Photo[]; count: number };
+  library: { items: Photo[]; count: number };
+  totalPhotoCount: number;
+  /** What the fake database holds. */
+  db: Photo[];
+};
+
+function fixtureEvent(over: Partial<Event> = {}): Event {
+  return {
+    id: FIXTURE_EVENT_ID,
+    organizer_id: "00000000-0000-4000-8000-0000000000a1",
+    name: "Wood Badge Section One Weekend Gathering and Photo Collection 2027",
+    slug: FIXTURE_SLUG,
+    description: null,
+    event_date: "2027-02-05",
+    upload_starts_at: null,
+    upload_ends_at: null,
+    moderation_enabled: true,
+    slideshow_interval_seconds: 8,
+    photo_limit: 250,
+    uploads_paused: false,
+    photo_quality: "fast",
+    created_at: "2026-11-01T09:00:00.000Z",
+    ...over,
+  };
+}
+
+// Pending photos are numbered from 0, approved-on-the-TV from 1000, the rest
+// of the library from 2000, so a test can say which is which from the id.
+const TV_BASE = 1000;
+const LIB_BASE = 2000;
+const newestFirst = (a: Photo, b: Photo) =>
+  a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : a.id < b.id ? 1 : -1;
+
+export function manageScenario(name: string): ManageScenario {
+  switch (name) {
+    // 14 waiting, 58 on the TV, 220 in the library (58 of them the TV's),
+    // a long event name, near the photo limit.
+    case "busy":
+    case "drained": {
+      const pendingCount = name === "busy" ? 14 : 5;
+      const pending = Array.from({ length: pendingCount }, (_, i) => fixturePhoto(i));
+      const tv = Array.from({ length: 58 }, (_, i) =>
+        fixturePhoto(TV_BASE + i, { status: "approved", in_slideshow: true }),
+      );
+      const rest = Array.from({ length: 162 }, (_, i) =>
+        fixturePhoto(LIB_BASE + i, {
+          status: i % 3 === 0 ? "rejected" : "approved",
+          in_slideshow: false,
+        }),
+      );
+      const db = [...pending, ...tv, ...rest];
+      const nonPending = [...tv, ...rest];
+      return {
+        event: fixtureEvent(),
+        needsReview: {
+          // Drained: other reviewers have decided every card this page loaded,
+          // but the server count still says photos are waiting.
+          items: name === "busy" ? pending.slice(0, 8) : [],
+          count: pendingCount,
+        },
+        slideshow: { items: tv.slice(0, 16), count: tv.length },
+        library: { items: [...nonPending].sort(newestFirst).slice(0, 24), count: nonPending.length },
+        totalPhotoCount: db.length,
+        db,
+      };
+    }
+    case "empty":
+      return {
+        event: fixtureEvent({ name: "Troop Camporee", photo_limit: 1100 }),
+        needsReview: { items: [], count: 0 },
+        slideshow: { items: [], count: 0 },
+        library: { items: [], count: 0 },
+        totalPhotoCount: 0,
+        db: [],
+      };
+    default:
+      throw new Error(`Unknown manage scenario: ${name}`);
+  }
+}

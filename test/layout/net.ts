@@ -108,6 +108,7 @@ export class Net {
   scenario: Scenario = { db: [] };
   private imageGate: Promise<void> | null = null;
   private scriptGate: Promise<void> | null = null;
+  private readGate: Promise<void> | null = null;
   private failImagesOn = false;
   private localHost: string;
 
@@ -126,6 +127,16 @@ export class Net {
     return () => {
       release();
       this.imageGate = null;
+    };
+  }
+
+  /** Reads of `photos` are held (not answered) until the returned function is called. */
+  holdPhotoReads(): () => void {
+    let release!: () => void;
+    this.readGate = new Promise<void>((res) => (release = res));
+    return () => {
+      release();
+      this.readGate = null;
     };
   }
 
@@ -216,6 +227,7 @@ export class Net {
       }
       const prefer = req.headers()["prefer"] ?? "";
       if (method === "GET" || method === "HEAD") {
+        if (this.readGate) await this.readGate;
         const { matched, page } = evaluate(this.scenario.db as unknown as Row[], url.searchParams);
         const headers: Record<string, string> = { ...CORS };
         if (prefer.includes("count=exact")) {

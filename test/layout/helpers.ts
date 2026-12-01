@@ -1,5 +1,5 @@
 import type { Locator, Page, TestInfo } from "@playwright/test";
-import { reviewScenario } from "../../src/test/layoutFixtures";
+import { manageScenario, reviewScenario } from "../../src/test/layoutFixtures";
 import type { Net } from "./net";
 
 export type Box = { x: number; y: number; width: number; height: number };
@@ -26,7 +26,8 @@ export async function openReview(
 ): Promise<void> {
   const s = reviewScenario(scenario);
   net.scenario = { db: s.db, failPhotoReads: s.failPhotoReads };
-  await page.goto(`/fixtures/review?s=${scenario}`);
+  // Not "load": a held image would block it forever.
+  await page.goto(`/fixtures/review?s=${scenario}`, { waitUntil: "domcontentloaded" });
   if (opts.waitHydrated !== false) await hydrated(page);
 }
 
@@ -43,17 +44,18 @@ export function review(page: Page) {
 }
 
 export async function sidewaysOverflow(page: Page): Promise<{ scrollWidth: number; innerWidth: number }> {
-  return page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    innerWidth: window.innerWidth,
-  }));
+  // Not window.innerWidth: in mobile emulation Chrome widens the layout
+  // viewport to fit overflowing content, so innerWidth would hide the very
+  // overflow this measures. The device's width is the project's viewport.
+  const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+  return { scrollWidth, innerWidth: page.viewportSize()!.width };
 }
 
 export async function verticalOverflow(page: Page): Promise<{ scrollHeight: number; innerHeight: number }> {
-  return page.evaluate(() => ({
-    scrollHeight: Math.max(document.documentElement.scrollHeight, document.body.scrollHeight),
-    innerHeight: window.innerHeight,
-  }));
+  const scrollHeight = await page.evaluate(() =>
+    Math.max(document.documentElement.scrollHeight, document.body.scrollHeight),
+  );
+  return { scrollHeight, innerHeight: page.viewportSize()!.height };
 }
 
 export function inViewport(b: Box, vp: { width: number; height: number }, tol = 0.5): boolean {
@@ -70,3 +72,31 @@ export async function screenshot(page: Page, testInfo: TestInfo, name: string): 
 
 export const isPhoneProject = (name: string) =>
   name === "phone-360" || name === "phone-390" || name === "landscape";
+
+export async function imageLoaded(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const img = document.querySelector("img");
+    return !!img && img.complete && img.naturalWidth > 0;
+  });
+}
+
+/** Waits until the current photo is decidable (loaded, past the dwell), then decides it. */
+export async function decide(page: Page, kind: "approve" | "reject"): Promise<void> {
+  const r = review(page);
+  await imageLoaded(page);
+  await r[kind].waitFor();
+  await page.waitForTimeout(500); // longer than the 400ms dwell (Feature 010 §3g)
+  await r[kind].click();
+}
+
+export async function openManage(
+  page: Page,
+  net: Net,
+  scenario: string,
+  opts: { waitHydrated?: boolean } = {},
+): Promise<void> {
+  const s = manageScenario(scenario);
+  net.scenario = { db: s.db, event: s.event as unknown as Record<string, unknown> };
+  await page.goto(`/fixtures/manage?s=${scenario}`, { waitUntil: "domcontentloaded" });
+  if (opts.waitHydrated !== false) await hydrated(page);
+}
