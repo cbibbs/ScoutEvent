@@ -125,17 +125,21 @@ so they come back to Supabase (Feature 006 §1a, amended 2026-11-30).
   private Supabase bucket `originals`, with SELECT and DELETE by the
   owner's **identity match** only, as in `20261005000000`, never
   `can_moderate_event()`. Writes are gated by an RLS INSERT policy and
-  by an originals budget that is closed by default. Neither store's
-  delete path exists yet: deleting a photograph does not yet remove an
-  original anywhere (Feature 006 T3.6).
+  by an originals budget that is closed by default. **Deleting a
+  photograph deletes its original** (Feature 006 T3.6, live 2026-12-01):
+  original first, then display copy, then row, each confirmed gone,
+  followed by an orphan sweep.
 
   **As designed on 2026-12-01** (Feature 006 §3b). Migration
   `20261201000000` holds this. It was **merged to `main` on 2026-12-01
   after a cold review**, and is frozen from then on. It is live once
   the pipeline applies it, and **verified** only when Feature 006
-  T3P.19's read-only block passes. The budget stays at 0, and nothing
-  in `src/` uses it yet. *(Applied and verified 2026-12-01: T3P.19
-  passed 38 of 38.)*
+  T3P.19's read-only block passes. *(Applied and verified 2026-12-01:
+  T3P.19 passed 38 of 38. `20261202000000`, the 24-hour lifetime and
+  owner-only existence checks, applied the same day.)* **The client half
+  (uploads, deletion, the owner's originals page) is live from
+  2026-12-01** after its cold review. The budget stays at 0 until
+  Feature 008 T6.9, so no original is kept yet.
   - Objects at `{event_id}/{uuid}`, bucket-relative, with no extension;
     the content type is in the object's metadata. 25 MiB per object, and
     image MIME types only. Both are reset by every run of the migration,

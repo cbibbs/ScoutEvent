@@ -554,7 +554,7 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
 > originals page at 360 px. Both are covered by T3.10's live checks and
 > Feature 008 T6.9.
 
-- [ ] T3.9 **Cold review of the client half** (added 2026-12-01). The
+- [x] T3.9 **Cold review of the client half** (added 2026-12-01). The
       `reviewer` agent, briefed with design §3b-§3c, requirements US-18
       to US-20, these tasks and the diff of `src/` since the client half
       began. Never give it the implementer's account (`CLAUDE.md`). It
@@ -567,6 +567,59 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
 
       Record each round's findings and fixes here. **Gates merging the
       client half.**
+      **Done 2026-12-01: Go.** Merged to `main` by **cherry-picking the
+      seven client-half commits only**, as `6a4a19e`-`fa12df3`, because the
+      branch tip also carried Feature 010, then under its own review.
+      Verified on the cherry-picked tree: 202 tests, lint and build.
+      - **The review's evidence:**
+        - 3,000 randomized failure worlds;
+        - a 400-world comparison with the old `deletePhotos`;
+        - 28 of 29 mutations caught.
+      - **The one property that held throughout:** no row was deleted
+        while its display copy or original survived, given the live
+        owner SELECT policy on `photo_originals`.
+      - **Its findings** become T3.11-T3.13 and the notes below. None
+        blocks anything.
+- [ ] T3.11 **The orphan sweep stops at 1,000 names** (T3.9 finding 2;
+      T3P.28's note).
+      - **The failure:** with more than 1,000 orphans, the second ask's
+        new names are neither removed nor counted, so
+        `sweep.remaining` reads 0.
+      - **Fix:** repeat the sweep, at most 5 rounds, while the second
+        answer contains names the first didn't. Log a count-only warning
+        if names remain after the last round.
+      - **Test first:** a case with new names in the second answer. A
+        "count the whole second answer" mutation survives today.
+- [ ] T3.12 **A truthful message when the original is gone but the display
+      copy was refused** (T3.9 finding 4; decided 2026-12-01, planner
+      role).
+      - **The failure:** the photo is kept with `REASON_REFUSED`, which
+        says "Nothing was lost or changed", but its full-size original
+        is gone.
+      - **Fix:** a new reason for exactly that case: *"This photo was
+        not deleted. Its full-size original was deleted, but Storage
+        refused to delete the photo itself, so it is still here and
+        still shown. Try deleting it again."* Today's text stays for
+        photos that never had an original.
+      - **Test first.**
+- [ ] T3.13 **Fix the stale comment above `probeObject`** in
+      `deletePhotos.ts` (T3.9 finding 1). It still recommends a signed
+      URL or the SDK's exists/info call, which design §3c Decision 3
+      rejected. Point it at `objectsPresent` / `owner_objects_present`.
+> **Notes from T3.9, recorded and not acted on:**
+> - **(Finding 3)** The client cannot tell "no reservation" from "a
+>   reservation hidden by RLS". It is safe only because the owner SELECT
+>   policy on `photo_originals` is in place, which is verified live. If
+>   that policy is ever changed, as in the display-copy privacy work
+>   (design §6), revisit step 1 of deletion.
+> - **(Finding 5)** `upload()` has no timeout and the SDK offers no
+>   abort, so a stalled original holds the queue until the guest
+>   reloads. Photos are unaffected. Watch the capture rate in Feature
+>   008 T6.9.
+> - **Only `PGRST202` falls back.** A future migration that revoked
+>   execute on `submit_photo_with_original` would make every Archive
+>   submission fail with `42501` instead of falling back. Keep its grant
+>   asserted, as the harness and T3P.19 row 07 do.
 - [ ] T3.10 **Ship, and the first live checks** (added 2026-12-01).
       1. Push. Confirm a Production deployment has reached a terminal
          state, and that `20261202000000` applied (Branching → `main`,
