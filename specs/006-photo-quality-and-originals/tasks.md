@@ -388,15 +388,6 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
       - `src/lib/supabase/types.ts` and `src/test/fakeSupabase.ts`.
 
       Any other match is a finding.
-- [ ] T3.5 Audit that no screen loads `original_path`: slideshow, review
-      queue, one-at-a-time, and all library grids stay on
-      `storage_path` (design §4). Check `PhotoManager.tsx`,
-      `ReviewQueue.tsx` and `Slideshow.tsx` specifically — all three
-      build image URLs from `storage_path` today and are where a
-      well-meaning "show the full-quality one" change would land.
-      *Amended 2026-12-01:* on Pro, also check that nothing but the
-      owner's download (T3P.6) and deletion (T3.6) reads
-      `photo_originals` or the `originals` bucket.
 
 ## Phase 3 additions — needed on either store (added 2026-11-30)
 
