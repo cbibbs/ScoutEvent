@@ -72,7 +72,7 @@ chosen to keep.
   quietly, a small number of times, without showing the guest an error
   (design.md §3c).
 - *(Added 2026-12-01; provisional until the organizer answers design.md
-  §3c, O1.)* WHILE a guest's originals are still being sent, THE SYSTEM
+  §3c, O1; confirmed by the organizer 2026-12-01.)* WHILE a guest's originals are still being sent, THE SYSTEM
   SHALL say so in one quiet line on the guest's page. It SHALL NOT show
   this as an error, and SHALL NOT change what each photo's own status
   says.

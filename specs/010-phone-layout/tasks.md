@@ -36,7 +36,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
 
 ## Phase 1 — The layout check (US-49; design §7)
 
-- [ ] T1.1 **Fixture build mode and the runner.** In `next.config.ts`,
+- [x] T1.1 **Fixture build mode and the runner.** In `next.config.ts`,
       only when `SCOUTEVENT_FIXTURES=1`: add `fixture.tsx` to
       `pageExtensions` (keeping the defaults) and set `distDir` to
       `.next-fixtures`. Add `@playwright/test` as a dev dependency,
@@ -56,7 +56,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
       `npm run build` (no flag) lists no `/fixtures` route and writes
       nothing under `.next/server/app/fixtures`; `npm run lint` passes.
       Record all three results here.
-- [ ] T1.2 **Network fake and request guard** on the Playwright side
+- [x] T1.2 **Network fake and request guard** on the Playwright side
       (design §7a, §7b lock 3): `/rest/v1/photos` GET, HEAD and PATCH
       evaluated against a scenario's rows (`eq`, `neq`, the keyset
       `or` filters via `src/test/modelSupabase.ts`'s parser, `order`,
@@ -72,7 +72,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
       page query, one count query and one guarded PATCH, and gets the
       expected rows, count and refusal; and a spec showing that a
       request to any other host fails the test.
-- [ ] T1.3 **Review fixture page and scenarios.**
+- [x] T1.3 **Review fixture page and scenarios.**
       `src/app/fixtures/review/page.fixture.tsx` renders `ReviewQueue`
       from `src/test/layoutFixtures.ts`, scenario chosen by `?s=`,
       covering design §7c's review list (three image shapes, a
@@ -82,7 +82,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
       skipped remain, nothing to review, could not load). Design §7c.
       **Verify:** every scenario renders at desktop-1280 and its
       screenshot is saved under `test-results/layout/`.
-- [ ] T1.4 **Review-screen assertions, written red.** Every review row
+- [x] T1.4 **Review-screen assertions, written red.** Every review row
       of design §7c's table, as specs, run against today's
       `ReviewQueue`. The first spec asserts that touch emulation makes
       `(pointer: coarse)` match. **Record which rows fail today**
@@ -91,7 +91,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
       row cannot fail on the fixture, which has no site layout; T2.1
       verifies the real route. US-41-US-44.
       Tick when the specs exist and the red run is recorded.
-- [ ] T1.5 **Extract `ManageEventView`** (design §4a step 1): the
+- [x] T1.5 **Extract `ManageEventView`** (design §4a step 1): the
       server page keeps its guard and queries and renders
       `src/components/manage/ManageEventView.tsx` with today's markup,
       moved without change. Resolve `origin` on the server with
@@ -102,7 +102,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
       fixture page (T1.6) the browser console shows **no hydration
       error** (it did before, from `ShareLinks`); the cold reviewer
       confirms the markup moved unchanged.
-- [ ] T1.6 **Event-page fixture page, scenarios and assertions.**
+- [x] T1.6 **Event-page fixture page, scenarios and assertions.**
       `src/app/fixtures/manage/page.fixture.tsx` renders
       `ManageEventView` for the owner scenarios in design §7c (busy,
       empty, drained). Write every event-page row of §7c's table and run
@@ -114,7 +114,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
 
 ## Phase 2 — The review screen (US-41 to US-44; design §3)
 
-- [ ] T2.1 **Own route group, filling the screen.** Move the page to
+- [x] T2.1 **Own route group, filling the screen.** Move the page to
       `src/app/(focus)/dashboard/[slug]/review/page.tsx` (same URL, same
       guard, no group layout). `ReviewQueue`'s root becomes a `<main>`
       exactly `100dvh` tall (falling back to `100vh`) with three rows:
@@ -126,7 +126,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
       `next dev`; check rows "no vertical scroll while deciding" and
       "no Sign out or Dashboard on the review screen" pass. The latter
       on the real route is confirmed in T5.3.
-- [ ] T2.2 **Top bar.** "Exit review" top-left as an outline button
+- [x] T2.2 **Top bar.** "Exit review" top-left as an outline button
       with a back chevron, 44px minimum (P1). Below `lg`: "N left in
       this batch" and "You: N decided" on two right-aligned lines, and a
       full-width progress line under the bar tracking the first (P3,
@@ -137,7 +137,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
       **Verify:** check rows: no sideways scroll in every review
       scenario on every project, including desktop-1024; Exit review at
       least 44 × 44 and fully in the viewport on phone and landscape.
-- [ ] T2.3 **Action bar.** Reject, Skip, Approve, in that order **at
+- [x] T2.3 **Action bar.** Reject, Skip, Approve, in that order **at
       every width**; pinned as the bottom row; buttons at least 48px
       tall below `lg`, gaps of at least 8px, centred and capped at
       ~36rem; "Skip" below `lg`, "Skip for now" at `lg`;
@@ -145,17 +145,17 @@ design §8). If T0.1 overturns one, change the spec before the code.
       **Verify:** check rows: targets, fully in viewport, Skip between
       Reject and Approve, the bar's position unchanged across a
       decision and across a notice appearing and being dismissed.
-- [ ] T2.4 **Photo sizing.** Whole image, `object-contain`, filling the
+- [x] T2.4 **Photo sizing.** Whole image, `object-contain`, filling the
       photo area; uploader name on one truncated line; `max-h-[65vh]`
       removed. Design §3e. US-42.
       **Verify:** check row "the image's box ends above the action bar"
       for portrait, landscape and wide images on phone-360, phone-390
       and landscape.
-- [ ] T2.5 **Keyboard hints** only at `lg` with a fine pointer
+- [x] T2.5 **Keyboard hints** only at `lg` with a fine pointer
       (`lg:pointer-fine:`); the key handlers unchanged. Design §3f, §2.
       **Verify:** check rows: hidden on phone and landscape, shown on
       desktop-1280.
-- [ ] T2.6 **The decision rule.** A pure function in `src/lib/review/`
+- [x] T2.6 **The decision rule.** A pure function in `src/lib/review/`
       (e.g. `decisionReady`) with `DECISION_DWELL_MS = 400`; component
       state `{ photoId, load, loadedAt }` compared against the current
       photo, with `loadedAt` taken in the `load` handler; `<img>` keyed
@@ -168,7 +168,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
       one loaded before hydration; and a spec that presses A twice in
       quick succession after a decidable photo and confirms **exactly
       one** PATCH was sent.
-- [ ] T2.7 **End states.** End of batch, skipped remain, nothing to
+- [x] T2.7 **End states.** End of batch, skipped remain, nothing to
       review and could not load fit at 360px, with every button at
       least 44px. When `newSinceHorizon > 0`, "Review the N new photos";
       on the empty screen, "Check again". Both call `router.refresh()`;
@@ -181,6 +181,52 @@ design §8). If T0.1 overturns one, change the spec before the code.
       the cold reviewer and by T5.3's optional step.
 
 ## Phase 3 — The event page (US-45 to US-47; design §4)
+
+> **Status, 2026-12-01: Phases 1 and 2 implemented (commits `7f197f9`
+> to `f7056a2`), not yet reviewed or merged.**
+> - **Results:** `npm test` passes 98 of 98, `npm run test:db` 115 of
+>   115, and lint and build are clean.
+> - **`npm run test:layout`:**
+>   - the review screen passes 209 checks;
+>   - the request guard passes 35, including a deliberately failing
+>     request that proves the locks;
+>   - the smoke test passes 10;
+>   - the **45 event-page rows fail, as T1.6 wrote them**, until Phase 3.
+>   - The suite as a whole is therefore red until Phase 3 lands. Merge
+>     only after Phase 3 and T5.2's cold review.
+> - **T1.1's three lock results** (recorded here, as T1.1 asks):
+>   - the fixture routes exist only under the build flag;
+>   - the fixture build points Supabase at a `.invalid` host;
+>   - the browser fails every other host, proven with a deliberate
+>     request.
+>
+> **Notes from the implementer, for the planner (none blocks Phase 3):**
+> - **Design §7c's "`scrollWidth ≤ innerWidth`" can never fail** in
+>   mobile emulation, because Chrome widens `innerWidth` to fit overflow.
+>   The check compares against the project's viewport width instead.
+>   Amend §7c to say so.
+> - **The sideways overflow does not reproduce at 1024px**, where the
+>   bar shrinks. Only phones overflow, so §1a's measurement overstated
+>   it.
+> - **The Chrome path:** the config uses `/opt/pw-browsers/chromium`
+>   (override with `SCOUTEVENT_CHROME`), not T1.1's
+>   `/usr/bin/google-chrome`. `@playwright/test` is pinned to 1.63.0, to
+>   match the installed Playwright.
+> - **Stale end-screen sentence.** `arrivalsText` (Feature 009,
+>   `src/lib/review/session.ts`) still says "Exit and reopen review to
+>   start a new session" directly above P13's new "Review the N new
+>   photos" button. **Decided 2026-12-01 (planner role):** drop that
+>   sentence wherever the button is shown. The Feature 009 tests for
+>   `arrivalsText` change accordingly; that change is signed off here.
+>   This is T3.9 below.
+> - **The bar-position row uses the Approve button as a proxy**,
+>   because there is no action-bar element to locate.
+> - **The notice's dismiss control was widened to 44×44**, per
+>   PROJECT.md's rule that every control meets the touch-target size.
+> - **Stale `.next` types** after a route move broke the fixture build's
+>   type-check, and `rm -rf .next` fixed it. Expect it again whenever a
+>   route moves.
+
 
 - [ ] T3.1 **The phone order.** `src/components/manage/phoneOrder.ts`
       with the six literal order classes; `ManageEventView`'s container
@@ -253,6 +299,12 @@ design §8). If T0.1 overturns one, change the spec before the code.
       **Verify:** not reachable by the fixture check, because the header
       reads a real session on the server. Checked by the cold reviewer
       and in T5.3 (Sign out, then Cancel, and still signed in).
+
+- [ ] T3.9 **Drop the stale end-screen sentence** (Phase 1-2 notes).
+      `arrivalsText` stops saying "Exit and reopen review to start a new
+      session" wherever P13's "Review the N new photos" button is shown.
+      Update Feature 009's `arrivalsText` tests to match; that is signed
+      off above. Verify with `npm test` and the end-screen layout rows.
 
 ## Phase 4 — Records
 

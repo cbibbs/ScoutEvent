@@ -360,7 +360,7 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
       - the third failure is given up whatever its kind;
       - a retry due after the 23-hour mark is given up.
 
-      **The guest's line (O1, provisional; requirements US-19):**
+      **The guest's line (O1, confirmed by the organizer 2026-12-01; requirements US-19):**
       "Also saving full-size copies for the organizer (N left). Leaving
       this page open helps." It is shown only while N > 0, in the soft
       text colour, below the list, behind `SHOW_ORIGINALS_PROGRESS`.

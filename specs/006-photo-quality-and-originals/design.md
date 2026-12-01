@@ -1544,7 +1544,7 @@ file, { upsert: false })`. Its content type travels with it.
   stricter than the server's loses originals the server would accept
   (Feature 007's lesson). An unsupported type is sent once and refused.
 
-**What the guest sees (O1, provisional).** Each photo's status is
+**What the guest sees (O1, confirmed by the organizer 2026-12-01).** Each photo's status is
 exactly as today: "Uploaded ✓" once the photo is done, whatever happens
 to its original. Below the list, and only while at least one original
 is waiting or uploading, there is one quiet line in the soft text
@@ -1702,7 +1702,7 @@ handled:
 
 ### Organizer question
 
-- **O1** (requirements US-19, provisional): show the quiet line "Also
+- **O1** (requirements US-19; **confirmed by the organizer 2026-12-01: show the line**): show the quiet line "Also
   saving full-size copies for the organizer (N left). Leaving this page
   open helps." on the guest page while originals are uploading?
   *Default: yes.* A page closed early loses its originals, and the
