@@ -10,7 +10,9 @@ import {
   reconcileRows,
   replaceTiles,
   settle,
+  tileOutcome,
 } from "./tvList";
+import type { DecideResult } from "@/lib/review/decidePhoto";
 
 const photo = (id: string, over: Partial<Photo> = {}): Photo =>
   ({
@@ -129,5 +131,30 @@ describe("liveCount", () => {
     expect(liveCount(three())).toBe(3);
     expect(liveCount(markBusy(three(), "a"))).toBe(3);
     expect(liveCount(settle(three(), "a", "off"))).toBe(2);
+  });
+});
+
+describe("tileOutcome (what a finished write does to its tile)", () => {
+  const applied: DecideResult = { outcome: "applied", photo: photo("a", { in_slideshow: false }) };
+  const refused = (current: Extract<DecideResult, { outcome: "alreadyDecided" }>["current"]): DecideResult => ({
+    outcome: "alreadyDecided",
+    current,
+  });
+  it("applied: the tile is off the TV", () => {
+    expect(tileOutcome(applied)).toBe("off");
+  });
+  it("refused, and the read-back shows the photo is no longer in the slideshow: off", () => {
+    expect(tileOutcome(refused({ state: "row", photo: photo("a", { status: "rejected", in_slideshow: false }) }))).toBe("off");
+    expect(tileOutcome(refused({ state: "row", photo: photo("a", { in_slideshow: false }) }))).toBe("off");
+  });
+  it("refused because the row is gone: off", () => {
+    expect(tileOutcome(refused({ state: "gone" }))).toBe("off");
+  });
+  it("refused but the read-back says it is still on the TV, or the read-back failed: live again", () => {
+    expect(tileOutcome(refused({ state: "row", photo: photo("a") }))).toBe("live");
+    expect(tileOutcome(refused({ state: "unknown" }))).toBe("live");
+  });
+  it("a failed write: live again", () => {
+    expect(tileOutcome({ outcome: "error", message: "offline" })).toBe("live");
   });
 });

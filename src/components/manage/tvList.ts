@@ -1,4 +1,5 @@
 import type { Photo } from "@/lib/supabase/types";
+import type { DecideResult } from "@/lib/review/decidePhoto";
 import { matchesSlideshow } from "./sections";
 
 // State of the phone's "On the TV" list (Feature 010 design §4c). Pure.
@@ -62,3 +63,18 @@ export const canRefresh = (tiles: Tile[]): boolean => !tiles.some((t) => t.state
 
 export const liveCount = (tiles: Tile[]): number =>
   tiles.filter((t) => t.state !== "off").length;
+
+/**
+ * What a finished "take off the TV" write does to its tile. Off when it was
+ * applied or the read-back shows the photo is no longer in the slideshow; live
+ * again when the write failed or nothing can be said (the notice tells the
+ * organizer either way).
+ */
+export function tileOutcome(r: DecideResult): "off" | "live" {
+  if (r.outcome === "applied") return "off";
+  if (r.outcome === "error") return "live";
+  const c = r.current;
+  if (c.state === "gone") return "off";
+  if (c.state === "row") return matchesSlideshow(c.photo) ? "live" : "off";
+  return "live";
+}
