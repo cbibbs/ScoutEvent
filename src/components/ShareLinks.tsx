@@ -35,11 +35,9 @@ function CopyableLink({ label, url }: { label: string; url: string }) {
   );
 }
 
-export function ShareLinks({ slug }: { slug: string }) {
-  const [origin] = useState(
-    () => (typeof window !== "undefined" ? window.location.origin : ""),
-  );
-
+// `origin` is resolved on the server (requestOrigin.ts) and passed in, so the
+// server and client first renders are identical (Feature 005 design §1).
+export function ShareLinks({ slug, origin }: { slug: string; origin: string }) {
   if (!origin) return null;
 
   return (
