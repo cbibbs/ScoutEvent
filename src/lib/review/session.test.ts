@@ -158,10 +158,10 @@ describe("arrivalsText (US-37)", () => {
     expect(arrivalsText(null)).toBe("Checking whether new photos have arrived…");
     expect(arrivalsText(0)).toBe("No new photos have arrived since you started.");
     expect(arrivalsText(1)).toBe(
-      "1 new photo has arrived since you started. Exit and reopen review to start a new session.",
+      "1 new photo has arrived since you started.",
     );
     expect(arrivalsText(18)).toBe(
-      "18 new photos have arrived since you started. Exit and reopen review to start a new session.",
+      "18 new photos have arrived since you started.",
     );
   });
 });
