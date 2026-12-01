@@ -589,6 +589,12 @@ and the organizer's laptop is busy running the TV.
   person refreshes (Feature 010 US-46). *Provisional until P10 is
   confirmed.*
 - Keyboard hints only at `lg` with a fine pointer.
+- **Hide on a plain wrapper, never on a component class.** `.chip`,
+  `.select-chip`, `.btn` and `.section-label` are unlayered CSS that set
+  `display`, which defeats Tailwind's `hidden` and `lg:hidden` on the
+  same element. Put `hidden` / `lg:block` / `max-lg:hidden` on a plain
+  `div` around them. Hide the inactive width's heading with
+  `display: none`, not `sr-only`, so a screen reader hears one heading.
 
 ## Automated checks
 

@@ -12,11 +12,11 @@ const sections = (page: Page) => ({
   needsReview: page.getByText(/^Needs review · /),
   // The heading is "In the slideshow" today and "On the TV" after Phase 3; the
   // order row must not depend on which (the label has its own row below).
-  tv: page.getByText(/^(On the TV|In the slideshow) · /),
+  tv: page.getByText(/^(On the TV|In the slideshow) · /).filter({ visible: true }),
   upload: page.getByText(/^Uploads are (open|stopped|closed)/),
   library: page.getByText(/^Library · /),
-  share: page.getByText("Share with guests", { exact: true }),
-  settings: page.getByText("Settings", { exact: true }),
+  share: page.getByText("Share with guests", { exact: true }).filter({ visible: true }),
+  settings: page.getByText("Settings", { exact: true }).filter({ visible: true }),
 });
 
 const y = async (l: import("@playwright/test").Locator) => (await boxOf(l.first())).y;
@@ -117,14 +117,21 @@ test.describe("event page: On the TV on a phone (US-46)", () => {
     await openManage(page, net, "busy");
     const imgs = tv(page).locator("img:visible");
     await expect(imgs.first()).toBeVisible();
+    // Page-relative: the click may scroll the page (landscape), which moves
+    // every viewport-relative box without any tile moving in the layout.
+    const pageBox = async (i: number) => {
+      const b = await boxOf(imgs.nth(i));
+      const sy = await page.evaluate(() => window.scrollY);
+      return { ...b, y: b.y + sy };
+    };
     const before = [];
-    for (let i = 0; i < 6; i++) before.push(await boxOf(imgs.nth(i)));
+    for (let i = 0; i < 6; i++) before.push(await pageBox(i));
     await tile(page).first().click();
     await expect(page.getByText("Off the TV").first()).toBeVisible();
     await expect.poll(() => net.patches().length).toBe(1);
     expect(net.patches()[0].body).toMatchObject({ in_slideshow: false });
     for (let i = 1; i < 6; i++) {
-      const after = await boxOf(imgs.nth(i));
+      const after = await pageBox(i);
       expect(after, `tile ${i} did not move`).toEqual(before[i]);
     }
   });

@@ -80,6 +80,21 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
+## Layout check
+
+```bash
+npm run test:layout
+```
+
+Phone and desktop layout checks in Playwright (five viewport projects).
+It uses the Chrome already in the dev container (`/usr/bin/google-chrome`,
+or set `SCOUTEVENT_CHROME` to another binary), so nothing is downloaded.
+It builds the app in fixture mode and drives fixture pages with synthetic
+data. It never contacts the live Supabase project: fixture routes exist
+only in a build made with `SCOUTEVENT_FIXTURES=1`, that build's Supabase
+URL is a `.invalid` host, and the browser fails any request to any other
+host. No sign-in is needed.
+
 ## Deploying (Vercel free tier)
 
 1. Push this repo to GitHub.

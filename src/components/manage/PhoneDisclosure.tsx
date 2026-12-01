@@ -8,8 +8,8 @@ import { useId, useState, type ReactNode } from "react";
 // unsaved input and a component its state: only visibility changes.
 //
 // Two headings, not a button that does nothing on desktop: the plain heading
-// is visually hidden (but still laid out in place) below `lg`, the button is
-// hidden at `lg`. Component classes such as `.section-label` set `display`
+// is `display: none` below `lg`, the button is hidden at `lg`, so only one
+// heading is in the accessibility tree at any width. Component classes such as `.section-label` set `display`
 // outside Tailwind's layers and would beat `hidden`, so visibility is put on
 // plain elements.
 export function PhoneDisclosure({
@@ -26,7 +26,7 @@ export function PhoneDisclosure({
 
   return (
     <section className={`card lg:p-6 ${className}`}>
-      <div className="sr-only lg:not-sr-only">
+      <div className="hidden lg:block">
         <h2 className="section-label mb-4">{title}</h2>
       </div>
       <button
