@@ -28,12 +28,12 @@ export async function Header() {
           </svg>
           <span className="font-display text-[17px]">ScoutEvent</span>
         </Link>
-        <nav className="flex items-center gap-5">
+        <nav className="flex items-center gap-1 lg:gap-5">
           {user ? (
             <>
               <Link
                 href="/dashboard"
-                className="text-sm font-semibold text-ink-soft hover:text-ink"
+                className="text-sm font-semibold text-ink-soft hover:text-ink max-lg:inline-flex max-lg:min-h-11 max-lg:items-center max-lg:px-3"
               >
                 Dashboard
               </Link>
