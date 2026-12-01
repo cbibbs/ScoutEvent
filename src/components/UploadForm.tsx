@@ -1,9 +1,22 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import imageCompression from "browser-image-compression";
 import { createClient } from "@/lib/supabase/client";
 import { uploadWindowState } from "@/lib/uploadWindow";
+import type { Event } from "@/lib/supabase/types";
+import { readQuality } from "@/lib/originals/quality";
+import { submitPhoto } from "@/lib/originals/submit";
+import {
+  SHOW_ORIGINALS_PROGRESS,
+  addJob,
+  classifyUploadError,
+  jobsLeft,
+  nextAction,
+  settle,
+  startJob,
+  type Queue,
+} from "@/lib/originals/queue";
 
 const MAX_ORIGINAL_SIZE_MB = 15;
 
@@ -48,13 +61,97 @@ export function UploadForm({ eventId }: { eventId: string }) {
   const [uploaderName, setUploaderName] = useState("");
   const [queue, setQueue] = useState<QueuedFile[]>([]);
 
+  // The originals queue (design §3c). Kept in refs: nothing renders from
+  // them except the count, which is copied to state after every change.
+  const originalsRef = useRef<Queue>({ jobs: [], uploading: null });
+  const originalFilesRef = useRef(new Map<string, File>());
+  // Display copies being prepared, uploaded or submitted. Originals wait
+  // for this to be empty (US-19).
+  const busyRef = useRef(new Set<string>());
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [originalsLeft, setOriginalsLeft] = useState(0);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  // Runs the queue's next step. Called on every add, every settle of a
+  // display copy or an original, and every timer.
+  function pump() {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = null;
+    for (;;) {
+      const now = Date.now();
+      const action = nextAction(originalsRef.current, now, busyRef.current.size);
+      if (action.type === "giveUp") {
+        // Silent: a give-up shows the guest nothing.
+        originalsRef.current = settle(
+          originalsRef.current,
+          action.key,
+          "giveUp",
+          now,
+        ).queue;
+        originalFilesRef.current.delete(action.key);
+        continue;
+      }
+      if (action.type === "start") {
+        void uploadOriginal(action.key);
+      } else if (action.type === "wait" && action.until !== undefined) {
+        timerRef.current = setTimeout(pump, Math.max(0, action.until - now));
+      }
+      break;
+    }
+    setOriginalsLeft(jobsLeft(originalsRef.current));
+  }
+
+  async function uploadOriginal(key: string) {
+    const job = originalsRef.current.jobs.find((j) => j.key === key);
+    const file = originalFilesRef.current.get(key);
+    if (!job || !file) return;
+    originalsRef.current = startJob(originalsRef.current, key, Date.now());
+
+    let outcome: ReturnType<typeof classifyUploadError>;
+    try {
+      // Direct upload, never a signed URL or a resumable one (design §3c,
+      // Decision 2). The reserved name is a write credential: it is not
+      // logged, rendered or put in a URL.
+      const { error } = await supabase.storage
+        .from("originals")
+        .upload(job.name, file, {
+          upsert: false,
+          ...(file.type ? { contentType: file.type } : {}),
+        });
+      outcome = classifyUploadError(error);
+    } catch (err) {
+      outcome = classifyUploadError(err);
+    }
+    const settled = settle(originalsRef.current, key, outcome, Date.now());
+    originalsRef.current = settled.queue;
+    if (settled.outcome !== "retrying") originalFilesRef.current.delete(key);
+    pump();
+  }
+
   function updateFile(id: string, patch: Partial<QueuedFile>) {
     setQueue((prev) =>
       prev.map((f) => (f.id === id ? { ...f, ...patch } : f)),
     );
   }
 
+  // A display copy is busy from the moment its file is picked until it
+  // reaches done or error, so no original starts in between.
   async function processFile(id: string, file: File) {
+    busyRef.current.add(id);
+    try {
+      await runFile(id, file);
+    } finally {
+      busyRef.current.delete(id);
+      pump();
+    }
+  }
+
+  async function runFile(id: string, file: File) {
     if (!file.type.startsWith("image/")) {
       updateFile(id, { status: "error", error: "Not an image file" });
       return;
@@ -101,14 +198,12 @@ export function UploadForm({ eventId }: { eventId: string }) {
           supabase.rpc("event_photo_count", { p_event_id: eventId }),
           supabase
             .from("events")
-            .select("upload_starts_at, upload_ends_at, uploads_paused, photo_limit")
+            // "*", never a column list: naming photo_quality before its
+            // migration applies would fail the whole read and silently
+            // switch off the window and limit checks (tasks T3.3).
+            .select("*")
             .eq("id", eventId)
-            .maybeSingle<{
-              upload_starts_at: string | null;
-              upload_ends_at: string | null;
-              uploads_paused: boolean;
-              photo_limit: number;
-            }>(),
+            .maybeSingle<Event>(),
         ],
       );
       if (freshEvent) {
@@ -151,13 +246,21 @@ export function UploadForm({ eventId }: { eventId: string }) {
 
       const dimensions = await readImageDimensions(compressed);
 
-      const { error: rpcError } = await supabase.rpc("submit_photo", {
-        p_event_id: eventId,
-        p_storage_path: storagePath,
-        p_uploader_name: uploaderName || null,
-        p_width: dimensions?.width ?? null,
-        p_height: dimensions?.height ?? null,
-      });
+      // Missing or unreadable means Fast. Sharp behaves as Fast until
+      // Phase 2 is built.
+      const wantsOriginal =
+        !!freshEvent && readQuality(freshEvent) === "archive";
+      const { error: rpcError, name: originalName } = await submitPhoto(
+        supabase,
+        {
+          p_event_id: eventId,
+          p_storage_path: storagePath,
+          p_uploader_name: uploaderName || null,
+          p_width: dimensions?.width ?? null,
+          p_height: dimensions?.height ?? null,
+        },
+        wantsOriginal,
+      );
 
       if (rpcError) {
         // submit_photo() refused (uploads closed/paused for this event,
@@ -186,6 +289,17 @@ export function UploadForm({ eventId }: { eventId: string }) {
       }
 
       updateFile(id, { status: "done" });
+      // The photo is done. Its original, if one was reserved, queues
+      // behind every display copy and never changes this status.
+      if (originalName) {
+        const key = crypto.randomUUID();
+        originalFilesRef.current.set(key, file);
+        originalsRef.current = addJob(originalsRef.current, {
+          key,
+          name: originalName,
+          reservedAt: Date.now(),
+        });
+      }
     } catch (err) {
       updateFile(id, {
         status: "error",
@@ -278,6 +392,13 @@ export function UploadForm({ eventId }: { eventId: string }) {
             </li>
           ))}
         </ul>
+      )}
+
+      {SHOW_ORIGINALS_PROGRESS && originalsLeft > 0 && (
+        <p className="text-[13px] text-ink-soft">
+          Also saving full-size copies for the organizer ({originalsLeft}{" "}
+          left). Leaving this page open helps.
+        </p>
       )}
 
       <label className="flex flex-col">
