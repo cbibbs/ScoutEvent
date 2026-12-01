@@ -1,4 +1,5 @@
 export type PhotoStatus = "pending" | "approved" | "rejected";
+export type PhotoQuality = "fast" | "sharp" | "archive";
 
 // `type` (not `interface`) so these are structurally compatible with
 // @supabase/supabase-js's `Record<string, unknown>`-based GenericTable
@@ -18,6 +19,7 @@ export type Event = {
   slideshow_interval_seconds: number;
   photo_limit: number;
   uploads_paused: boolean;
+  photo_quality: PhotoQuality;
   created_at: string;
 };
 
@@ -30,8 +32,16 @@ export type Photo = {
   in_slideshow: boolean;
   width: number | null;
   height: number | null;
+  // Written only by attach_photo_original() (security definer). Not in the
+  // photos column-level UPDATE grant (Feature 009 design §4), so a client
+  // write is refused; Insert/Update below omit them for the same reason.
+  original_path: string | null;
+  original_bytes: number | null;
+  display_bytes: number | null;
   created_at: string;
 };
+
+type PhotoServerOnly = "original_path" | "original_bytes" | "display_bytes";
 
 export type EventApproverLink = {
   event_id: string;
@@ -63,9 +73,9 @@ export type Database = {
       };
       photos: {
         Row: Photo;
-        Insert: Partial<Photo> &
+        Insert: Partial<Omit<Photo, PhotoServerOnly>> &
           Pick<Photo, "event_id" | "storage_path" | "status">;
-        Update: Partial<Photo>;
+        Update: Partial<Omit<Photo, PhotoServerOnly>>;
         Relationships: [];
       };
       event_approver_links: {
@@ -94,6 +104,10 @@ export type Database = {
           p_height?: number | null;
         };
         Returns: Photo;
+      };
+      attach_photo_original: {
+        Args: { p_photo_id: string; p_storage_path: string; p_bytes: number };
+        Returns: undefined;
       };
       event_photo_count: {
         Args: { p_event_id: string };

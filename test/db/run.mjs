@@ -159,11 +159,40 @@ async function concurrentClaims() {
   psql(`delete from public.event_approver_links where token = 'tok-race';`);
 }
 
+// --- T3P.1: the originals migration fails if the bucket is public -------------
+
+function publicBucketRefused() {
+  const name = "T3P.1 the originals migration refuses to apply while the bucket is public";
+  const file = migrations.find((m) => m.includes("originals_capture"));
+  if (!file) return record(name, false, "no originals_capture migration found");
+  const sql = fs.readFileSync(path.join(migrationsDir, file), "utf8");
+  // Re-applying must never reset a budget an operator has opened.
+  psql(`update public.originals_budget set bytes = 123456;`);
+  const reapply = psql(sql);
+  const kept = psql(`select bytes from public.originals_budget;`).stdout.trim();
+  psql(`update public.originals_budget set bytes = 0;`);
+  record("T3P.2 re-applying the migration keeps an opened budget", reapply.status === 0 && kept === "123456",
+    `exit ${reapply.status}, budget after re-apply: ${kept} (expected 123456) ${reapply.stderr}`);
+  const flip = psql(`update storage.buckets set public = true where id = 'originals';`);
+  if (flip.status !== 0) return record(name, false, flip.stderr);
+  const refused = psql(sql);
+  const stillPublic = psql(`select public from storage.buckets where id = 'originals';`).stdout.trim();
+  psql(`update storage.buckets set public = false where id = 'originals';`);
+  const reapplied = psql(sql);
+  const ok = refused.status !== 0 && /originals.*public/i.test(refused.stderr)
+    && stillPublic === "t" && reapplied.status === 0;
+  record(name, ok,
+    `public-bucket apply exit ${refused.status} (${refused.stderr.trim()}); bucket flag after: ${stillPublic} ` +
+    `(the migration must not quietly flip it); clean re-apply exit ${reapplied.status} ${reapplied.stderr}`);
+}
+
 try {
   await concurrentClaims();
 } catch (e) {
   record("concurrency harness", false, String(e));
 }
+
+publicBucketRefused();
 
 stop();
 const failed = results.filter((x) => !x.ok);

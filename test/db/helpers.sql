@@ -108,4 +108,30 @@ begin
     values (t.id('E1'), t.id('A'))$q$;
 end $$;
 
+-- Feature 006 (originals). Every condition of the originals INSERT policy
+-- satisfied for E1: archive quality, window unset (open), not paused, and
+-- a budget of 1,000,000 bytes. Cases then break exactly one thing.
+create or replace function t.open_originals() returns void language plpgsql as $$
+begin
+  execute $q$update public.events set photo_quality = 'archive' where id = t.id('E1')$q$;
+  execute $q$update public.originals_budget set bytes = 1000000$q$;
+end $$;
+
+-- A guest-style upload into the originals bucket, as whoever is logged in.
+create or replace function t.put(p_name text, p_size bigint default 100) returns void
+language plpgsql as $$
+begin
+  insert into storage.objects (bucket_id, name, metadata)
+    values ('originals', p_name, jsonb_build_object('size', p_size));
+end $$;
+
+-- An object that is already there (run as the superuser): an orphan, or
+-- one whose photo row exists, the bucket cannot tell.
+create or replace function t.seed_object(p_bucket text, p_name text, p_size bigint)
+returns void language plpgsql as $$
+begin
+  insert into storage.objects (bucket_id, name, metadata)
+    values (p_bucket, p_name, jsonb_build_object('size', p_size));
+end $$;
+
 grant execute on all functions in schema t to anon, authenticated;

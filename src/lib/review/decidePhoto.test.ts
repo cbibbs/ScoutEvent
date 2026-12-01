@@ -13,6 +13,9 @@ const photo = (over: Partial<Photo> = {}): Photo => ({
   in_slideshow: true,
   width: null,
   height: null,
+  original_path: null,
+  original_bytes: null,
+  display_bytes: null,
   created_at: "2026-11-30T10:00:00+00:00",
   ...over,
 });
