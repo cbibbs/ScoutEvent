@@ -167,4 +167,22 @@ begin
   return v_name;
 end $$;
 
+-- Assert that running q raises an error with this SQLSTATE (T3P.24).
+create or replace function t.throws_state(q text, state text, msg text) returns void
+language plpgsql as $$
+declare got text := null;
+begin
+  begin
+    execute q;
+  exception when others then
+    got := sqlstate;
+  end;
+  if got is null then
+    raise exception 'ASSERT FAILED: % (expected SQLSTATE %, got no error)', msg, state;
+  end if;
+  if got <> state then
+    raise exception 'ASSERT FAILED: % (expected SQLSTATE %, got %)', msg, state, got;
+  end if;
+end $$;
+
 grant execute on all functions in schema t to anon, authenticated;
