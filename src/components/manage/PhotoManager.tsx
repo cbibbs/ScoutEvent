@@ -9,6 +9,7 @@ import {
   decidePhotos,
   describeBulk,
   readBackStatus,
+  type DecideResult,
 } from "@/lib/review/decidePhoto";
 import {
   bulkPlan,
@@ -19,12 +20,14 @@ import {
 } from "@/lib/review/actions";
 import { loadMorePending, mergeLoaded } from "@/lib/review/keyset";
 import { elsewhereMessage } from "@/lib/review/session";
+import { fetchSlideshowRecent } from "@/lib/review/slideshowRecent";
 import {
   COUNT_REFRESH_DEBOUNCE_MS,
   LIBRARY_PAGE_SIZE,
   NEEDS_REVIEW_PAGE_SIZE,
   POLL_FALLBACK_MS,
   SLIDESHOW_PAGE_SIZE,
+  SLIDESHOW_RECENT_COUNT,
 } from "./constants";
 import {
   deletePhotos,
@@ -41,6 +44,17 @@ import {
   type LibraryFilters,
   type SectionState,
 } from "./sections";
+import { phoneOrder } from "./phoneOrder";
+import {
+  initTiles,
+  liveCount,
+  markBusy,
+  reconcileDeleted,
+  reconcileRows,
+  replaceTiles,
+  settle,
+  tileOutcome,
+} from "./tvList";
 
 export function PhotoManager({
   eventId,
@@ -48,12 +62,15 @@ export function PhotoManager({
   needsReview: initialNeedsReview,
   slideshow: initialSlideshow,
   library: initialLibrary,
+  tvRecent,
 }: {
   eventId: string;
   eventSlug: string;
   needsReview: SectionState;
   slideshow: SectionState;
   library: SectionState;
+  /** The newest photos in the slideshow, newest first (phone "On the TV"). */
+  tvRecent: Photo[];
 }) {
   const supabase = useMemo(() => createClient(), []);
 
@@ -92,19 +109,16 @@ export function PhotoManager({
   const [decisionNotice, setDecisionNotice] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState<Set<string>>(new Set());
 
-  // Mobile-only nudge banner; dismiss lasts for this page view (no
-  // localStorage read on mount — that would either desync from SSR or
-  // need a setState-in-effect, and this is decorative, not load-bearing).
-  const [bannerDismissed, setBannerDismissed] = useState(false);
-
-  function dismissBanner() {
-    setBannerDismissed(true);
-    try {
-      localStorage.setItem(`scoutevent:hideDesktopBanner:${eventId}`, "1");
-    } catch {
-      // Nothing to persist; the banner still hides for this render.
-    }
-  }
+  // The phone's "On the TV" list (Feature 010 §4c). Its own state, in
+  // newest-first order, because a tile is never moved or removed under a
+  // finger: see tvList.ts.
+  const [tiles, setTiles] = useState(() => initTiles(tvRecent));
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  // Written only from handlers, never during render.
+  const tvBusyIds = useRef(new Set<string>());
+  const refreshingRef = useRef(false);
+  const refreshQueuedRef = useRef(false);
 
   function publicUrlFor(path: string): string {
     return supabase.storage.from("photos").getPublicUrl(path).data.publicUrl;
@@ -196,6 +210,7 @@ export function PhotoManager({
           matchesLibrary(p, filtersRef.current),
         ),
       );
+      setTiles((prev) => reconcileRows(prev, rows));
       scheduleCountRefresh();
     },
     [scheduleCountRefresh],
@@ -206,6 +221,7 @@ export function PhotoManager({
       setNeedsReview((prev) => removeIdsFromSection(prev, ids));
       setSlideshow((prev) => removeIdsFromSection(prev, ids));
       setLibrary((prev) => removeIdsFromSection(prev, ids));
+      setTiles((prev) => reconcileDeleted(prev, ids));
       scheduleCountRefresh();
     },
     [scheduleCountRefresh],
@@ -361,7 +377,7 @@ export function PhotoManager({
   // Every status write goes through decidePhoto, which carries the
   // expected-status precondition (design §6). `expected` is the status the
   // card on screen showed.
-  async function updateOne(photo: Photo, action: PhotoAction) {
+  async function updateOne(photo: Photo, action: PhotoAction): Promise<DecideResult> {
     setDecisionNotice(null);
     setBusyIds((prev) => new Set(prev).add(photo.id));
     const r = await decidePhoto(supabase, { photoId: photo.id, ...planAction(action, photo) });
@@ -381,6 +397,7 @@ export function PhotoManager({
     } else {
       setDecisionNotice("Couldn't save that change. Check your connection and try again.");
     }
+    return r;
   }
 
   const approve = (p: Photo) => updateOne(p, "approve");
@@ -388,6 +405,50 @@ export function PhotoManager({
   const restore = (p: Photo) => updateOne(p, "restore");
   const removeFromSlideshow = (p: Photo) => updateOne(p, "removeFromSlideshow");
   const addToSlideshow = (p: Photo) => updateOne(p, "addToSlideshow");
+
+  // Refresh the phone's "On the TV" window: replaces the whole list. Waits
+  // for any tile whose write is in flight (it runs when the last one lands),
+  // and every tile is inert while it runs. Stable identity: the visibility
+  // listener below depends on it.
+  const refreshTv = useCallback(async () => {
+    if (refreshingRef.current) return;
+    if (tvBusyIds.current.size > 0) {
+      refreshQueuedRef.current = true;
+      return;
+    }
+    refreshingRef.current = true;
+    setRefreshing(true);
+    setRefreshFailed(false);
+    const r = await fetchSlideshowRecent(supabase, eventId, SLIDESHOW_RECENT_COUNT);
+    if (r.ok) setTiles(replaceTiles(r.rows));
+    else setRefreshFailed(true);
+    refreshingRef.current = false;
+    setRefreshing(false);
+  }, [eventId, supabase]);
+
+  // The phone was unlocked or the browser brought back: catch up.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refreshTv();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [refreshTv]);
+
+  // One tap, no confirmation (Feature 010 decision 3), through the same
+  // guarded write as everywhere else (expected status "approved").
+  async function takeOffTv(photo: Photo) {
+    if (refreshingRef.current || tvBusyIds.current.has(photo.id)) return;
+    tvBusyIds.current.add(photo.id);
+    setTiles((prev) => markBusy(prev, photo.id));
+    const r = await updateOne(photo, "removeFromSlideshow");
+    tvBusyIds.current.delete(photo.id);
+    setTiles((prev) => settle(prev, photo.id, tileOutcome(r)));
+    if (refreshQueuedRef.current && tvBusyIds.current.size === 0) {
+      refreshQueuedRef.current = false;
+      void refreshTv();
+    }
+  }
 
   // Shared by single and bulk delete. Storage first, then the row, and the
   // row only for photos whose file is confirmed gone — see deletePhotos.
@@ -475,7 +536,9 @@ export function PhotoManager({
   }
 
   return (
-    <div className="flex flex-col gap-10">
+    // Below lg the sections are flex items of the page column (so they can be
+    // ordered among the page's own blocks); at lg and up, today's column.
+    <div className="max-lg:contents lg:flex lg:flex-col lg:gap-10">
       {decisionNotice && (
         // Fixed to the viewport: a refusal can arrive while the reviewer is
         // scrolled far from the top, and the card it concerns may have just
@@ -488,65 +551,58 @@ export function PhotoManager({
           <button
             type="button"
             onClick={() => setDecisionNotice(null)}
-            className="shrink-0 px-1 text-lg leading-none"
+            className="shrink-0 px-1 text-lg leading-none max-lg:min-h-11 max-lg:min-w-11"
             aria-label="Dismiss"
           >
             &times;
           </button>
         </div>
       )}
-      {!bannerDismissed && (
-        <div className="flex items-start gap-3 rounded-md border border-accent bg-accent-tint p-3 lg:hidden">
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="var(--color-accent-dark)"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="mt-0.5 shrink-0"
-          >
-            <rect x="2" y="4" width="20" height="13" rx="2" />
-            <path d="M8 21 H16" />
-            <path d="M12 17 V21" />
-          </svg>
-          <p className="flex-1 text-[12.5px] text-ink">
-            Search, filters, and bulk tools work best on a bigger screen.
-            This view covers the essentials.
-          </p>
-          <button
-            type="button"
-            onClick={dismissBanner}
-            className="shrink-0 px-1 text-lg leading-none text-ink-faint"
-            aria-label="Dismiss"
-          >
-            &times;
-          </button>
-        </div>
-      )}
-
       {/* ---------------- Needs review ---------------- */}
-      <section>
+      <section className={phoneOrder.needsReview}>
         <div className="mb-3.5 flex items-center justify-between">
           <div className="section-label text-warn">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7 V13 L16 15" /></svg>
             Needs review · {needsReview.count}
           </div>
-          <Link
-            href={`/dashboard/${eventSlug}/review`}
-            className="select-chip hidden lg:inline-flex"
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M8 12 L11 15 L16 9" /></svg>
-            Review one at a time
-          </Link>
+          {/* Plain wrapper: .select-chip sets display itself and would beat
+              `hidden`, which is why this chip showed on phones. */}
+          <div className="max-lg:hidden">
+            <Link
+              href={`/dashboard/${eventSlug}/review`}
+              className="select-chip inline-flex"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M8 12 L11 15 L16 9" /></svg>
+              Review one at a time
+            </Link>
+          </div>
         </div>
 
-        {needsReview.items.length === 0 ? (
+        {needsReview.count === 0 && needsReview.items.length === 0 ? (
           <p className="text-sm text-ink-soft">Nothing waiting on you.</p>
         ) : (
           <>
+            {/* Below lg: the live count and one button, driven by the server
+                count rather than by loaded cards, so draining the loaded
+                page never loses the way into review (design §4b, P9). */}
+            <div className="lg:hidden">
+              {needsReview.count > 0 ? (
+                <Link
+                  href={`/dashboard/${eventSlug}/review`}
+                  className="btn btn-secondary btn-lg min-h-[52px] w-full"
+                >
+                  Review {needsReview.count} waiting
+                  <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12 H19" /><path d="M13 6 L19 12 L13 18" /></svg>
+                </Link>
+              ) : (
+                <p className="text-sm text-ink-soft">Nothing waiting on you.</p>
+              )}
+            </div>
+
+            {needsReview.items.length === 0 ? (
+              <p className="hidden text-sm text-ink-soft lg:block">Nothing waiting on you.</p>
+            ) : (
+              <>
             {/* Desktop grid */}
             <div className="hidden lg:block">
               {needsReviewSelected.size > 0 && (
@@ -653,86 +709,129 @@ export function PhotoManager({
                 </div>
               )}
             </div>
-
-            {/* Mobile: preview cards + primary CTA into one-at-a-time */}
-            <div className="flex flex-col gap-3 lg:hidden">
-              <div className="flex flex-col gap-2">
-                {needsReview.items.slice(0, 2).map((photo) => (
-                  <div key={photo.id} className="card flex items-center gap-3 p-2.5">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={publicUrlFor(photo.storage_path)}
-                      alt={photo.uploader_name ?? "Uploaded photo"}
-                      loading="lazy"
-                      className="h-14 w-14 shrink-0 rounded-sm object-cover"
-                    />
-                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                      {photo.uploader_name && (
-                        <span className="text-[12.5px] text-ink-soft">
-                          {photo.uploader_name}
-                        </span>
-                      )}
-                      <div className="flex gap-1.5">
-                        <button
-                          disabled={busyIds.has(photo.id)}
-                          onClick={() => approve(photo)}
-                          className="btn btn-secondary btn-sm flex-1 px-2.5 py-1.5 text-xs"
-                        >
-                          Approve
-                        </button>
-                        <button
-                          disabled={busyIds.has(photo.id)}
-                          onClick={() => reject(photo)}
-                          className="btn btn-outline btn-sm flex-1 px-2.5 py-1.5 text-xs"
-                        >
-                          Reject
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <Link
-                href={`/dashboard/${eventSlug}/review`}
-                className="btn btn-secondary btn-lg w-full"
-              >
-                Review one at a time
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12 H19" /><path d="M13 6 L19 12 L13 18" /></svg>
-              </Link>
-              {needsReview.count > 2 && (
-                <p className="text-center text-xs text-ink-faint">
-                  Fastest way through the other {needsReview.count - 2}
-                </p>
-              )}
-            </div>
+              </>
+            )}
           </>
         )}
       </section>
 
-      {/* ---------------- Slideshow ---------------- */}
-      <section>
-        <div className="mb-1 flex items-center justify-between">
-          <div className="section-label text-secondary-dark">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="12" rx="2" /><path d="M8 21 H16" /><path d="M12 17 V21" /></svg>
-            In the slideshow · {slideshow.count}
+      {/* ---------------- Slideshow (phone: On the TV) ---------------- */}
+      <section className={phoneOrder.tv}>
+        <div className="mb-1 flex items-center justify-between gap-3">
+          {/* Two labels, one for each layout. The desktop one is kept in the
+              layout (visually hidden) below lg rather than removed, and the
+              phone one is hidden at lg: classes like .section-label set
+              display themselves, so visibility sits on plain wrappers. */}
+          <div>
+            <div className="sr-only lg:not-sr-only">
+              <div className="section-label text-secondary-dark">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="12" rx="2" /><path d="M8 21 H16" /><path d="M12 17 V21" /></svg>
+                In the slideshow · {slideshow.count}
+              </div>
+            </div>
+            <div className="lg:hidden">
+              <div className="section-label text-secondary-dark">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="12" rx="2" /><path d="M8 21 H16" /><path d="M12 17 V21" /></svg>
+                On the TV · {slideshow.count}
+              </div>
+            </div>
           </div>
-          <Link
-            href={`/e/${eventSlug}/slideshow`}
-            target="_blank"
-            className="chip no-underline"
-          >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 4 L19 12 L6 20 Z" /></svg>
-            Open TV view
-          </Link>
+          <div className="max-lg:hidden">
+            <Link
+              href={`/e/${eventSlug}/slideshow`}
+              target="_blank"
+              className="chip no-underline"
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 4 L19 12 L6 20 Z" /></svg>
+              Open TV view
+            </Link>
+          </div>
+          <div className="lg:hidden">
+            <button
+              type="button"
+              onClick={() => void refreshTv()}
+              disabled={refreshing}
+              className="btn btn-ghost min-h-11 min-w-11 px-3"
+            >
+              Refresh
+            </button>
+          </div>
         </div>
-        <p className="mb-3.5 text-[12.5px] text-ink-faint">
-          Ordered the same way it plays on the TV — oldest approved photo first.
-        </p>
 
-        {slideshow.items.length === 0 ? (
-          <p className="text-sm text-ink-soft">Nothing is live yet.</p>
-        ) : (
-          <>
+        {/* Phone */}
+        <div className="lg:hidden">
+          <p className="mb-3.5 text-[12.5px] text-ink-faint">
+            Newest first. Tap a photo to take it off the TV.
+          </p>
+          {refreshing && (
+            <p role="status" className="mb-2 text-[12.5px] text-ink-soft">
+              Refreshing…
+            </p>
+          )}
+          {refreshFailed && !refreshing && (
+            <p role="status" className="mb-2 text-[12.5px] font-semibold text-warn">
+              Couldn&apos;t refresh. Check your connection and try again.
+            </p>
+          )}
+          {tiles.length === 0 ? (
+            <p className="text-sm text-ink-soft">
+              {slideshow.count > 0
+                ? "Couldn't load the list. Tap Refresh to try again."
+                : "Nothing is on the TV yet."}
+            </p>
+          ) : (
+            <>
+              <div
+                className={`grid grid-cols-3 gap-2 ${refreshing ? "opacity-60" : ""}`}
+                aria-busy={refreshing}
+              >
+                {tiles.map(({ photo, state }) => (
+                  // One element per tile whatever its state, so a tile marked
+                  // off keeps its image and nothing reloads or moves.
+                  <button
+                    key={photo.id}
+                    type="button"
+                    disabled={refreshing || state !== "live"}
+                    onClick={() => void takeOffTv(photo)}
+                    aria-label={
+                      state === "off"
+                        ? "Off the TV"
+                        : `Take off the TV${photo.uploader_name ? `, photo from ${photo.uploader_name}` : ""}`
+                    }
+                    className={`relative block aspect-square w-full overflow-hidden rounded-sm ${state === "busy" ? "opacity-60" : ""}`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={publicUrlFor(photo.storage_path)}
+                      alt=""
+                      loading="lazy"
+                      className={`h-full w-full object-cover ${state === "off" ? "opacity-50 grayscale" : ""}`}
+                    />
+                    <span className="absolute inset-x-0 bottom-0 bg-ink/70 py-1 text-center text-[11px] font-bold text-white">
+                      {state === "off" ? "Off the TV" : "Take off TV"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {liveCount(tiles) < slideshow.count && (
+                <p className="mt-2.5 text-xs text-ink-faint">
+                  Showing the newest {liveCount(tiles)} of {slideshow.count}. To find an
+                  older one, open this page on a computer.
+                </p>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* Desktop: playing order, oldest first */}
+        <div className="hidden lg:block">
+          <p className="mb-3.5 text-[12.5px] text-ink-faint">
+            Ordered the same way it plays on the TV — oldest approved photo first.
+          </p>
+          {slideshow.items.length === 0 ? (
+            <p className="text-sm text-ink-soft">Nothing is live yet.</p>
+          ) : (
+            <>
             {/* Desktop */}
             <div className="hidden lg:block">
               {slideshowSelected.size > 0 && (
@@ -820,43 +919,13 @@ export function PhotoManager({
                 </div>
               )}
             </div>
-
-            {/* Mobile: compact grid, tap to remove */}
-            <div className="lg:hidden">
-              <div className="mb-2.5 grid grid-cols-3 gap-2">
-                {slideshow.items.slice(0, 6).map((photo) => (
-                  <button
-                    key={photo.id}
-                    type="button"
-                    disabled={busyIds.has(photo.id)}
-                    onClick={() => removeFromSlideshow(photo)}
-                    className="relative overflow-hidden rounded-sm"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={publicUrlFor(photo.storage_path)}
-                      alt={photo.uploader_name ?? "Uploaded photo"}
-                      loading="lazy"
-                      className="aspect-square w-full object-cover"
-                    />
-                    <span className="absolute inset-x-0 bottom-0 bg-ink/70 py-1 text-center text-[11px] font-bold text-white">
-                      Remove
-                    </span>
-                  </button>
-                ))}
-              </div>
-              {slideshow.count > 6 && (
-                <p className="text-xs text-ink-faint">
-                  +{slideshow.count - 6} more — see the full list on desktop
-                </p>
-              )}
-            </div>
-          </>
-        )}
+            </>
+          )}
+        </div>
       </section>
 
       {/* ---------------- Library ---------------- */}
-      <section>
+      <section className={phoneOrder.library}>
         <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
           <div className="section-label">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 15 L8 10 L12 14 L16 10 L21 15" /><circle cx="8" cy="8" r="1.4" fill="currentColor" stroke="none" /></svg>

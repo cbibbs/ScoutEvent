@@ -2,7 +2,9 @@ import { EventSettingsForm } from "@/components/EventSettingsForm";
 import { UploadStatusControl } from "@/components/UploadStatusControl";
 import { ShareLinks } from "@/components/ShareLinks";
 import { PhotoManager } from "@/components/manage/PhotoManager";
-import type { Event } from "@/lib/supabase/types";
+import type { Event, Photo } from "@/lib/supabase/types";
+import { PhoneDisclosure } from "./PhoneDisclosure";
+import { phoneOrder } from "./phoneOrder";
 import type { SectionState } from "./sections";
 
 // The event page's composition (Feature 010 design §4a, step 1). The server
@@ -15,6 +17,8 @@ export type ManageEventViewProps = {
   needsReview: SectionState;
   slideshow: SectionState;
   library: SectionState;
+  /** The newest photos in the slideshow, newest first (phone "On the TV"). */
+  tvRecent: Photo[];
   totalPhotoCount: number;
 };
 
@@ -24,19 +28,22 @@ export function ManageEventView({
   needsReview,
   slideshow,
   library,
+  tvRecent,
   totalPhotoCount,
 }: ManageEventViewProps) {
   return (
-    <div className="mx-auto max-w-6xl px-6 py-10">
-      <div className="mb-8">
+    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-10 max-lg:flex max-lg:flex-col max-lg:gap-8">
+      <div className={`lg:mb-8 ${phoneOrder.title}`}>
         <h1 className="font-display text-2xl">{event.name}</h1>
         <div className="mt-2 flex flex-wrap items-center gap-3 text-[13.5px] text-ink-soft">
           {event.event_date && <span>{event.event_date}</span>}
-          <span className="font-semibold text-secondary-dark">
+          {/* Counts only at lg and up: fixed at page load, they would
+              disagree with the live ones in the sections below (P14). */}
+          <span className="hidden font-semibold text-secondary-dark lg:inline">
             {slideshow.count} in slideshow
           </span>
           {needsReview.count > 0 && (
-            <span className="font-semibold text-warn">
+            <span className="hidden font-semibold text-warn lg:inline">
               {needsReview.count} waiting on you
             </span>
           )}
@@ -48,6 +55,7 @@ export function ManageEventView({
           source, or the two disagree from the first upload onward
           regardless of which is "right" (design.md §7). */}
       <UploadStatusControl
+        className={phoneOrder.uploadStatus}
         eventId={event.id}
         initialUploadStartsAt={event.upload_starts_at}
         initialUploadEndsAt={event.upload_ends_at}
@@ -56,15 +64,17 @@ export function ManageEventView({
         initialPhotoCount={totalPhotoCount}
       />
 
-      <div className="mb-10 grid grid-cols-1 gap-6 lg:grid-cols-[1.2fr_1fr]">
-        <section className="card p-6">
-          <h2 className="section-label mb-4">Share with guests</h2>
+      <div
+        className={`grid grid-cols-1 gap-6 lg:mb-10 lg:grid-cols-[1.2fr_1fr] ${phoneOrder.panels}`}
+      >
+        <PhoneDisclosure title="Share with guests">
           <ShareLinks slug={event.slug} origin={origin} />
-        </section>
-        <section className="card p-6">
-          <h2 className="section-label mb-4">Settings</h2>
+        </PhoneDisclosure>
+        {/* Feature 009 Phase 4's reviewer-link panel goes here, owner only,
+            inside its own PhoneDisclosure (design §4f). */}
+        <PhoneDisclosure title="Settings">
           <EventSettingsForm event={event} />
-        </section>
+        </PhoneDisclosure>
       </div>
 
       <PhotoManager
@@ -73,6 +83,7 @@ export function ManageEventView({
         needsReview={needsReview}
         slideshow={slideshow}
         library={library}
+        tvRecent={tvRecent}
       />
     </div>
   );

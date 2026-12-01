@@ -23,6 +23,7 @@ export default async function ManageFixturePage({
         needsReview={sc.needsReview}
         slideshow={sc.slideshow}
         library={sc.library}
+        tvRecent={sc.tvRecent}
         totalPhotoCount={sc.totalPhotoCount}
       />
     </main>

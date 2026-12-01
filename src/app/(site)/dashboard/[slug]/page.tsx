@@ -5,9 +5,11 @@ import {
   LIBRARY_PAGE_SIZE,
   NEEDS_REVIEW_PAGE_SIZE,
   SLIDESHOW_PAGE_SIZE,
+  SLIDESHOW_RECENT_COUNT,
 } from "@/components/manage/constants";
 import { resolveOrigin } from "@/lib/requestOrigin";
 import { countPendingAll, fetchPendingPage } from "@/lib/review/keyset";
+import { fetchSlideshowRecent } from "@/lib/review/slideshowRecent";
 import type { Event, Photo } from "@/lib/supabase/types";
 
 export default async function ManageEventPage({
@@ -36,8 +38,9 @@ export default async function ManageEventPage({
 
   // Three independently-paginated first pages, one per Manage Event
   // section (specs/004-photo-library-at-scale design.md §1), plus a
-  // total-photos count for the header stat line.
-  const [needsReviewPage, needsReviewCount, slideshowRes, libraryRes, totalRes] = await Promise.all([
+  // total-photos count for the header stat line, plus the phone's newest-first
+  // "On the TV" window (Feature 010 §4c).
+  const [needsReviewPage, needsReviewCount, slideshowRes, libraryRes, totalRes, tvRecentRes] = await Promise.all([
     // Same (created_at, id) order as "Load more", so rows sharing a
     // timestamp at the page boundary cannot be lost between the two.
     fetchPendingPage(supabase, { eventId: event.id, limit: NEEDS_REVIEW_PAGE_SIZE }),
@@ -63,6 +66,7 @@ export default async function ManageEventPage({
       .from("photos")
       .select("id", { count: "exact", head: true })
       .eq("event_id", event.id),
+    fetchSlideshowRecent(supabase, event.id, SLIDESHOW_RECENT_COUNT),
   ]);
 
   return (
@@ -75,6 +79,7 @@ export default async function ManageEventPage({
       }}
       slideshow={{ items: slideshowRes.data ?? [], count: slideshowRes.count ?? 0 }}
       library={{ items: libraryRes.data ?? [], count: libraryRes.count ?? 0 }}
+      tvRecent={tvRecentRes.ok ? tvRecentRes.rows : []}
       totalPhotoCount={totalRes.count ?? 0}
     />
   );

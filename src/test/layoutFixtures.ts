@@ -1,6 +1,7 @@
 import type { Event, Photo } from "@/lib/supabase/types";
 import type { Cursor } from "@/lib/review/keyset";
 import { cursorOf } from "@/lib/review/keyset";
+import { SLIDESHOW_RECENT_COUNT } from "@/components/manage/constants";
 
 // Synthetic scenario data for the layout check (Feature 010 design §7a). Used
 // by the fixture pages (to build props) and by the Playwright network fake (to
@@ -154,6 +155,8 @@ export type ManageScenario = {
   needsReview: { items: Photo[]; count: number };
   slideshow: { items: Photo[]; count: number };
   library: { items: Photo[]; count: number };
+  /** The newest photos in the slideshow, newest first (what the server page passes). */
+  tvRecent: Photo[];
   totalPhotoCount: number;
   /** What the fake database holds. */
   db: Photo[];
@@ -215,6 +218,7 @@ export function manageScenario(name: string): ManageScenario {
         },
         slideshow: { items: tv.slice(0, 16), count: tv.length },
         library: { items: [...nonPending].sort(newestFirst).slice(0, 24), count: nonPending.length },
+        tvRecent: [...tv].sort(newestFirst).slice(0, SLIDESHOW_RECENT_COUNT),
         totalPhotoCount: db.length,
         db,
       };
@@ -225,6 +229,7 @@ export function manageScenario(name: string): ManageScenario {
         needsReview: { items: [], count: 0 },
         slideshow: { items: [], count: 0 },
         library: { items: [], count: 0 },
+        tvRecent: [],
         totalPhotoCount: 0,
         db: [],
       };
