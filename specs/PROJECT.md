@@ -586,12 +586,13 @@ and the organizer's laptop is busy running the TV.
 - **No decision by gesture.** Approve has no undo (Feature 010, the
   organizer's decision 4), so decisions are taps on labelled controls,
   and a decision is accepted only on a photo that has loaded and been on
-  screen briefly (Feature 010 US-43). *Provisional until the organizer
-  confirms Feature 010's P5 and P6.*
+  screen briefly **each time it is shown** (Feature 010 US-43; P5 and P6
+  confirmed 2026-12-01).
 - **Nothing moves under a finger.** A list whose tap acts on a photo
   marks an acted-on item in place rather than removing it, until the
-  person refreshes (Feature 010 US-46). *Provisional until P10 is
-  confirmed.*
+  person refreshes (Feature 010 US-46; P10 confirmed 2026-12-01). That
+  includes status lines: a "Refreshing…" or "Couldn't refresh" message
+  must never push the list down.
 - Keyboard hints only at `lg` with a fine pointer.
 - **Hide on a plain wrapper, never on a component class.** `.chip`,
   `.select-chip`, `.btn` and `.section-label` are unlayered CSS that set
@@ -609,7 +610,7 @@ sign in.
 |---|---|---|
 | `npm test` | Vitest unit tests of pure logic (`src/**/*.test.ts`), including the in-memory model of `photos` | No network at all |
 | `npm run test:db` | Feature 009 T2.9: RLS policies, against a throwaway local Postgres with every migration applied twice. Also Feature 006's originals policies and functions, and `run.mjs`'s re-apply tests (an opened budget survives a re-run; the migration refuses a public `originals` bucket) | It starts its own cluster and is kept outside `supabase/migrations/` |
-| `npm run test:layout` | Feature 010 §7: phone and desktop layout, in Playwright, against fixture pages with synthetic data. **Specified, not yet built** | The fixture routes exist only in a build made with `SCOUTEVENT_FIXTURES=1`, which deployments never set; that build's Supabase URL is a `.invalid` host; and the browser fails any request to any other host |
+| `npm run test:layout` | Feature 010 §7: phone and desktop layout, in Playwright, against fixture pages with synthetic data. **Built 2026-12-01** (325 rows) | The fixture routes exist only in a build made with `SCOUTEVENT_FIXTURES=1`, which deployments never set; that build's Supabase URL is a `.invalid` host; and the browser fails any request to any other host |
 
 A new check that needs real data should follow the same rule:
 synthetic data, a store of its own, and no path to the live project.

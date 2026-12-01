@@ -41,7 +41,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
       `pageExtensions` (keeping the defaults) and set `distDir` to
       `.next-fixtures`. Add `@playwright/test` as a dev dependency,
       **without downloading browsers**; `playwright.config.ts` uses the
-      container's Chrome (`/usr/bin/google-chrome`, overridable by an
+      container's Chrome (`/opt/pw-browsers/chromium`, as built; overridable by an
       environment variable) and defines design §7c's five projects. Its
       web server builds and starts the app with
       `SCOUTEVENT_FIXTURES=1`,
@@ -379,6 +379,82 @@ design §8). If T0.1 overturns one, change the spec before the code.
       Record the counts and where the screenshots are. A row that cannot
       pass is a spec problem: stop and fix the spec (design §3-§4), do
       not loosen the assertion.
+> **T5.2 round 1, 2026-12-01: No-go.** One blocking defect and one to fix
+> with it. Neither is a regression against production, which has no
+> decision rule at all.
+> - **Ran clean:** `npm test` 246, `test:db` 115, lint, build, and
+>   `test:layout` 325 passing with 0 failing.
+> - **Confirmed by the review:** the three locks, P4, P1-P3, P9, the P10
+>   wiring, desktop unchanged, one heading per section, and test
+>   integrity (9 of 9 mutations caught).
+>
+> The fixes are T5.2a below, decided by the planner role on 2026-12-01.
+
+- [ ] T5.2a **Fix round after T5.2's first review.** Write each fix's new
+      layout row or unit test **first**, and see it fail.
+      1. **Blocking: the 400 ms rule must restart on every showing.**
+         - **The bug:** the load record is keyed by photo id alone
+           (`ReviewQueue.tsx` `markLoaded`, the `decide` check). So a
+           skipped photo shown again through "Go through the N you
+           skipped" can be decided at once, and so can a photo that was
+           skipped within milliseconds of loading.
+         - **The fix:** key the record by *this showing*, e.g. a showing
+           counter or the `<img>` element instance. Each time a photo
+           becomes the current photo, Approve and Reject are inert until
+           that `<img>` has loaded **and** 400 ms have passed. The rule
+           itself in `decisionRule.ts` stays unchanged.
+         - **New layout row:** skip the last photo, take "Go through the
+           1 you skipped", then try Approve by tap and by key at about
+           60 ms. Expect no PATCH. A second row should check the delay at
+           a second threshold, so the 400 ms isn't guarded by one row only.
+      2. **TV tiles must not move across a refresh, including a failed
+         one** (US-46).
+         - **The fix:** the "Refreshing…" and "Couldn't refresh…"
+           messages go in a status slot that is **always present and of
+           fixed height**: one line, truncated, with the full text
+           available to screen readers, e.g. `aria-live` on the slot.
+           Changing its text must never change its height. Alternatively
+           place it below the grid. Both are acceptable; prefer the fixed
+           slot above.
+         - **New layout row:** tile boxes are identical, page-relative,
+           before, during and after a refresh that fails, at every phone
+           project.
+      3. **Every control on the phone event page and header is at least
+         44 px** (US-45, US-48). Below `lg`, give at least a 44 px target
+         to:
+         - the two "Copy link" buttons;
+         - "Save settings";
+         - the moderation checkbox's label row, as the tap target;
+         - the header's home link.
+
+         `EventSettingsForm.tsx` and `ShareLinks.tsx` may be edited for
+         this. Feature 006 is merged, and its quality control must be
+         left exactly as it is. **New layout rows** cover these controls.
+      4. **The Review button never hides when the count is unknown**
+         (US-45). If the server's pending count failed (null), the phone
+         shows "Review waiting photos" with no number, never "Nothing
+         waiting on you", until the poll supplies a number. Add a fixture
+         scenario and a row.
+      5. **A refused-decision notice shows in every state**, including
+         "Loading…" and "Couldn't load more photos", as it did before
+         this feature.
+      6. **Keyboard shortcuts ignore key repeat and modifier keys.** No
+         action when `e.repeat`, `metaKey`, `ctrlKey` or `altKey` is
+         set. Add a unit test or row.
+      7. **Show the right empty message.** "Couldn't load the list. Tap
+         Refresh." only when the fetch failed. A list that loaded empty
+         says "Nothing is on the TV yet."
+      8. **Use the tested helpers.** `canAct` and `canRefresh` in
+         `tvList.ts` should be what the component calls, so the tested
+         logic is the shipped logic. If wiring them in is not a small
+         change, report it; don't refactor broadly.
+      9. **README:** the Chrome path is `/opt/pw-browsers/chromium`, with
+         `SCOUTEVENT_CHROME` as the override.
+
+      Verify:
+      - `npm test`, `test:db`, lint and build all pass;
+      - `test:layout` is fully green, with the new rows included;
+      - then a fresh cold review (T5.2 round 2).
 - [ ] T5.2 **Cold review**, by the `reviewer` agent, of the diff against
       this spec, started without the implementer's account
       (`CLAUDE.md`). Record each round's findings and fixes here.
