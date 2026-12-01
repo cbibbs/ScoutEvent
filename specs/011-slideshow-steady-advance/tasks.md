@@ -31,8 +31,11 @@ changes before T1.1.
 
 ## Phase 0 — Before code
 
-- [ ] T0.1 **Put design §10's three questions to the organizer** (P1-P3)
+- [x] T0.1 **Put design §10's three questions to the organizer** (P1-P3)
       and record each answer, with the date, in §10's Status column.
+      **Done 2026-12-01:** P1 and P2 were confirmed as recommended. P3 was
+      adopted to match Feature 010's confirmed P15. Neither "if
+      overturned" branch below applies.
       Then each requirements.md criterion naming a default in brackets
       is left as decided or rewritten.
       **If P1 is overturned:** make design §3c the rule in §3a, specify

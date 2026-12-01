@@ -1940,6 +1940,16 @@ possible if the slip is visible by ~01-08.
 >    because K4-K6 (2 lane-weeks) exceed the worst overrun above (1.5).
 >    C6 (item 3) moves only if these estimates prove low; C7/C8 never
 >    give way.
+>
+> **Decided 2026-12-01 by the organizer: keep K4-K6 for S1 and accept
+> the risk of slipping.** Moving K6 and K5 to S2 was offered and
+> declined. *Consequence, stated plainly:* the January plan is over
+> capacity by about 0.8-1.5 lane-weeks, with no slack, so something may
+> not be ready by the 01-20 cutoff. **Checkpoint on Fri 2027-01-08:** if
+> the build is behind, the cut order above is put back to the organizer
+> as a decision, K6 first. It is not applied silently. Whatever happens,
+> "Cannot run without" items, C7 and C8 above all, take precedence over
+> K4-K6 for the build lane.
 
 ### 15h. What is infeasible in the time available
 
