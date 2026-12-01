@@ -1,0 +1,456 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createFakeSupabase, type FakeResult, type Query } from "@/test/fakeSupabase";
+import type { Photo } from "@/lib/supabase/types";
+import {
+  REASON_NOT_ATTEMPTED,
+  REASON_ORIGINAL_NOT_CHECKED,
+  REASON_ORIGINAL_REFUSED,
+  REASON_ORIGINAL_UNCONFIRMED,
+  deletePhotos,
+} from "./deletePhotos";
+
+const EV = "11111111-2222-3333-4444-555555555555";
+const EV2 = "66666666-2222-3333-4444-555555555555";
+
+function photo(i: number, event = EV): Photo {
+  return {
+    id: `p${i}`,
+    event_id: event,
+    storage_path: `${event}/p${i}.jpg`,
+    uploader_name: null,
+    status: "approved",
+    in_slideshow: true,
+    width: null,
+    height: null,
+    created_at: "2026-12-01T00:00:00Z",
+  };
+}
+const orig = (i: number, event = EV) => `${event}/00000000-0000-0000-0000-${String(i).padStart(12, "0")}`;
+const resv = (i: number, event = EV) => ({ photo_id: `p${i}`, original_path: orig(i, event) });
+const names = (...xs: string[]) => xs.map((name) => ({ name }));
+
+// One label per query, in order: "photos.delete", "storage:originals.remove",
+// "rpc:orphan_originals", "photo_originals.select".
+function label(q: Query): string {
+  if (q.table.startsWith("rpc:")) return q.table;
+  if (q.table.startsWith("storage:")) return `${q.table}.${q.calls[0].method}`;
+  const m = q.calls.find((c) => ["select", "delete", "update"].includes(c.method) && c.method !== "select")?.method ?? "select";
+  return `${q.table}.${m}`;
+}
+
+type Db = Parameters<typeof deletePhotos>[0];
+async function run(photos: Photo[], results: FakeResult[]) {
+  const { client, queries } = createFakeSupabase(results);
+  const result = await deletePhotos(client as unknown as Db, photos);
+  return { result, queries, order: queries.map(label) };
+}
+
+const argsOf = (queries: Query[], l: string, method: string) =>
+  queries.filter((q) => label(q) === l).map((q) => q.calls.find((c) => c.method === method)?.args ?? q.calls[0].args);
+
+let warn: ReturnType<typeof vi.spyOn>;
+beforeEach(() => {
+  warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe("deletePhotos: order", () => {
+  it("originals, then display copies, then rows, then the sweep", async () => {
+    const { result, order } = await run([photo(1)], [
+      { data: [resv(1)] }, // photo_originals
+      { data: names(orig(1)) }, // originals remove
+      { data: names(`${EV}/p1.jpg`) }, // photos remove
+      { data: [{ id: "p1" }] }, // photos delete
+      { data: [] }, // orphan_originals
+    ]);
+    expect(order).toEqual([
+      "photo_originals.select",
+      "storage:originals.remove",
+      "storage:photos.remove",
+      "photos.delete",
+      "rpc:orphan_originals",
+    ]);
+    expect([...result.deletedIds]).toEqual(["p1"]);
+    expect(result.failures).toEqual([]);
+  });
+});
+
+describe("deletePhotos: the reservation read", () => {
+  it.each(["PGRST205", "42P01"])("%s: no originals call, and photos calls are today's", async (code) => {
+    const { result, queries, order } = await run([photo(1)], [
+      { error: { message: "no table", code } },
+      { data: names(`${EV}/p1.jpg`) },
+      { data: [{ id: "p1" }] },
+      { data: [] },
+    ]);
+    expect(order.filter((l) => l.startsWith("storage:originals"))).toEqual([]);
+    expect(order).toEqual([
+      "photo_originals.select",
+      "storage:photos.remove",
+      "photos.delete",
+      "rpc:orphan_originals",
+    ]);
+    const del = queries.find((q) => q.table === "photos")!;
+    expect(del.calls.map((c) => c.method)).toEqual(["delete", "in", "select"]);
+    expect(del.calls[1].args).toEqual(["id", ["p1"]]);
+    expect([...result.deletedIds]).toEqual(["p1"]);
+  });
+
+  it("any other error keeps the chunk, touches no storage or rows, and the rest is not attempted", async () => {
+    const many = Array.from({ length: 60 }, (_, i) => photo(i));
+    const { result, order } = await run(many, [
+      { error: { message: "timeout", code: "57014" } },
+      { data: [] }, // sweep
+    ]);
+    expect(order).toEqual(["photo_originals.select", "rpc:orphan_originals"]);
+    expect(result.deletedIds.size).toBe(0);
+    expect(result.failures).toHaveLength(60);
+    expect(result.failures.filter((f) => f.reason === REASON_ORIGINAL_NOT_CHECKED)).toHaveLength(50);
+    expect(result.failures.filter((f) => f.reason === REASON_NOT_ATTEMPTED)).toHaveLength(10);
+    expect(result.failures.every((f) => !f.fileDeleted)).toBe(true);
+  });
+
+  it("an error with no code keeps the chunk too", async () => {
+    const { result, order } = await run([photo(1)], [
+      { error: { message: "Failed to fetch" } },
+      { data: [] },
+    ]);
+    expect(order).toEqual(["photo_originals.select", "rpc:orphan_originals"]);
+    expect(result.failures).toEqual([
+      { id: "p1", reason: REASON_ORIGINAL_NOT_CHECKED, fileDeleted: false },
+    ]);
+  });
+});
+
+describe("deletePhotos: no reservation rows", () => {
+  it("makes no originals call", async () => {
+    const { order, result } = await run([photo(1), photo(2)], [
+      { data: [] },
+      { data: names(`${EV}/p1.jpg`, `${EV}/p2.jpg`) },
+      { data: [{ id: "p1" }, { id: "p2" }] },
+      { data: [] },
+    ]);
+    expect(order.some((l) => l.startsWith("storage:originals"))).toBe(false);
+    expect(order.some((l) => l === "rpc:owner_objects_present")).toBe(false);
+    expect(result.deletedIds.size).toBe(2);
+  });
+});
+
+describe("deletePhotos: originals", () => {
+  it("names remove() reported count as gone, without asking owner_objects_present", async () => {
+    const { order, result } = await run([photo(1)], [
+      { data: [resv(1)] },
+      { data: names(orig(1)) },
+      { data: names(`${EV}/p1.jpg`) },
+      { data: [{ id: "p1" }] },
+      { data: [] },
+    ]);
+    expect(order).not.toContain("rpc:owner_objects_present");
+    expect(result.deletedIds.has("p1")).toBe(true);
+  });
+
+  it("unreported names go to owner_objects_present; absent means the photo goes on", async () => {
+    const { order, queries, result } = await run([photo(1)], [
+      { data: [resv(1)] },
+      { data: [] }, // remove reported nothing
+      { data: [] }, // owner_objects_present: absent
+      { data: names(`${EV}/p1.jpg`) },
+      { data: [{ id: "p1" }] },
+      { data: [] },
+    ]);
+    expect(order).toEqual([
+      "photo_originals.select",
+      "storage:originals.remove",
+      "rpc:owner_objects_present",
+      "storage:photos.remove",
+      "photos.delete",
+      "rpc:orphan_originals",
+    ]);
+    expect(argsOf(queries, "rpc:owner_objects_present", "rpc")).toEqual([
+      [{ p_bucket: "originals", p_names: [orig(1)] }],
+    ]);
+    expect(result.deletedIds.has("p1")).toBe(true);
+  });
+
+  it("present keeps the photo with the refused reason and stops the run after the chunk", async () => {
+    const many = Array.from({ length: 60 }, (_, i) => photo(i));
+    const { result, order } = await run(many, [
+      { data: [resv(0)] },
+      { data: [] },
+      { data: [orig(0)] }, // still present
+      { data: names(...many.slice(1, 50).map((p) => p.storage_path)) },
+      { data: many.slice(1, 50).map((p) => ({ id: p.id })) },
+      { data: [] },
+    ]);
+    expect(result.failures.find((f) => f.id === "p0")).toEqual({
+      id: "p0",
+      reason: REASON_ORIGINAL_REFUSED,
+      fileDeleted: false,
+    });
+    // The other 49 in the chunk still finished; the next chunk never started.
+    expect(result.deletedIds.size).toBe(49);
+    expect(result.failures.filter((f) => f.reason === REASON_NOT_ATTEMPTED)).toHaveLength(10);
+    expect(order.filter((l) => l === "photo_originals.select")).toHaveLength(1);
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it.each([
+    ["PGRST202", { message: "no function", code: "PGRST202" }],
+    ["42501", { message: "denied", code: "42501" }],
+    ["a transport error", { message: "Failed to fetch" }],
+  ])("%s keeps the photo with the did-not-confirm reason and stops after the chunk", async (_l, error) => {
+    const many = Array.from({ length: 60 }, (_, i) => photo(i));
+    const { result, order } = await run(many, [
+      { data: [resv(0)] },
+      { data: [] },
+      { error },
+      { data: names(...many.slice(1, 50).map((p) => p.storage_path)) },
+      { data: many.slice(1, 50).map((p) => ({ id: p.id })) },
+      { data: [] },
+    ]);
+    expect(result.failures.find((f) => f.id === "p0")).toEqual({
+      id: "p0",
+      reason: REASON_ORIGINAL_UNCONFIRMED,
+      fileDeleted: false,
+    });
+    expect(result.deletedIds.has("p0")).toBe(false);
+    expect(result.failures.filter((f) => f.reason === REASON_NOT_ATTEMPTED)).toHaveLength(10);
+    expect(order.filter((l) => l === "photo_originals.select")).toHaveLength(1);
+  });
+
+  it("a remove() error keeps the whole chunk and stops", async () => {
+    const many = Array.from({ length: 60 }, (_, i) => photo(i));
+    const { result, order } = await run(many, [
+      { data: [resv(0)] },
+      { error: { message: "gateway timeout", status: 504 } },
+      { data: [] },
+    ]);
+    expect(order).toEqual([
+      "photo_originals.select",
+      "storage:originals.remove",
+      "rpc:orphan_originals",
+    ]);
+    expect(result.deletedIds.size).toBe(0);
+    expect(result.failures).toHaveLength(60);
+    expect(result.failures[0].reason).toContain("gateway timeout");
+    expect(result.failures.filter((f) => f.reason === REASON_NOT_ATTEMPTED)).toHaveLength(10);
+  });
+});
+
+describe("deletePhotos: a kept photo is never touched later", () => {
+  it("appears in neither the display-copy remove() nor the row delete", async () => {
+    const { queries } = await run([photo(1), photo(2)], [
+      { data: [resv(1), resv(2)] },
+      { data: names(orig(2)) }, // only p2's original reported
+      { data: [orig(1)] }, // p1's is still there
+      { data: names(`${EV}/p2.jpg`) },
+      { data: [{ id: "p2" }] },
+      { data: [] },
+    ]);
+    const photosRemove = argsOf(queries, "storage:photos.remove", "remove");
+    expect(photosRemove).toEqual([[[`${EV}/p2.jpg`]]]);
+    const del = argsOf(queries, "photos.delete", "in");
+    expect(del).toEqual([["id", ["p2"]]]);
+  });
+
+  it("a chunk whose originals are all kept makes no display-copy or row call", async () => {
+    const { order } = await run([photo(1)], [
+      { data: [resv(1)] },
+      { data: [] },
+      { data: [orig(1)] },
+      { data: [] },
+    ]);
+    expect(order).toEqual([
+      "photo_originals.select",
+      "storage:originals.remove",
+      "rpc:owner_objects_present",
+      "rpc:orphan_originals",
+    ]);
+  });
+});
+
+describe("deletePhotos: the sweep", () => {
+  it("runs once per distinct event, after everything else", async () => {
+    const photos = [photo(1, EV), photo(2, EV2), photo(3, EV)];
+    const { order } = await run(photos, [
+      { data: [] },
+      { data: names(...photos.map((p) => p.storage_path)) },
+      { data: photos.map((p) => ({ id: p.id })) },
+      { data: [] },
+      { data: [] },
+    ]);
+    expect(order.slice(-2)).toEqual(["rpc:orphan_originals", "rpc:orphan_originals"]);
+    expect(order.filter((l) => l === "rpc:orphan_originals")).toHaveLength(2);
+  });
+
+  it("asks with each event's id", async () => {
+    const { queries } = await run([photo(1, EV), photo(2, EV2)], [
+      { data: [] },
+      { data: names(`${EV}/p1.jpg`, `${EV2}/p2.jpg`) },
+      { data: [{ id: "p1" }, { id: "p2" }] },
+      { data: [] },
+      { data: [] },
+    ]);
+    expect(argsOf(queries, "rpc:orphan_originals", "rpc")).toEqual([
+      [{ p_event_id: EV }],
+      [{ p_event_id: EV2 }],
+    ]);
+  });
+
+  it("runs even when the run stopped early", async () => {
+    const many = Array.from({ length: 60 }, (_, i) => photo(i));
+    const { order } = await run(many, [{ error: { message: "x", code: "57014" } }, { data: [] }]);
+    expect(order.at(-1)).toBe("rpc:orphan_originals");
+  });
+
+  it("removes what orphan_originals returns, then asks again", async () => {
+    const o1 = orig(91);
+    const o2 = orig(92);
+    const { order, queries, result } = await run([photo(1)], [
+      { data: [] },
+      { data: names(`${EV}/p1.jpg`) },
+      { data: [{ id: "p1" }] },
+      { data: [o1, o2] }, // first ask
+      { data: names(o1, o2) }, // remove
+      { data: [] }, // second ask
+    ]);
+    expect(order.slice(-3)).toEqual([
+      "rpc:orphan_originals",
+      "storage:originals.remove",
+      "rpc:orphan_originals",
+    ]);
+    expect(argsOf(queries, "storage:originals.remove", "remove")).toEqual([[[o1, o2]]]);
+    expect(result.sweep).toMatchObject({ found: 2, remaining: 0, errors: 0 });
+  });
+
+  it("removes in chunks of 50", async () => {
+    const orphans = Array.from({ length: 120 }, (_, i) => orig(i + 100));
+    const { queries } = await run([photo(1)], [
+      { data: [] },
+      { data: names(`${EV}/p1.jpg`) },
+      { data: [{ id: "p1" }] },
+      { data: orphans },
+      { data: [] },
+      { data: [] },
+      { data: [] },
+      { data: [] },
+    ]);
+    const sizes = argsOf(queries, "storage:originals.remove", "remove").map((a) => (a[0] as string[]).length);
+    expect(sizes).toEqual([50, 50, 20]);
+  });
+
+  it("names returned both times are counted as remaining, and warned about without naming them", async () => {
+    const o1 = orig(91);
+    const o2 = orig(92);
+    const { result } = await run([photo(1)], [
+      { data: [] },
+      { data: names(`${EV}/p1.jpg`) },
+      { data: [{ id: "p1" }] },
+      { data: [o1, o2] },
+      { data: names(o1) },
+      { data: [o2] },
+    ]);
+    expect(result.sweep).toMatchObject({ found: 2, remaining: 1 });
+    expect(warn).toHaveBeenCalled();
+    // A reserved name is a write credential: never logged.
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(o2);
+  });
+
+  it.each([
+    ["PGRST202", { message: "no function", code: "PGRST202" }],
+    ["42501", { message: "denied", code: "42501" }],
+    ["no code", { message: "Failed to fetch" }],
+  ])("an error (%s) never changes deletedIds or failures", async (_l, error) => {
+    const clean = await run([photo(1)], [
+      { data: [] },
+      { data: names(`${EV}/p1.jpg`) },
+      { data: [{ id: "p1" }] },
+      { data: [] },
+    ]);
+    const withError = await run([photo(1)], [
+      { data: [] },
+      { data: names(`${EV}/p1.jpg`) },
+      { data: [{ id: "p1" }] },
+      { error },
+    ]);
+    expect([...withError.result.deletedIds]).toEqual([...clean.result.deletedIds]);
+    expect(withError.result.failures).toEqual(clean.result.failures);
+    expect(withError.result.sweep).toMatchObject({ errors: 1 });
+  });
+
+  it("an error removing orphans, or on the second ask, changes neither", async () => {
+    const o1 = orig(91);
+    const a = await run([photo(1)], [
+      { data: [] },
+      { data: names(`${EV}/p1.jpg`) },
+      { data: [{ id: "p1" }] },
+      { data: [o1] },
+      { error: { message: "boom" } },
+      { data: [o1] },
+    ]);
+    expect([...a.result.deletedIds]).toEqual(["p1"]);
+    expect(a.result.failures).toEqual([]);
+    const b = await run([photo(1)], [
+      { data: [] },
+      { data: names(`${EV}/p1.jpg`) },
+      { data: [{ id: "p1" }] },
+      { data: [o1] },
+      { data: names(o1) },
+      { error: { message: "boom", code: "PGRST202" } },
+    ]);
+    expect([...b.result.deletedIds]).toEqual(["p1"]);
+    expect(b.result.failures).toEqual([]);
+  });
+
+  it("an answer that is not an array of strings is not trusted and removes nothing", async () => {
+    const { order, result } = await run([photo(1)], [
+      { data: [] },
+      { data: names(`${EV}/p1.jpg`) },
+      { data: [{ id: "p1" }] },
+      { data: { not: "an array" } },
+    ]);
+    expect(order.filter((l) => l === "storage:originals.remove")).toEqual([]);
+    expect(result.sweep).toMatchObject({ errors: 1 });
+  });
+
+  it("with no photographs there is nothing to sweep", async () => {
+    const { order, result } = await run([], []);
+    expect(order).toEqual([]);
+    expect(result.sweep).toBeUndefined();
+  });
+});
+
+describe("deletePhotos: the whole flow", () => {
+  it("a photo whose original never arrived is deleted", async () => {
+    const { result, order } = await run([photo(1)], [
+      { data: [resv(1)] },
+      { data: [] }, // remove(): nothing there to report
+      { data: [] }, // owner_objects_present: absent
+      { data: names(`${EV}/p1.jpg`) },
+      { data: [{ id: "p1" }] },
+      { data: [] },
+    ]);
+    expect([...result.deletedIds]).toEqual(["p1"]);
+    expect(result.failures).toEqual([]);
+    expect(order).toContain("rpc:owner_objects_present");
+  });
+
+  it("with zero originals and zero reservations, deletion is as before plus one sweep call", async () => {
+    const { result, order } = await run([photo(1)], [
+      { data: [] },
+      { data: names(`${EV}/p1.jpg`) },
+      { data: [{ id: "p1" }] },
+      { data: [] },
+    ]);
+    expect(order).toEqual([
+      "photo_originals.select",
+      "storage:photos.remove",
+      "photos.delete",
+      "rpc:orphan_originals",
+    ]);
+    expect(result.deletedIds.has("p1")).toBe(true);
+  });
+});
