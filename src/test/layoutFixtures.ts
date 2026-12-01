@@ -151,14 +151,16 @@ export function reviewScenario(name: string): ReviewScenario {
         db,
       };
     }
-    // The only photo this page was given was decided elsewhere; one more is
-    // still waiting, so a refused Approve leaves the queue empty and loading.
+    // A full first page, whose last photo was decided elsewhere after the page
+    // loaded, and one more photo still waiting. Skip the first nine and the
+    // refused Approve on the tenth leaves the queue empty and not exhausted:
+    // "Loading…", or "Couldn't load more photos", with the notice.
     case "noticeload": {
-      const db = [0, 1].map((i) => fixturePhoto(i));
-      const stale = [{ ...db[0] }];
-      db[0] = { ...db[0], status: "approved", in_slideshow: true };
+      const db = Array.from({ length: 11 }, (_, i) => fixturePhoto(i));
+      const stale = db.slice(0, 10).map((p) => ({ ...p }));
+      db[9] = { ...db[9], status: "approved", in_slideshow: true };
       return {
-        props: { initialPhotos: stale, horizon: cursorOf(db[1]), batchTotal: 2 },
+        props: { initialPhotos: stale, horizon: cursorOf(db[10]), batchTotal: 11 },
         db,
       };
     }

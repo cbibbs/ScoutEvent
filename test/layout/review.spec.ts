@@ -421,10 +421,18 @@ test.describe("review: the 400ms rule restarts on every showing (T5.2a item 1)",
 });
 
 test.describe("review: a refused decision's notice shows in every state (T5.2a item 5)", () => {
+  // Skip the first nine, then Approve the tenth: it was decided elsewhere, so
+  // the write is refused and the queue is empty with more on the server.
+  async function refusedLast(page: Page, net: Net) {
+    await openReview(page, net, "noticeload");
+    for (let i = 0; i < 9; i++) await page.keyboard.press("ArrowRight");
+    await expect(page.locator("img").first()).toHaveAttribute("src", /-9\.svg/);
+    await decide(page, "approve");
+  }
+
   test("while the next page is loading", async ({ page, net }) => {
     const release = net.holdListReads();
-    await openReview(page, net, "noticeload");
-    await decide(page, "approve"); // refused: someone else decided it
+    await refusedLast(page, net);
     await expect(page.getByText("Loading…", { exact: true })).toBeVisible();
     await expect(review(page).notice).toBeVisible();
     release();
@@ -432,8 +440,7 @@ test.describe("review: a refused decision's notice shows in every state (T5.2a i
 
   test("when the next page could not be loaded", async ({ page, net }) => {
     net.failListReads();
-    await openReview(page, net, "noticeload");
-    await decide(page, "approve");
+    await refusedLast(page, net);
     await expect(page.getByText(/Couldn.t load more photos/)).toBeVisible();
     await expect(review(page).notice).toBeVisible();
   });

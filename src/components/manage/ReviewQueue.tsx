@@ -13,6 +13,7 @@ import {
   type LoadRecord,
 } from "@/lib/review/decisionRule";
 import { decidePhoto, readBackStatus } from "@/lib/review/decidePhoto";
+import { reviewKeyAction } from "@/lib/review/keys";
 import {
   countPendingSince,
   countPendingThrough,
@@ -82,25 +83,28 @@ export function ReviewQueue({
 
   const current = currentOf(q);
   const currentId = current?.id;
-  // Which photo's image has loaded or failed, and when (Feature 010 §3g).
-  // Compared against the current photo, so it never needs resetting.
-  const [loadRec, setLoadRec] = useState<LoadRecord | null>(null);
-  const photoLoad = useMemo(() => photoLoadFor(loadRec, currentId), [loadRec, currentId]);
-  const markLoaded = useCallback((photoId: string) => {
+  // Which <img> element has loaded or failed, and when (Feature 010 §3g). The
+  // record belongs to one element, not to a photo id: a photo shown again
+  // (skipped, then "Go through the N you skipped") is a new element, so its
+  // 400 ms starts over. A record for any other element says nothing about the
+  // one on screen, so it never needs resetting.
+  const [imgEl, setImgEl] = useState<HTMLImageElement | null>(null);
+  const [loadRec, setLoadRec] = useState<(LoadRecord & { el: HTMLImageElement }) | null>(null);
+  const photoLoad = useMemo(
+    () => photoLoadFor(loadRec && loadRec.el === imgEl ? loadRec : null, currentId),
+    [loadRec, imgEl, currentId],
+  );
+  const markLoaded = useCallback((photoId: string, el: HTMLImageElement) => {
     // Read the clock here, not inside the updater, which must stay pure.
     const at = performance.now();
-    // Idempotent: the ref callback below can run again for the same photo.
+    // Idempotent: the ref callback below can run again for the same element.
     setLoadRec((r) =>
-      r && r.photoId === photoId && r.load === "loaded"
-        ? r
-        : { photoId, load: "loaded", loadedAt: at },
+      r && r.el === el && r.load === "loaded" ? r : { photoId, el, load: "loaded", loadedAt: at },
     );
   }, []);
-  const markFailed = useCallback((photoId: string) => {
+  const markFailed = useCallback((photoId: string, el: HTMLImageElement) => {
     setLoadRec((r) =>
-      r && r.photoId === photoId && r.load === "failed"
-        ? r
-        : { photoId, load: "failed", loadedAt: null },
+      r && r.el === el && r.load === "failed" ? r : { photoId, el, load: "failed", loadedAt: null },
     );
   }, []);
   // The first photo's <img> is server-rendered and its load event can fire
@@ -108,9 +112,10 @@ export function ReviewQueue({
   // it mounts (design §3g, "one trap").
   const imgRef = useCallback(
     (el: HTMLImageElement | null) => {
+      setImgEl(el);
       if (!el || !currentId || !el.complete) return;
-      if (el.naturalWidth > 0) markLoaded(currentId);
-      else markFailed(currentId);
+      if (el.naturalWidth > 0) markLoaded(currentId, el);
+      else markFailed(currentId, el);
     },
     [currentId, markLoaded, markFailed],
   );
@@ -264,9 +269,10 @@ export function ReviewQueue({
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (!current) return;
-      if (e.key === "r" || e.key === "R") reject();
-      else if (e.key === "a" || e.key === "A") approve();
-      else if (e.key === "ArrowRight") skip();
+      const action = reviewKeyAction(e);
+      if (action === "reject") reject();
+      else if (action === "approve") approve();
+      else if (action === "skip") skip();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -458,8 +464,8 @@ export function ReviewQueue({
                   ref={imgRef}
                   src={publicUrlFor(current.storage_path)}
                   alt={current.uploader_name ?? "Pending photo"}
-                  onLoad={() => markLoaded(current.id)}
-                  onError={() => markFailed(current.id)}
+                  onLoad={(e) => markLoaded(current.id, e.currentTarget)}
+                  onError={(e) => markFailed(current.id, e.currentTarget)}
                   className={`max-h-full max-w-full rounded-lg border border-border-soft object-contain lg:shadow-lg ${
                     photoLoad.load === "loaded" ? "" : "invisible"
                   }`}
@@ -522,19 +528,25 @@ export function ReviewQueue({
           </div>
         </>
       ) : completion.phase === "fetchFailed" ? (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4 text-center text-sm text-ink-soft">
-          <p>Couldn&apos;t load more photos. Check your connection.</p>
-          <button
-            type="button"
-            onClick={() => setFetchFailed(false)}
-            className="btn btn-outline min-h-12"
-          >
-            Try again
-          </button>
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          {notice && <NoticeBar notice={notice} onDismiss={() => setNotice(null)} />}
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4 text-center text-sm text-ink-soft">
+            <p>Couldn&apos;t load more photos. Check your connection.</p>
+            <button
+              type="button"
+              onClick={() => setFetchFailed(false)}
+              className="btn btn-outline min-h-12"
+            >
+              Try again
+            </button>
+          </div>
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 items-center justify-center text-sm text-ink-soft">
-          Loading…
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          {notice && <NoticeBar notice={notice} onDismiss={() => setNotice(null)} />}
+          <div className="flex min-h-0 flex-1 items-center justify-center text-sm text-ink-soft">
+            Loading…
+          </div>
         </div>
       )}
     </main>
