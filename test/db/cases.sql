@@ -1052,7 +1052,7 @@ select t.reset();
 select t.eq(format($f$select count(*) from storage.objects where bucket_id = 'originals' and name = %L$f$, :'n'), '1', 'A''s upload to the name succeeded');
 select t.eq($q$select count(*) from storage.objects where bucket_id = 'originals'$q$, '1', 'and the bucket holds only A''s object');
 
--- case: T3P.15 a reservation admits one object, for an hour, in its own event's folder
+-- case: T3P.15 a reservation admits one object, for 24 hours, in its own event's folder
 select t.open_originals();
 update public.events set photo_quality = 'archive' where id = t.id('E2');
 select t.reserve('p_pending', t.id('E1')::text || '/' || t.id('p_pending')::text);
@@ -1060,12 +1060,12 @@ select t.reserve('p_shown', t.id('E1')::text || '/' || t.id('p_shown')::text);
 select t.reserve('p_hidden', t.id('E1')::text || '/' || t.id('p_hidden')::text);
 select t.reserve('p_rejected', t.id('E2')::text || '/' || t.id('p_rejected')::text);
 select t.reserve('q_shown', t.id('E1')::text || '/' || t.id('q_shown')::text);
-update public.photo_originals set reserved_at = now() - interval '61 minutes' where photo_id = t.id('p_shown');
-update public.photo_originals set reserved_at = now() - interval '59 minutes' where photo_id = t.id('p_hidden');
+update public.photo_originals set reserved_at = now() - interval '24 hours 1 minute' where photo_id = t.id('p_shown');
+update public.photo_originals set reserved_at = now() - interval '23 hours 59 minutes' where photo_id = t.id('p_hidden');
 select t.visitor();
 select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text);
 select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text)$q$, 'bucketid_objname|duplicate|unique', 'a second upload to the same name refused');
-select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('p_shown')::text)$q$, 'row-level security', '61 minutes old: refused');
+select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('p_shown')::text)$q$, 'row-level security', '24 hours and 1 minute old: refused');
 select t.put(t.id('E1')::text || '/' || t.id('p_hidden')::text);
 select t.throws($q$select t.put(t.id('E2')::text || '/' || t.id('p_rejected')::text)$q$, 'row-level security', 'E1''s photo, reserved in E2''s folder: refused');
 select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('q_shown')::text)$q$, 'row-level security', 'E2''s photo, reserved in E1''s folder: refused');
@@ -1164,3 +1164,141 @@ select t.submit_original() as n3 \gset
 select t.put(:'n3');
 select t.reset();
 select t.eq(format($f$select count(*) from storage.objects where bucket_id = 'originals' and name = %L$f$, :'n3'), '1', 'restored: the guest submits and uploads');
+
+-- case: T3P.25 a missing budget row refuses
+delete from public.originals_budget;
+select t.open_originals();
+select t.reserve('p_pending', t.id('E1')::text || '/' || t.id('p_pending')::text);
+select t.visitor();
+select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text)$q$, 'row-level security', 'no budget row: a fresh reservation''s upload is refused');
+select t.eq($q$select t.submit_original() is null$q$, 'true', 'no budget row: the submission returns null');
+select t.reset();
+select t.eq($q$select count(*) from public.photos where event_id = t.id('E1')$q$, '5', 'and the photo was accepted');
+
+-- case: T3P.25 owner_objects_present: the owner learns which of their names exist
+select t.seed_object('originals', t.id('E1')::text || '/oa', 10);
+select t.seed_object('originals', t.id('E1')::text || '/ob', 10);
+select t.seed_object('photos', t.id('E1')::text || '/ph.jpg', 10);
+select t.login('O');
+select t.eq(format($f$select array_to_string(public.owner_objects_present('originals', array[%L, %L, %L, %L, %L]), ',')$f$,
+  t.id('E1')::text || '/ob', t.id('E1')::text || '/absent1', t.id('E1')::text || '/ph.jpg', t.id('E1')::text || '/oa', t.id('E1')::text || '/absent2'),
+  t.id('E1')::text || '/oa,' || t.id('E1')::text || '/ob', 'originals: exactly the present names, sorted');
+select t.eq(format($f$select array_to_string(public.owner_objects_present('photos', array[%L, %L, %L, %L, %L]), ',')$f$,
+  t.id('E1')::text || '/ob', t.id('E1')::text || '/absent1', t.id('E1')::text || '/ph.jpg', t.id('E1')::text || '/oa', t.id('E1')::text || '/absent2'),
+  t.id('E1')::text || '/ph.jpg', 'photos: exactly the present name');
+select t.eq($q$select public.owner_objects_present('originals', '{}')::text$q$, '{}', 'an empty array gives {}');
+select t.eq(format($f$select public.owner_objects_present('originals', array[%L])::text$f$, t.id('E1')::text || '/absent1'), '{}', 'all absent gives {}');
+
+-- case: T3P.25 owner_objects_present refuses everyone else
+select t.seed_members();
+select t.seed_object('originals', t.id('E1')::text || '/oa', 10);
+select t.seed_object('originals', t.id('E2')::text || '/ox', 10);
+select t.login('O');
+select t.throws_state(format($f$select public.owner_objects_present('originals', array[%L, %L])$f$, t.id('E1')::text || '/oa', t.id('E2')::text || '/ox'),
+  '42501', 'a name in another owner''s event raises 42501, though the rest are the caller''s');
+select t.throws_state($q$select public.owner_objects_present('originals', array['not-an-event/x'])$q$, '42501', 'a name whose folder is no event raises 42501');
+select t.throws_state($q$select public.owner_objects_present('originals', array['no-folder'])$q$, '42501', 'a name with no folder raises 42501');
+select t.reset(); select t.login('A', true);
+select t.throws_state(format($f$select public.owner_objects_present('originals', array[%L])$f$, t.id('E1')::text || '/oa'), '42501', 'a co-approver raises 42501');
+select t.reset(); select t.login('N');
+select t.throws_state(format($f$select public.owner_objects_present('originals', array[%L])$f$, t.id('E1')::text || '/oa'), '42501', 'another account raises 42501');
+select t.reset(); select t.visitor();
+select t.throws(format($f$select public.owner_objects_present('originals', array[%L])$f$, t.id('E1')::text || '/oa'), 'permission denied', 'a visitor gets permission denied');
+select t.reset(); select t.login('O');
+select t.throws_state($q$select public.owner_objects_present('avatars', '{}')$q$, '22023', 'bucket avatars raises 22023');
+select t.throws_state($q$select public.owner_objects_present(null, '{}')$q$, '22023', 'a null bucket raises 22023');
+select t.throws_state(format($f$select public.owner_objects_present('originals', (select array_agg(%L || '/n' || g) from generate_series(1, 1001) g))$f$, t.id('E1')::text),
+  '22023', '1,001 names raise 22023');
+select t.eq(format($f$select cardinality(public.owner_objects_present('originals', (select array_agg(%L || '/n' || g) from generate_series(1, 1000) g)))$f$, t.id('E1')::text),
+  '0', '1,000 names are allowed');
+
+-- case: T3P.25 owner_objects_present never answers absent when it cannot see
+create role t_nobypass nologin;
+grant usage, create on schema public to t_nobypass;
+grant usage on schema storage to t_nobypass;
+grant usage on schema auth to t_nobypass;
+grant select on public.events, storage.objects to t_nobypass;
+grant execute on function storage.foldername(text) to t_nobypass;
+grant execute on function public.owner_objects_present(text, text[]) to t_nobypass;
+create policy t_nb_events on public.events for select to t_nobypass using (true);
+create policy t_nb_objects on storage.objects for select to t_nobypass using (bucket_id = 'originals' and name like '%/oa');
+select t.ok(not (select rolbypassrls or rolsuper from pg_catalog.pg_roles where rolname = 't_nobypass'), 'precondition: the role bypasses nothing');
+select t.seed_object('originals', t.id('E1')::text || '/oa', 10);
+select t.seed_object('originals', t.id('E1')::text || '/ob', 10);
+select t.login('O');
+select t.eq(format($f$select array_to_string(public.owner_objects_present('originals', array[%L, %L]), ',')$f$, t.id('E1')::text || '/oa', t.id('E1')::text || '/ob'),
+  t.id('E1')::text || '/oa,' || t.id('E1')::text || '/ob', 'control: a bypassing owner sees both');
+select t.reset();
+alter function public.owner_objects_present(text, text[]) owner to t_nobypass;
+select t.login('O');
+select t.throws_state(format($f$select public.owner_objects_present('originals', array[%L, %L])$f$, t.id('E1')::text || '/oa', t.id('E1')::text || '/ob'),
+  '42501', 'a non-bypass owner raises 42501 and does not return a partial array');
+
+-- case: T3P.25 orphan_originals returns exactly the objects no reservation points at
+-- A: reserved, photo exists. B: its photo is deleted. C: seeded with no reservation.
+select t.reserve('p_shown', t.id('E1')::text || '/' || t.id('p_shown')::text);
+select t.reserve('p_pending', t.id('E1')::text || '/' || t.id('p_pending')::text);
+select t.seed_object('originals', t.id('E1')::text || '/' || t.id('p_shown')::text, 10);
+select t.seed_object('originals', t.id('E1')::text || '/' || t.id('p_pending')::text, 10);
+select t.seed_object('originals', t.id('E1')::text || '/c-orphan.jpg', 10);
+select t.seed_object('originals', t.id('E2')::text || '/e2-orphan.jpg', 10);
+select t.seed_object('photos', t.id('E1')::text || '/photos-orphan.jpg', 10);
+delete from public.photos where id = t.id('p_pending');
+select t.login('O');
+select t.eq(format($f$select array_to_string(public.orphan_originals(%L), ',')$f$, t.id('E1')),
+  t.id('E1')::text || '/' || t.id('p_pending')::text || ',' || t.id('E1')::text || '/c-orphan.jpg',
+  'exactly B and C, sorted: not A, not E2''s orphan, not a photos object');
+select t.reset();
+insert into storage.objects (bucket_id, name, metadata)
+  select 'originals', t.id('E1')::text || '/bulk' || lpad(g::text, 5, '0'), '{"size": 1}' from generate_series(1, 1001) g;
+select t.login('O');
+select t.eq(format($f$select cardinality(public.orphan_originals(%L))$f$, t.id('E1')), '1000', 'with more than 1,000 orphans, exactly 1,000 come back');
+select t.reset();
+delete from storage.objects where bucket_id = 'originals';
+select t.login('O');
+select t.eq(format($f$select public.orphan_originals(%L)::text$f$, t.id('E1')), '{}', 'no orphans gives {}');
+
+-- case: T3P.25 orphan_originals refuses everyone but the owner
+select t.seed_members();
+select t.seed_object('originals', t.id('E1')::text || '/c-orphan.jpg', 10);
+select t.login('A', true);
+select t.throws_state(format($f$select public.orphan_originals(%L)$f$, t.id('E1')), '42501', 'a co-approver raises 42501');
+select t.reset(); select t.login('N');
+select t.throws_state(format($f$select public.orphan_originals(%L)$f$, t.id('E1')), '42501', 'another account raises 42501');
+select t.reset(); select t.login('O2');
+select t.throws_state(format($f$select public.orphan_originals(%L)$f$, t.id('E1')), '42501', 'another event''s owner raises 42501');
+select t.reset(); select t.login('O');
+select t.throws_state($q$select public.orphan_originals('00000000-0000-0000-0000-0000000000ff')$q$, '42501', 'an event that does not exist raises 42501');
+select t.reset(); select t.visitor();
+select t.throws(format($f$select public.orphan_originals(%L)$f$, t.id('E1')), 'permission denied', 'a visitor gets permission denied');
+
+-- case: T3P.25 orphan_originals fails closed
+create role t_nobypass nologin;
+grant usage, create on schema public to t_nobypass;
+grant usage on schema storage to t_nobypass;
+grant usage on schema auth to t_nobypass;
+grant select on public.events, public.photo_originals, storage.objects to t_nobypass;
+grant execute on function public.orphan_originals(uuid) to t_nobypass;
+create policy t_nb_events on public.events for select to t_nobypass using (true);
+create policy t_nb_po on public.photo_originals for select to t_nobypass using (true);
+create policy t_nb_objects on storage.objects for select to t_nobypass using (bucket_id = 'originals' and name like '%/c-orphan.jpg');
+select t.ok(not (select rolbypassrls or rolsuper from pg_catalog.pg_roles where rolname = 't_nobypass'), 'precondition: the role bypasses nothing');
+select t.seed_object('originals', t.id('E1')::text || '/c-orphan.jpg', 10);
+select t.seed_object('originals', t.id('E1')::text || '/d-orphan.jpg', 10);
+select t.login('O');
+select t.eq(format($f$select cardinality(public.orphan_originals(%L))$f$, t.id('E1')), '2', 'control: a bypassing owner sees both orphans');
+select t.reset();
+alter function public.orphan_originals(uuid) owner to t_nobypass;
+select t.login('O');
+select t.throws_state(format($f$select public.orphan_originals(%L)$f$, t.id('E1')), '42501', 'a non-bypass owner raises 42501 and does not return a partial array');
+
+-- case: T3P.25 the two new functions: one each, security definer, search path pinned, execute for authenticated only
+select t.eq($q$select count(*) from pg_proc where proname = 'owner_objects_present' and pronamespace = 'public'::regnamespace$q$, '1', 'one owner_objects_present');
+select t.eq($q$select count(*) from pg_proc where proname = 'orphan_originals' and pronamespace = 'public'::regnamespace$q$, '1', 'one orphan_originals');
+select t.ok((select bool_and(prosecdef and exists (select 1 from unnest(proconfig) c where c = 'search_path=""'))
+  from pg_proc where proname in ('owner_objects_present', 'orphan_originals') and pronamespace = 'public'::regnamespace), 'security definer with search_path pinned to empty');
+select t.eq($q$select count(*) from pg_proc where proname in ('owner_objects_present', 'orphan_originals') and pronamespace = 'public'::regnamespace$q$, '2', 'both exist');
+select t.ok(not has_function_privilege('anon', 'public.owner_objects_present(text, text[])', 'execute'), 'anon cannot execute owner_objects_present');
+select t.ok(has_function_privilege('authenticated', 'public.owner_objects_present(text, text[])', 'execute'), 'authenticated can');
+select t.ok(not has_function_privilege('anon', 'public.orphan_originals(uuid)', 'execute'), 'anon cannot execute orphan_originals');
+select t.ok(has_function_privilege('authenticated', 'public.orphan_originals(uuid)', 'execute'), 'authenticated can');
