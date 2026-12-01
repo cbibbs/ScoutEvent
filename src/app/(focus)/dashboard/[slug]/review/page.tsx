@@ -53,7 +53,11 @@ export default async function ReviewOneAtATimePage({
   const batchTotal = horizon ? await countPendingThrough(supabase, event.id, horizon) : 0;
 
   return (
+    // Keyed by the horizon so that "Review the N new photos" and "Check
+    // again" (router.refresh()) mount a fresh queue, with a fresh tally, when
+    // the server computes a new horizon (Feature 010 design §3i, P13).
     <ReviewQueue
+      key={horizon ? `${horizon.created_at}|${horizon.id}` : "none"}
       eventId={event.id}
       eventSlug={event.slug}
       initialPhotos={photos}
