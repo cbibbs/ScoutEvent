@@ -1,9 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import type { Event } from "@/lib/supabase/types";
+import type { Event, PhotoQuality } from "@/lib/supabase/types";
+import {
+  QUALITY_OPTIONS,
+  qualityKnown,
+  qualityPatch,
+  readQuality,
+} from "@/lib/originals/quality";
 
 function toLocalInputValue(iso: string | null): string {
   if (!iso) return "";
@@ -37,6 +44,13 @@ export function EventSettingsForm({ event }: { event: Event }) {
   // (specs/PROJECT.md, "Migrations and deploy order"; design.md §2/§3).
   const photoLimitKnown = typeof event.photo_limit === "number";
   const [photoLimit, setPhotoLimit] = useState(event.photo_limit);
+  // Same rule as the photo limit: the column is absent until its migration
+  // applies, so "missing" must stay distinguishable and must leave the save
+  // untouched (tasks T1.3; PROJECT.md, "Migrations and deploy order").
+  const photoQualityKnown = qualityKnown(event);
+  const [photoQuality, setPhotoQuality] = useState<PhotoQuality>(
+    readQuality(event),
+  );
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">(
     "idle",
   );
@@ -84,6 +98,7 @@ export function EventSettingsForm({ event }: { event: Event }) {
         // isn't known to exist yet — writing a key Postgres doesn't have
         // would fail the whole update, not just this field.
         ...(photoLimitKnown ? { photo_limit: photoLimit } : {}),
+        ...qualityPatch(photoQualityKnown, photoQuality),
       })
       .eq("id", event.id);
 
@@ -170,6 +185,58 @@ export function EventSettingsForm({ event }: { event: Event }) {
             : "Not available on this event yet — a database update for this feature hasn't been applied. Everything else on this form still saves normally."}
         </span>
       </label>
+
+      <fieldset className="flex min-w-0 flex-col gap-2">
+        <legend className="field-label">Photo quality</legend>
+        {photoQualityKnown ? (
+          <>
+            {QUALITY_OPTIONS.map((o) => (
+              <Fragment key={o.value}>
+              <label
+                className={`flex min-h-11 items-start gap-3 rounded-md border border-border-soft px-3 py-2 ${
+                  o.unavailable ? "opacity-60" : "cursor-pointer"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="photo_quality"
+                  value={o.value}
+                  checked={photoQuality === o.value}
+                  disabled={o.unavailable}
+                  onChange={() => setPhotoQuality(o.value)}
+                  className="mt-1 shrink-0"
+                />
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-sm font-semibold">{o.label}</span>
+                  <span className="text-[13px] text-ink-soft">
+                    {o.description}
+                  </span>
+                </span>
+              </label>
+              {o.value === "archive" && (
+                <Link
+                  href={`/dashboard/${event.slug}/originals`}
+                  prefetch={false}
+                  className="inline-flex min-h-11 w-fit items-center text-sm font-semibold text-primary underline"
+                >
+                  See the originals kept for this event
+                </Link>
+              )}
+              </Fragment>
+            ))}
+            <p className="text-[13px] text-ink-soft">
+              Applies to photos uploaded from now on. Photos already uploaded
+              keep the quality they had.
+            </p>
+          </>
+        ) : (
+          <p className="text-[13px] text-ink-soft">
+            Not available on this event yet — a database update for this
+            feature hasn&apos;t been applied. Everything else on this form
+            still saves normally.
+          </p>
+        )}
+      </fieldset>
 
       <label className="flex items-center gap-2">
         <input
