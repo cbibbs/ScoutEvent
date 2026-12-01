@@ -125,9 +125,11 @@ so they come back to Supabase (Feature 006 §1a, amended 2026-11-30).
   original anywhere (Feature 006 T3.6).
 
   **As designed on 2026-12-01** (Feature 006 §3b). Migration
-  `20261201000000` holds this, but is **not merged or applied**, and is
-  being reworked (Feature 006 T3P.10-T3P.19). Until T3P.19 passes, none
-  of it is live.
+  `20261201000000` holds this. It was **merged to `main` on 2026-12-01
+  after a cold review**, and is frozen from then on. It is live once
+  the pipeline applies it, and **verified** only when Feature 006
+  T3P.19's read-only block passes. The budget stays at 0, and nothing
+  in `src/` uses it yet.
   - Objects at `{event_id}/{uuid}`, bucket-relative, with no extension;
     the content type is in the object's metadata. 25 MiB per object, and
     image MIME types only. Both are reset by every run of the migration,

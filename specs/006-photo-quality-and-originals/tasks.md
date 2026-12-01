@@ -304,18 +304,32 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
 Replaces Phase 0 and T3.2 when the project is on a paid plan for the
 course (design §1a, "on a paid plan").
 
-> **Status of the database half, 2026-12-01.** T1.1, T3.1,
-> T3P.1-T3P.5, T3P.7 and T3P.8 are written in
-> `supabase/migrations/20261201000000_originals_capture.sql` and pass
-> the local harness (103 of 103). None is ticked: the file is neither
-> merged nor applied. Then a cold review found that nothing tied an
-> original to the guest who submitted the photo (design §3b). T3P.10 to
-> T3P.19 rework the design **in the same file**. That is possible only
-> because the file is unmerged. Once it is applied, any change needs a
-> new migration, and a changed function signature would need an
-> explicit `drop`. On Pro, T3.1 and T3P.5 are superseded by
-> T3P.13-T3P.15. Nothing in `src/` calls any of this yet. The client
-> half (T1.3, T3.3-T3.7, T3P.6) is not built.
+> **Status of the database half, 2026-12-01: reworked, reviewed, and
+> merged to `main`.**
+> The first cold review found that nothing tied an original to the
+> guest who submitted the photo. T3P.10-T3P.17 reworked the design
+> (§3b) **in the same file**, which was possible only because it was
+> unmerged. T3.1 and T3P.5 are superseded by T3P.13-T3P.15.
+> - **The run.**
+>   - T3P.11 kept the harness at 103 of 103.
+>   - T3P.12's red phase: 28 failing, 79 passing (14 new cases, 14
+>     changed).
+>   - Each case turned green at the task that names it.
+>   - Final: **107 of 107**, with mutation checks per guard.
+>   - Two T3P.7 edits beyond T3P.12's literal list are signed off as
+>     forced by the redesign: an assertion on removed columns now
+>     asserts `count(*) from photo_originals = 0`, and an expected count
+>     went 5 → 6 for the extra null submission. The review confirmed
+>     neither weakens the case.
+> - **T3P.18, cold review: Go.** About 14 mutations, each caught. Its
+>   findings are T3P.20-T3P.23 below; none blocked the merge.
+> - **The file is now frozen.** Any further change needs a new
+>   migration, and a changed signature needs an explicit `drop`.
+> - **Ticking.** T3P.11-T3P.17 are ticked. The live-facing tasks (T1.1,
+>   T3P.1-T3P.4, T3P.7, T3P.8) are ticked only when T3P.19 passes on the
+>   live project.
+> - **Not built:** nothing in `src/` calls any of this yet. The client
+>   half (T1.3, T3.3-T3.7, T3P.6) is not built, and the budget stays at 0.
 
 - [ ] T3P.1 Migration: bucket `originals`, **`public = false`, asserted**
       (fail the migration if it is public), with its own
@@ -465,7 +479,7 @@ implementer's.
         mean such objects do occur, and T3P.16 would count each one in
         `originals` at 25 MiB.
 
-- [ ] T3P.11 **Harness: stubs and helpers.** Make no migration change.
+- [x] T3P.11 **Harness: stubs and helpers.** Make no migration change.
       - `stubs.sql`: add `create unique index bucketid_objname on
         storage.objects (bucket_id, name);`. That is Supabase's own
         index. "One object per reserved name" rests on it, and the
@@ -482,7 +496,7 @@ implementer's.
       - **Verify:** `npm run test:db` passes exactly as before (103 of
         103 when this was written).
 
-- [ ] T3P.12 **Red phase: write every case below before changing the
+- [x] T3P.12 **Red phase: write every case below before changing the
       migration**, run them, and record here which fail. Each new case
       should fail for the reason it names. A changed case may fail only
       because something it calls does not exist yet (`photo_originals`,
@@ -590,7 +604,7 @@ implementer's.
         expect 26214400 and the migration's list, with `public` still
         false (review finding 8: deliberate, and pinned).
 
-- [ ] T3P.13 **Migration: the reservation table; attach and the two
+- [x] T3P.13 **Migration: the reservation table; attach and the two
       `photos` columns go.** Design §3b's SQL:
       - `drop function if exists public.attach_photo_original(uuid,
         text, bigint);`, then delete its definition and grants from the
@@ -607,7 +621,7 @@ implementer's.
         before fails. Record which cases are still red, each waiting on
         T3P.14-T3P.16.
 
-- [ ] T3P.14 **Migration: `submit_photo_with_original()`**, as in design
+- [x] T3P.14 **Migration: `submit_photo_with_original()`**, as in design
       §3b's sketch. It calls `public.submit_photo` and never copies its
       checks. The reservation goes in its own `begin ... exception when
       others` block, after `submit_photo` returns. The name is
@@ -622,7 +636,7 @@ implementer's.
         exception block makes "a failing reservation never fails the
         photo" fail.
 
-- [ ] T3P.15 **Migration: the INSERT predicate admits only a fresh
+- [x] T3P.15 **Migration: the INSERT predicate admits only a fresh
       reservation in its own event's folder.** Add design §3b's
       `exists (...)` to `originals_upload_allowed()`, keeping the bypass
       guard, the T3P.3 event conditions and the budget sum. The policy
@@ -633,7 +647,7 @@ implementer's.
         fails the 61-minute case; removing the folder check fails the
         other-folder case.
 
-- [ ] T3P.16 **Migration: unknown sizes fail closed, and the comments say
+- [x] T3P.16 **Migration: unknown sizes fail closed, and the comments say
       what the file does** (review findings 5, 6 and 8).
       - In both sums, an object's size is
         `coalesce((o.metadata ->> 'size')::bigint, <the originals
@@ -648,7 +662,7 @@ implementer's.
         Mutation-check: with `coalesce(..., 0)` restored, the T3P.16
         case fails.
 
-- [ ] T3P.17 **Types** (`src/lib/supabase/types.ts`, hand-maintained;
+- [x] T3P.17 **Types** (`src/lib/supabase/types.ts`, hand-maintained;
       review finding 10).
       - `Event.photo_quality` becomes optional (`photo_quality?:
         PhotoQuality`). It is `undefined` until the migration applies,
@@ -667,13 +681,71 @@ implementer's.
       - **Verify:** lint, build and `npm test` are clean. Nothing in
         `src/` calls the new function yet. That is T3.3.
 
-- [ ] T3P.18 **Cold review** of the reworked database half, by the
+- [x] T3P.18 **Cold review** of the reworked database half, by the
       `reviewer` agent. Brief it with design §3b, these tasks and the
       diff from `e839784`, covering the migration, `test/db/` and
       `types.ts`. Do not give it the implementer's account of the
       work. Its findings come back to the planner. **This gates
       merging.**
 
+- [ ] T3P.20 **Signed upload URLs outlive every time-dependent check**
+      (T3P.18 finding 1, from the open-source storage-api and SDK, not
+      yet verified against hosted Storage).
+      - **The mechanism.** `createSignedUploadUrl` runs the INSERT policy
+        once, when the URL is created. The later upload goes through as
+        superuser, and the SDK says the URL is valid for 2 hours. So a
+        submitter's crafted client can land an original after the
+        hour, after the window closes, after a pause, after a switch to
+        Fast, after the budget is set back to 0, and after the owner
+        has deleted the photo.
+      - **What stays bounded.** The bytes: each URL needs a reservation
+        that passed while the bucket was under budget, and only the
+        submitter holds the name.
+      - **What breaks.** §3b's "a leftover only during the minute its
+        original is arriving" becomes "for the token's lifetime".
+      - **Planner: amend before T3.6 is built and before the budget
+        opens.**
+        - T3.6 should sweep objects in the event's folder that no
+          reservation points at, rather than check one name once.
+        - Feature 008 T6.9 step 8 and T7.3 should wait out the token
+          lifetime before treating the bucket as final.
+      - It cannot be fixed in SQL: the policy sees URL creation exactly
+        as it sees the start of a direct upload.
+- [ ] T3P.21 **The hour runs from submission and is re-checked when an
+      upload completes** (T3P.18 finding 2).
+      - **The mechanism.** Current storage-api runs the INSERT policy
+        again inside the final transaction.
+      - **The failure.** A guest queueing 20 originals of about 4 MB
+        each at 0.2 Mbit/s (T3.3 step 6 sends them one at a time, after
+        every display copy) has the last ones refused after all their
+        bytes are sent. T3.4 then gives up silently, and the course
+        requires originals.
+      - **Planner: decide before T3.3.** For example, a longer window,
+        or a window measured from when that photo's upload starts, as a
+        one-line `create or replace` in a new migration.
+      - **An opportunity, same source:** the final check sees the real
+        `metadata.size`, so "the incoming size is not visible"
+        (Feature 008 A16) may be false for direct uploads. The budget
+        could be nearly exact. Verify on hosted Storage first.
+- [ ] T3P.22 **Small follow-ups** (T3P.18 findings 4 and 5). None blocks.
+      - Add a harness case for a missing budget row; a probe shows it
+        fails closed.
+      - `types.ts:42` types `display_bytes` as required, but it is
+        undefined until applied. Make it optional, as T3P.17 did for
+        `photo_quality`.
+      - Bulk download (§7) should filter originals by photo status. An
+        original can still arrive for a photo rejected within its hour.
+      - The INSERT policy's name, "…while the budget is open", now
+        understates what it checks. Leave it, since the file is frozen;
+        note it in PROJECT.md's policy table.
+- [ ] T3P.23 **Extend T3P.19's live block** (T3P.18, "could not check").
+      - Add `storage.buckets.versioning_status` to row 08. If versioning
+        were on, an owner's delete might archive rather than remove an
+        original.
+      - Add a `pg_indexes` row for `storage.objects`' unique
+        `(bucket_id, name)` index.
+      - Hosted Storage's real behaviour (T3P.20, T3P.21) is covered
+        only by a live exercise in Feature 008 T6.9.
 - [ ] T3P.19 **Live, read-only, after the migration has applied, and
       before the budget is opened** (Feature 008 T6.9 step 1, and T5.9).
       The organizer runs this in the SQL editor. It completes T1.2.
