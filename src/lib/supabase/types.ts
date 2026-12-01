@@ -19,7 +19,10 @@ export type Event = {
   slideshow_interval_seconds: number;
   photo_limit: number;
   uploads_paused: boolean;
-  photo_quality: PhotoQuality;
+  // Optional on purpose: the column is absent until the originals migration
+  // applies, whatever the database later says. A reader must decide what
+  // missing means, and the answer is "fast" (tasks T1.3, T3.3).
+  photo_quality?: PhotoQuality;
   created_at: string;
 };
 
@@ -32,16 +35,24 @@ export type Photo = {
   in_slideshow: boolean;
   width: number | null;
   height: number | null;
-  // Written only by attach_photo_original() (security definer). Not in the
-  // photos column-level UPDATE grant (Feature 009 design §4), so a client
-  // write is refused; Insert/Update below omit them for the same reason.
-  original_path: string | null;
-  original_bytes: number | null;
+  // Server-only: no writer yet (tasks T3P.9). Not in the photos column-level
+  // UPDATE grant (Feature 009 design §4), so a client write is refused;
+  // Insert/Update below omit it for the same reason. An original's name is
+  // in photo_originals, not here (design §3b).
   display_bytes: number | null;
   created_at: string;
 };
 
-type PhotoServerOnly = "original_path" | "original_bytes" | "display_bytes";
+type PhotoServerOnly = "display_bytes";
+
+// An original's reserved object name in the private `originals` bucket,
+// {event_id}/{uuid}, bucket-relative (design §3b). Only
+// submit_photo_with_original() writes it; only the event's owner can read it.
+export type PhotoOriginal = {
+  photo_id: string;
+  original_path: string;
+  reserved_at: string;
+};
 
 export type EventApproverLink = {
   event_id: string;
@@ -92,6 +103,14 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      // Same: written only by submit_photo_with_original(). A client insert
+      // or update must not compile.
+      photo_originals: {
+        Row: PhotoOriginal;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -105,9 +124,17 @@ export type Database = {
         };
         Returns: Photo;
       };
-      attach_photo_original: {
-        Args: { p_photo_id: string; p_storage_path: string; p_bytes: number };
-        Returns: undefined;
+      // submit_photo's arguments. Returns the reserved name of the original,
+      // or null: no original for this photo.
+      submit_photo_with_original: {
+        Args: {
+          p_event_id: string;
+          p_storage_path: string;
+          p_uploader_name?: string | null;
+          p_width?: number | null;
+          p_height?: number | null;
+        };
+        Returns: string | null;
       };
       event_photo_count: {
         Args: { p_event_id: string };
