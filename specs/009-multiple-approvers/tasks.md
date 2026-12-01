@@ -51,7 +51,7 @@ trusted people.
 
 ## Phase 0 — Prerequisites that are not code
 
-- [ ] T0.1 **Enable anonymous sign-ins** in the Supabase dashboard
+- [x] T0.1 **Enable anonymous sign-ins** in the Supabase dashboard
       (Authentication → providers). This cannot be done in a
       migration — unlike the bucket `file_size_limit`, which Feature
       007 §3 rightly put in SQL — so it is a manual step with a
@@ -64,6 +64,20 @@ trusted people.
       anon key create events (design §1e(1)). That is a window this
       feature's own design says "must not be deferred", and placing the
       setting first in this list would create it.
+      **Done: turned on by the organizer on 2026-12-01**, after T2.7
+      verified both preconditions live. Verified from outside right
+      afterwards:
+      1. An anonymous sign-in (`POST /auth/v1/signup`, empty body)
+         returned a session. Its JWT carries `role = authenticated` and
+         `is_anonymous = true`, the claim T2.3 reads (confirming T0.3
+         on a real issued token).
+      2. That session's `POST /rest/v1/events`, naming itself as
+         organizer, was **refused**: `403`, `42501`, "new row violates
+         row-level security policy". So **T2.3's guard is verified
+         live**, and no event was created.
+
+      The check left one throwaway anonymous user in Authentication →
+      Users.
       **Second precondition, added 2026-11-30 (Phase 2 review): T2.10's
       column scope must also be verified live.** Without it, a
       co-approver can rewrite any column of a photo (design §4,
