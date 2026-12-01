@@ -228,7 +228,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
 >   route moves.
 
 
-- [ ] T3.1 **The phone order.** `src/components/manage/phoneOrder.ts`
+- [x] T3.1 **The phone order.** `src/components/manage/phoneOrder.ts`
       with the six literal order classes; `ManageEventView`'s container
       `max-lg:flex max-lg:flex-col max-lg:gap-8`; `PhotoManager`'s root
       `max-lg:contents`; the existing bottom margins only at `lg`; page
@@ -236,7 +236,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
       **Verify:** check rows: phone section order (Share and Settings
       still expanded until T3.6), desktop order unchanged, no sideways
       scroll.
-- [ ] T3.2 **Needs review on phones** (P9; if T0.1 overturned it, build
+- [x] T3.2 **Needs review on phones** (P9; if T0.1 overturned it, build
       §4b's alternative instead). Below `lg`: the live count and one
       full-width "Review N waiting" button, rendered whenever
       `needsReview.count > 0` and **outside** the loaded-cards branch;
@@ -244,7 +244,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
       Desktop unchanged. Design §4b. US-45.
       **Verify:** check rows: the button is present in the drained
       scenario and at least 44 × 44; desktop rows still green.
-- [ ] T3.3 **Newest-first data.** `fetchSlideshowRecent(supabase,
+- [x] T3.3 **Newest-first data.** `fetchSlideshowRecent(supabase,
       eventId, limit)` (`approved`, `in_slideshow`, `created_at desc,
       id desc`, `limit`), `SLIDESHOW_RECENT_COUNT = 18` in
       `constants.ts`, fetched by the server page in the same
@@ -254,7 +254,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
       **Verify:** unit tests against `src/test/modelSupabase.ts`: newest
       first, ties broken by id descending, only approved photos in the
       slideshow, at most `limit`. `npm run build` passes.
-- [ ] T3.4 **TV list state.** `src/components/manage/tvList.ts`, pure:
+- [x] T3.4 **TV list state.** `src/components/manage/tvList.ts`, pure:
       initialise, mark busy, settle (`off` or back to `live`), reconcile
       from realtime or a write (a photo that stops matching the
       slideshow turns `off` **in place**; nothing is ever inserted),
@@ -263,7 +263,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
       **Verify:** unit tests, including applying the same row twice
       (the realtime echo of the organizer's own write), a removal by
       someone else, and a refresh while a tile is busy.
-- [ ] T3.5 **On the TV, phone UI.** Heading "On the TV · N", caption,
+- [x] T3.5 **On the TV, phone UI.** Heading "On the TV · N", caption,
       Refresh button, three-column tiles (accessible name beginning
       "Take off the TV"; "Take off TV" strip), states from T3.4, refresh
       on `visibilitychange` to visible with a stable callback, every
@@ -276,7 +276,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
       photo; tapping a tile marks it off and no other tile's box moves;
       tiles do not respond while a refresh is held; tiles and Refresh at
       least 44 × 44.
-- [ ] T3.6 **Collapsed panels.** `PhoneDisclosure` around "Share with
+- [x] T3.6 **Collapsed panels.** `PhoneDisclosure` around "Share with
       guests" and "Settings", with room for Feature 009's reviewer-link
       panel between them: below `lg` a 48px header button with
       `aria-expanded`, closed on every load, body hidden but mounted; at
@@ -285,14 +285,14 @@ design §8). If T0.1 overturns one, change the spec before the code.
       fields shown after tapping its header, desktop unchanged; and a
       spec that types into the event-name field, collapses, re-expands,
       and finds the text still there.
-- [ ] T3.7 **Upload row, title, banner.** Stop/Resume at least 44px
+- [x] T3.7 **Upload row, title, banner.** Stop/Resume at least 44px
       below `lg` (design §4d); title shows name and date only below
       `lg` (§4g, P14); delete the phone-only top banner and its
       `localStorage` write (§4e, P11). US-45.
       **Verify:** check rows: Stop/Resume size, the full phone order
       (all six positions), no banner text on phones, title counts hidden
       on phones and shown at desktop-1280.
-- [ ] T3.8 **Header and Sign out.** Below `lg`, "Dashboard" and "Sign
+- [x] T3.8 **Header and Sign out.** Below `lg`, "Dashboard" and "Sign
       out" get 44px targets. Sign out asks *"Sign out? Getting back in
       needs a new sign-in email."* and signs out only on confirmation,
       at every width. Design §4h, P12. US-48.
@@ -300,11 +300,63 @@ design §8). If T0.1 overturns one, change the spec before the code.
       reads a real session on the server. Checked by the cold reviewer
       and in T5.3 (Sign out, then Cancel, and still signed in).
 
-- [ ] T3.9 **Drop the stale end-screen sentence** (Phase 1-2 notes).
+- [x] T3.9 **Drop the stale end-screen sentence** (Phase 1-2 notes).
       `arrivalsText` stops saying "Exit and reopen review to start a new
       session" wherever P13's "Review the N new photos" button is shown.
       Update Feature 009's `arrivalsText` tests to match; that is signed
       off above. Verify with `npm test` and the end-screen layout rows.
+
+> **Phase 3 built, 2026-12-01** (commits `4a4eff3`-`191d23b`). Not yet
+> reviewed or merged.
+> - **Checks:** `npm test` passes 246 and `npm run test:db` 115. Lint
+>   and build are clean, and the build lists no `/fixtures` route.
+> - **`test:layout`:** 324 pass and **1 fails**: the `[landscape]`
+>   row "tapping a tile marks it off and no other tile moves".
+> - **T3.8** (Sign out confirm, 44px header targets) is not exercised by
+>   the fixture check. That's for T5.2 and T5.3.
+>
+> **Decisions, planner role, 2026-12-01.** These are made before T5.2,
+> as T3.10 below.
+> 1. **The landscape tile row measures in the wrong frame.** At 844×390
+>    the first tile starts below the fold, so Playwright scrolls to click
+>    it and every viewport-relative box moves. **Measure page-relative
+>    positions** (box `y` plus `window.scrollY`) before and after the
+>    click. That keeps the row's intent, that no other tile moves in the
+>    layout. The change is signed off.
+> 2. **Duplicate headings.** The order rows use `getByText(...).first()`,
+>    which ignores visibility. So the implementer kept the inactive
+>    width's heading in the DOM as `sr-only`, and a phone screen reader
+>    hears both "In the slideshow · N" and "On the TV · N", and the
+>    Share and Settings headings twice too. **Instead:** the order rows
+>    locate the *visible* heading (`.filter({ visible: true })`), and the
+>    inactive heading is hidden with `display: none` (`hidden` /
+>    `lg:block` on a plain wrapper). Then only one heading per section
+>    is in the accessibility tree at any width. The change to the order
+>    rows is signed off: their intent was the order of what is seen.
+> 3. **Component classes beat Tailwind's `hidden`.** `.chip`,
+>    `.select-chip`, `.btn` and `.section-label` are unlayered CSS that
+>    sets `display`, so `hidden` and `lg:hidden` on them do nothing. The
+>    implementer put the hiding on plain wrapper divs; keep that. Record
+>    the trap in `PROJECT.md` (T3.10).
+> 4. **Judgement calls, accepted:**
+>    - an "Off the TV" tile stays off until a refresh, even if the photo
+>      is put back;
+>    - the tile stays one disabled `<button>` labelled "Off the TV";
+>    - a failed TV fetch shows "Couldn't load the list. Tap Refresh.";
+>    - the footer reads "Showing the newest {live} of {count}";
+>    - the notice's dismiss button is 44px below `lg`.
+>
+>    The desktop drained-grid quirk is left for C25.
+
+- [ ] T3.10 **Apply the decisions above** before the cold review.
+      - Decision 1: the landscape tile row measures page-relative.
+      - Decision 2: the order rows locate visible headings, and inactive
+        headings are hidden with `display: none` rather than `sr-only`.
+      - Decision 3: add a `PROJECT.md` note on unlayered component
+        classes defeating `hidden`.
+      - Then T4.1's README.
+      - Verify: `npm run test:layout` **fully green**, plus `npm test`,
+        `npm run lint` and `npm run build`.
 
 ## Phase 4 — Records
 
