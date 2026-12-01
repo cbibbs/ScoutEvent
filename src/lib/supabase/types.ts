@@ -38,8 +38,9 @@ export type Photo = {
   // Server-only: no writer yet (tasks T3P.9). Not in the photos column-level
   // UPDATE grant (Feature 009 design §4), so a client write is refused;
   // Insert/Update below omit it for the same reason. An original's name is
-  // in photo_originals, not here (design §3b).
-  display_bytes: number | null;
+  // in photo_originals, not here (design §3b). Optional: the column is
+  // absent until 20261201000000 is applied (T3P.22).
+  display_bytes?: number | null;
   created_at: string;
 };
 
@@ -135,6 +136,20 @@ export type Database = {
           p_height?: number | null;
         };
         Returns: string | null;
+      };
+      // The subset of p_names present in the bucket ('photos' or
+      // 'originals'). 42501: not the owner of every named event, or the
+      // function cannot see storage. PGRST202 until 20261202000000 applies
+      // (design §3c, Decision 3).
+      owner_objects_present: {
+        Args: { p_bucket: string; p_names: string[] };
+        Returns: string[];
+      };
+      // Up to 1,000 originals in the event's folder that no reservation
+      // points at, sorted (design §3c, Decision 2). Owner only.
+      orphan_originals: {
+        Args: { p_event_id: string };
+        Returns: string[];
       };
       event_photo_count: {
         Args: { p_event_id: string };
