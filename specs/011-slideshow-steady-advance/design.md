@@ -46,6 +46,12 @@ passes them to `Slideshow` as `initialPhotos`.
    12-18): `attach_photo_original()` updates the photo's row a few
    seconds after upload (Feature 006 §3), and with moderation off that
    photo is already in the slideshow.
+   *Corrected 2026-12-01 (Feature 006 design §3b):*
+   `attach_photo_original()` was removed before it shipped. Capturing
+   an original no longer touches the photo's row, so this routine case
+   does not arise, and screens receive no update for it. The defect in
+   §1e and the rule in §5b do not depend on it: any update to a showing
+   photo still moves it today.
 2. **The background refresh** (195-236): every `POLL_FALLBACK_MS`
    (30 s), whether or not live updates are healthy (Feature 008
    §2b-i), re-reads the whole list in `created_at` order and **replaces
@@ -349,7 +355,8 @@ successor is simply passed over.
   order itself (§2). If a row's `created_at` ever changed, the photo
   would move to its new place and nothing on screen would change.
 - **An update to a photo already in the slideshow** (for instance the
-  original being attached, §1b) replaces the row in place. If it is the
+  original being attached, §1b; *no longer an example since 2026-12-01,
+  see §1b. The rule stands for any update*) replaces the row in place. If it is the
   photo on screen, the image element is kept: same id, same key, same
   file, so it does not reload.
 

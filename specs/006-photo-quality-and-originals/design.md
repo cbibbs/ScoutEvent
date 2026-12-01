@@ -323,6 +323,15 @@ the alternative. It is not recommended, because it re-creates §3a's
 endpoint for no gain. `attach_photo_original()` and its three guards
 (§3) are unchanged, except that the path guard names the new bucket.
 
+> **Amended 2026-12-01 (§3b).** Three statements in this paragraph no
+> longer hold on Pro. (1) There is no `attach_photo_original()`: the
+> submission reserves the original's name, and the INSERT policy
+> admits only a reserved name, so the upload is the attach. (2) Objects
+> are at `{event_id}/{uuid}`, with no extension; the content type is in
+> the object's metadata. (3) Originals no longer inherit Feature 007's
+> residual risk of objects written without rows, because every
+> reservation belongs to a `photos` row.
+
 > **Added 2026-12-01 (found while implementing): the sum must not be
 > able to fail open.**
 > The predicate sums `storage.objects` as the function's owner. If that
@@ -354,6 +363,13 @@ endpoint for no gain. `attach_photo_original()` and its three guards
 > *Rejected:* a running byte counter maintained by
 > `attach_photo_original()`. It cannot see orphans, and orphans are
 > exactly the bytes a fail-closed budget must count (T3P.2).
+>
+> *Later the same day (§3b):* `attach_photo_original()` was removed.
+> The guard stays on `originals_upload_allowed()`, which
+> `submit_photo_with_original()` also consults, so a non-bypassing
+> owner makes every submission return "no original". The verify query
+> above is superseded by the two read-only blocks in tasks T3P.10
+> (before merging) and T3P.19 (after applying).
 
 **What this does not settle:** R2 remains the **only** way to keep
 originals on the free plan. This section's original design stands for
@@ -637,6 +653,20 @@ alter table public.photos
 usage honestly without knowing the size of every object, and neither
 store makes that cheap to aggregate after the fact.
 
+> **Amended 2026-12-01: on Pro, `photos` gains only `display_bytes`**
+> (§3b). `original_path` and `original_bytes` are not added.
+> - An original's object name lives in `public.photo_originals`. The
+>   submission writes it, and only the event's owner can read it.
+> - Its size is read from the object's own metadata, as the budget
+>   already does. A recorded size was the caller's word for it (review
+>   finding 4).
+> - The name is bucket-relative, `{event_id}/{uuid}`, like
+>   `storage_path`. Never prefix it with the bucket, and never build a
+>   public URL from it: the bucket is private.
+>
+> The paragraph below about an R2 object key is the free branch's
+> design, and stays as written.
+
 `original_path` now holds an **R2 object key**, not a Supabase Storage
 path — the two are never interchangeable, and nothing should construct a
 Supabase public URL from it. Name it for what it is if that ambiguity
@@ -648,6 +678,25 @@ cheap to name well now and awkward to rename later.
 
 The ordering is the requirement, not an optimization: **the photo must
 become real before the archive copy is attempted.**
+
+> **Amended 2026-12-01: on Pro, steps 3-5 and the RPC below are
+> replaced by §3b.** The ordering stands. In Archive mode, step 3
+> becomes `submit_photo_with_original()`, which returns the original's reserved
+> name. Step 4 uploads to that name in the `originals` bucket. There is
+> no step 5. The sketch below also builds `'originals/' || event_id`,
+> a bucket-prefixed path. That was never right for a Supabase bucket,
+> where paths are bucket-relative, and the harness refuses that form.
+> The sketch's "only the uploader's own recent photo" was never
+> delivered by a time window. That is review finding 1 (§3b), and it
+> applies to this R2 design as well.
+>
+> **Added the same day, for the client (T3.3):** "before the archive
+> copy" holds across a guest's whole selection, not just per photo.
+> UploadForm processes the files a guest picks in parallel. An original
+> started for photo 1 would compete for the venue network with photos
+> 2-5's display copies and delay them, which US-19 forbids. Originals
+> therefore start only when no display copy in the page is still being
+> prepared, uploaded or submitted, and they go one at a time.
 
 1. Compress to the display size for the event's mode.
 2. Upload the display copy to `{event_id}/{uuid}.jpg`.
@@ -721,12 +770,324 @@ R2 also needs a CORS rule permitting `PUT` from the app's origin, which
 is easy to forget and produces a browser-only failure that never appears
 in server logs.
 
+## 3b. On Pro: the original is reserved at submission (added 2026-12-01)
+
+Added after a cold review of the database half
+(`20261201000000_originals_capture.sql`, unmerged). **On Pro this
+section replaces** §3's steps 4-5, `attach_photo_original()` and its
+sketch, §2's `original_path` and `original_bytes` columns, and §1a's
+"`attach_photo_original()` and its three guards (§3) are unchanged".
+§3 and §3a stay as the free branch's design, and that branch has the
+same flaw (last paragraph).
+
+### What was wrong
+
+1. **Nothing tied an original to the guest who submitted the photo.**
+   §3 says the one-hour window admits "only the uploader's own recent
+   photo". A window cannot do that. Any anonymous caller could attach
+   any object in the event's folder to any photo under an hour old that
+   had no original. The review's scenario:
+   1. guest A's photo is shown (at once, with moderation off), and A's
+      original upload fails on the venue wifi;
+   2. guest B reads A's photo id from the anonymous `photos` SELECT or
+      from realtime;
+   3. B uploads any image to `{event}/x.jpg` and calls
+      `attach_photo_original(A's id, '{event}/x.jpg', 1)`;
+   4. the owner's download then delivers an image no moderator saw, as
+      an approved photo's original (principle 1).
+2. **One object could be the original of several photos.** Nothing
+   made `original_path` unique. A guest could read P1's `original_path`
+   (anonymous callers can read it on approved, in-slideshow rows) and
+   attach it to their own P2. When the owner deletes P2 as junk, T3.6
+   deletes P1's original.
+3. **Attach's ceiling check stranded uploads at the boundary.** With a
+   budget of 1000 and 900 stored, two 100-byte uploads both pass the
+   INSERT check. Each attach then sees 1000 bytes of "others" and
+   refuses. Both objects become orphans: T3.6 never deletes them, and
+   bulk download misses them. The check came from the R2 design, where
+   the RPC was the gate because R2 cannot evaluate SQL. On Pro the
+   INSERT policy is the gate.
+4. **`original_bytes` stored the caller's number**, not the object's
+   size, so the usage figure T4.1 would show was forgeable. §3 itself
+   says attach "must not trust its arguments".
+
+A fifth gap was not in the review. An original that was uploaded but
+never attached had no row pointing at it: the guest closed the page
+between the upload and the attach, the network dropped, or (3)
+refused. T3.6 could not delete it and bulk download could not find it.
+It counted against the budget until someone emptied the folder in the
+dashboard. That is a photograph of a person outliving its deletion
+(principle 2), and Feature 008 T6.9's "include two closed early"
+step would have produced exactly that.
+
+### Decision: the submission reserves the name, and the upload is the attach
+
+1. **In Archive mode the guest submits through
+   `submit_photo_with_original()`.** It calls `submit_photo()`,
+   unchanged, so every Feature 007 rule runs, by the same code, and its
+   refusals reach the client with the same messages. If the event is
+   Archive and an upload would be allowed at that moment, it then
+   records a **reservation**: a server-chosen object name
+   `{event_id}/{uuid}`, in a table anonymous callers cannot read. It
+   returns that name to its caller. Apart from the caller, only the
+   event's owner can read it. Otherwise it returns null, meaning "no
+   original for this photo".
+2. **The guest uploads the original to exactly that name.** The
+   originals INSERT policy now admits a name only if a reservation for
+   it exists, was made in the last hour, and belongs to a photo of the
+   event in the name's first segment, on top of every T3P.3 condition.
+3. **There is no third step.** The reservation already records which
+   photo the object belongs to. `attach_photo_original()` is removed,
+   and with it the only path by which an anonymous caller could cause
+   an UPDATE of `photos`.
+
+```sql
+create table if not exists public.photo_originals (
+  photo_id      uuid primary key references public.photos (id) on delete cascade,
+  original_path text not null unique
+                check (original_path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}$'),
+  reserved_at   timestamptz not null default now()
+);
+-- RLS on. No privilege for anon. Authenticated: SELECT only, under a
+-- policy matching the event's owner by identity (organizer_id =
+-- auth.uid()), never can_moderate_event() (§1a). No write policy:
+-- only submit_photo_with_original() writes it.
+
+create or replace function public.submit_photo_with_original(
+  p_event_id uuid, p_storage_path text, p_uploader_name text default null,
+  p_width int default null, p_height int default null
+) returns text   -- the reserved name, or null
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_photo public.photos;
+  v_path  text;
+begin
+  v_photo := public.submit_photo(p_event_id, p_storage_path,
+                                 p_uploader_name, p_width, p_height);
+  begin  -- nothing below may undo the photo (US-19)
+    if exists (select 1 from public.events e
+               where e.id = p_event_id and e.photo_quality = 'archive') then
+      v_path := p_event_id::text || '/' || pg_catalog.gen_random_uuid()::text;
+      insert into public.photo_originals (photo_id, original_path)
+        values (v_photo.id, v_path);
+      if not coalesce(public.originals_upload_allowed(v_path), false) then
+        delete from public.photo_originals where photo_id = v_photo.id;
+        v_path := null;
+      end if;
+    end if;
+  exception when others then
+    v_path := null;
+  end;
+  return v_path;
+end $$;
+
+-- originals_upload_allowed(p_name) keeps its bypass guard, event
+-- conditions and budget sum, and gains:
+--   exists (select 1 from public.photo_originals po
+--           join public.photos p on p.id = po.photo_id
+--           join public.events e on e.id = p.event_id
+--           where po.original_path = p_name
+--             and po.reserved_at > now() - interval '1 hour'
+--             and e.id::text = (storage.foldername(p_name))[1]
+--             and <the T3P.3 event conditions on e>)
+-- and each object's size in the sum becomes
+--   coalesce((o.metadata ->> 'size')::bigint,
+--            <the bucket's file_size_limit>, <the budget>)
+```
+
+This SQL was run against the local harness while writing this section,
+with cases for each guard. It is a sketch for the implementer, not the
+migration.
+
+**How each guard holds now:**
+
+| Guard | Before | Now |
+|---|---|---|
+| Only the submitter | a one-hour window (did not hold) | the name is returned only to the caller of the submission that created the photo |
+| Write once | `original_path is null` | one reservation per photo (primary key); one object per name (Storage's unique `(bucket_id, name)`; no UPDATE policy, so no overwrite) |
+| Only a recent photo | `created_at` within an hour | the reservation is under an hour old when the upload is checked |
+| Own event's folder | a path regex | the name is chosen by the server inside the photo's event; the predicate also checks the folder is that event |
+| One photo per original (review finding 2) | none | `original_path` unique; `photo_id` primary key |
+| Budget (finding 3) | the INSERT, then again at attach | the INSERT alone |
+| Size (finding 4) | the caller's argument | read from the object's metadata wherever it is needed (§5); no column |
+
+**A failed reservation never fails the photo.** The reservation runs in
+its own exception block, after `submit_photo()` has returned. Any error
+there returns null and keeps the photo. It is part of the same request,
+so it adds two inserts' worth of time to the submission and no network
+round trip.
+
+**Advisory at submission, gate at upload.** The submission consults the
+predicate before issuing a name, so a guest at a closed or full budget
+never sends a 3-15 MB original across the venue network for nothing.
+That makes the submission stricter than the upload in exactly one race:
+an operator raising the budget between a photo's submission and its
+upload, seconds apart. That photo gets no original. Accepted, because
+the budget is opened before an event, not during one, and the INSERT
+check stays the gate.
+
+**What this changes beyond the four findings:**
+
+- **Writes narrow.** A guest may write only a name a submission
+  reserved, where before it could write any name in an open Archive
+  event's folder. So originals no longer inherit Feature 007 §3's
+  residual direct-write risk (§1a said they did): every original has a
+  `photos` row, counted by `photo_limit` and visible to moderators.
+- **Reach does not widen (principle 2).** Anonymous callers gain
+  nothing readable. The owner can read their own event's reservation
+  names, which their storage SELECT policy already lets them list.
+- **No closed-early orphans.** The reservation points at the object
+  from the moment of submission, whether or not anything happens after
+  the upload.
+- **Screens no longer receive an UPDATE for every Archive photo**
+  (Feature 011 §1b, amended).
+- **Guests send one request fewer per photo.** Nothing they see
+  changes.
+
+### What it does not close (principle 1)
+
+The binding proves **who** uploaded an original. It does not prove the
+original is the picture a moderator approved. A guest with a crafted
+client can submit a harmless display copy and upload something else
+under their own reservation. The app's own client never does this,
+because both copies come from one file. Nothing server-side can compare
+two images without the image processing this project does not run
+(principle 5). The original never reaches a screen (§4). It reaches the
+owner's download, and from there whoever the owner shares the archive
+with.
+
+So the review's scenario is **narrowed, not closed**. Before, anyone
+could put an image onto anyone's photo. Now only a photo's submitter
+can, and only onto that photo. **The archive is moderated by proxy.**
+The owner's download (T3P.6) says so, and the bulk download spec
+(Feature 008 §8a; §15f, W1) must say so too, before an archive is
+shared (requirements US-19, added 2026-12-01).
+
+### The budget (review findings 5, 6 and 8)
+
+- **One gate.** The INSERT policy is checked before an object exists.
+  With no attach, an object it admits is the photo's original. On R2,
+  the signing endpoint would be the gate, and the same rule applies:
+  one gate, before the bytes.
+- **An object of unknown size counts as the bucket's
+  `file_size_limit`, or as the whole budget if the bucket has no
+  limit.** This fails closed, per §1a's 2026-12-01 box. It was the one
+  input left that could make the sum read "allowed" falsely. No
+  Storage object without `metadata.size` has been observed. This rule
+  pins what one would mean. The harness case that asserted it counted
+  as 0 (`cases.sql` ~795-797) is changed, with the planner's sign-off.
+- **Overshoot is set by the uploaders, not the server.** The predicate
+  sees the bytes already stored, not the incoming object (Feature 008
+  A16). The bound is: (uploads that passed the check while the bucket
+  was under budget and have not completed) × 25 MiB. Each such upload
+  now needs a reservation less than an hour old, so the count is also
+  bounded by the remaining photo limits of open Archive events. **One
+  holder of the anon key can still open many.**
+  - On Pro this is negligible. Even ~1,100 × 25 MiB per event is well
+    inside 100 GB.
+  - On the free plan, during Feature 008 T6.9, it is not. B plus the
+    budget stays under 700 MB, so the room above it is 100-300 MB
+    (the 800 MB margin, or the 1 GB limit), which is 4-12 such
+    uploads. Keep the test event's window open only while testing, and
+    its photo limit just above what the test is about to upload. T6.9
+    records the overshoot it actually sees.
+  - *Rejected:* counting every open reservation at 25 MiB so the budget
+    is exact. It would refuse originals during every upload burst, and
+    for up to an hour after abandoned uploads, losing the originals the
+    course requires.
+- **The bucket's settings belong to the migration.** Every run of the
+  file resets the `originals` bucket's `file_size_limit` and MIME list
+  to the migration's values. It never sets `public` (it refuses to run
+  if the bucket is public). This is deliberate: the limit is a term in
+  the overshoot bound, and the MIME list is a safety rule, so both live
+  in version control. A change made in the dashboard survives only until
+  the file is replayed, which happens when the migration history is
+  reset, as it was when the GitHub integration was connected. Then it
+  silently reverts. Change them with a new migration.
+
+### Deleting a photo whose original is still uploading
+
+T3.6 reads the reservation's name before it deletes anything. It
+deletes the original, confirms it gone (T3.7), deletes the display copy
+and then the row, which takes the reservation with it. From then on the
+INSERT policy refuses any upload to that name **that it checks**. So
+T3.6 checks the name once more after the row is gone and removes
+anything that landed in between.
+
+An upload that had already passed its check when the row went can
+still land afterwards. Whether Storage checks the policy again when an
+upload completes is not documented here (it is the same unknown as
+A16). The residual is a deleted photograph's original, left behind only
+when the owner deletes a photo during the minute its original is
+arriving. The retention sweep (Feature 008 §8c) empties the folder
+regardless, and T6.9 step 8 checks that the bucket is empty.
+
+### Deploy order and PostgREST
+
+- **Migration first, today's client.** `submit_photo()` is not
+  redefined; the new function calls it. `photos` and `events` gain
+  columns that `select("*")` returns harmlessly. The new table is
+  invisible to the app. Nothing changes.
+- **New client first.** `photo_quality` is absent, which reads as Fast,
+  so the client calls `submit_photo()` exactly as today. It calls the
+  new function only when the event reads `archive`, which only the same
+  migration can make true.
+- **The schema-cache moment.** `select("*")` returns a new column as
+  soon as it exists, but PostgREST can call a new function only after
+  it has reloaded its schema cache. In between, the call fails with
+  `PGRST202` **without running**, and the client calls `submit_photo()` with the same
+  arguments: a photo without an original. Only `PGRST202` triggers this.
+  Any other error came from `submit_photo()` inside the new function,
+  so the photo was not created, and the client handles it exactly as
+  today. It must not make a second submission.
+- **How PostgREST resolves it.** A distinct name with one signature, so
+  PostgREST finds it by name; `submit_photo()` keeps its one signature.
+  It is **not** an overload of `submit_photo()`: with defaulted
+  parameters PostgREST can refuse a call as ambiguous (`PGRST203`), and
+  the call refused could be today's deployed client.
+- **The old signature.** `attach_photo_original()` never reached
+  production, because the migration was not merged. The file drops it
+  anyway (`drop function if exists public.attach_photo_original(uuid,
+  text, bigint)`), so a copy applied by hand cannot stay callable.
+  T3P.19 asserts no function of that name exists.
+
+### Rejected alternatives
+
+- **An attach secret returned by the submission**, its hash stored where
+  anonymous callers cannot read it, and required by attach. That closes
+  finding 1 too. But it keeps attach and its UPDATE (screens jumping,
+  Feature 011), keeps writes open to any name in the folder, and keeps
+  closed-early originals as orphans. The reservation is the same secret,
+  used as the object's name, and it does more.
+- **A separate reserve call after `submit_photo()`.** Anyone who sees
+  the photo id over realtime could race the submitter to it.
+- **Redefining or overloading `submit_photo()`.** Redefining puts a
+  second copy of Feature 007's rules in this file, the drift §1a reason
+  1 describes. Overloading risks `PGRST203` for today's client.
+- **Keeping the pending name on `photos` and revoking anonymous SELECT on
+  that column.** It breaks `select("*")` in `Slideshow.tsx` and
+  `slideshow/page.tsx`. Readable, it hands B the name before A's upload
+  lands, which is the attack again.
+- **Anonymous sign-in for guests, keying originals on `auth.uid()`.**
+  The limit is 30 sign-ins per hour per IP address, and a venue is one
+  address (PROJECT.md). That puts a new failure in front of every guest
+  upload (principle 3).
+- **A trigger on `storage.objects` that attaches on upload.** Storage's
+  tables belong to Supabase's storage role, and the reservation makes
+  attaching unnecessary anyway.
+
+**The free branch has the same flaw.** If R2 is ever built (§3, §3a),
+its signing endpoint must sign only a name reserved by the submission,
+in the same way, and its attach step goes too.
+
 ## 4. Where originals must never be used
 
 State this as a rule because it is easy to violate by accident later:
 the slideshow, the review queue, the one-at-a-time view, and all library
 grids load `storage_path`. Only an explicit download action loads
-`original_path`. A future thumbnail (Feature 004 design §5, deferred)
+`original_path`. *(On Pro, amended 2026-12-01: only an explicit
+download, and deletion (T3.6), may read `photo_originals` or the
+`originals` bucket, §3b.)* A future thumbnail (Feature 004 design §5, deferred)
 would sit below the display copy, giving a ladder of thumb → display →
 original, with each screen using the smallest that will do.
 
@@ -773,6 +1134,16 @@ written, and opened only while the project is on a paid plan. The
 "photos" and "archived originals" figures are still shown separately,
 because they fill at very different rates. They are no longer
 different allowances.
+
+**Amended 2026-12-01 (§3b).** On Pro there is no `original_bytes`. The
+originals figure is summed from the objects' own metadata in the
+event's folder of the `originals` bucket, the same source the budget
+reads, so a guest cannot misstate it. "Summing object sizes on demand
+is slow" above was written about R2's API. In Postgres it is one
+aggregate over a few thousand rows at a course's scale, which the
+budget already runs on every upload. The budget is checked only by the
+INSERT policy (and consulted by the submission). Nothing checks it
+after an upload, so "in the RPC" above is the free branch's design.
 
 ## 6. Privacy
 

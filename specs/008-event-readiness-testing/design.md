@@ -1049,7 +1049,8 @@ owner's extension and applies the same rule at the new date.
   different stores** (§15c). Pro keeps them in a private Supabase
   bucket. Free has to use R2. Part of originals capture is the same in
   both: schema, the quality setting, upload sequencing, the attach
-  function, and deletion taking the original with it. That part can be
+  function (*on Pro, replaced 2026-12-01 by a reservation made at
+  submission: Feature 006 §3b*), and deletion taking the original with it. That part can be
   built from Mon 2026-12-07 without a decision. The store-specific part
   cannot.
 - The free branch's store-specific part is the larger. It covers R2
@@ -1653,6 +1654,11 @@ Supabase. This was checked rather than adopted for convenience.**
   byte-level risk: objects written without rows inside an open window.
   That is bounded per object and by the budget. Feature 006 §1a is
   amended to record all of this.
+  *Amended 2026-12-01 (Feature 006 §3b):* it no longer inherits that
+  risk. The INSERT policy also requires a reservation, which only a
+  photo submission creates, so every original has a `photos` row,
+  counted by the photo limit. Overshoot is still set by uploads in
+  flight; see the bound in Feature 006 §3b, "The budget", and T6.9.
 - *What it does not settle:* the R2 design stays the **only** way to
   keep originals on the free plan. For future events after the
   downgrade it is deferred, not deleted, and T0.1 still gates it.
@@ -1683,7 +1689,9 @@ Feature 008 said in October ("Feature 006 Phases 0 and 3"):
 - **Store-agnostic, both branches:** Feature 006 Phase 1 (schema and
   quality setting); upload sequencing, with the display copy first and
   then `submit_photo()` and then the original (§3 there; US-19); the
-  attach function with its three guards; Archive's display copy staying
+  attach function with its three guards (*on Pro, replaced 2026-12-01:
+  the submission reserves the original's name, and the upload is the
+  attach, Feature 006 §3b*); Archive's display copy staying
   1600 px; no screen ever loading an original (T3.5 there).
 - **A gap in both of Feature 006's designs: deleting a photograph has
   to delete its original.** Neither design ever said so (Feature 006

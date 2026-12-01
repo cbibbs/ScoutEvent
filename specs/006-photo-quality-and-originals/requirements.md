@@ -60,6 +60,14 @@ chosen to keep.
 - IF uploading the original fails, times out, or the guest closes the
   page before it finishes, THE SYSTEM SHALL keep the photo. Losing the
   archive copy SHALL NOT lose the photo or block it from the slideshow.
+- *(Added 2026-12-01.)* THE SYSTEM SHALL accept an original only from
+  the guest who submitted that photograph, and only as that
+  photograph's original (design.md §3b).
+- *(Added 2026-12-01.)* WHEN the organizer downloads originals, THE
+  SYSTEM SHALL say that reviewers saw the display copies, not the
+  originals. The system cannot check that an original shows the same
+  picture as the copy a reviewer approved, so the archive is moderated
+  by proxy (design.md §3b, "What it does not close").
 - THE SYSTEM SHALL never use an original where a display copy would do —
   the slideshow, the review queue, and the library grids all continue to
   load the small copy (carried over from US-8's bandwidth concern and
@@ -117,7 +125,9 @@ event.
 - **Making display copies private — scheduled, not deferred.**
   Originals are private by construction under this design (design.md §6
   — they live in R2 and are only ever reachable through short-lived
-  signed URLs). Display copies are a separate question, and design.md §6
+  signed URLs). *(Amended 2026-12-01: on a paid plan they live in a
+  private Supabase bucket instead, readable only by the event's owner
+  (design.md §1a, §3b). Still never public.)* Display copies are a separate question, and design.md §6
   now **decides** it: they stop being public-read, via a private
   Supabase bucket read through RLS-gated signed URLs. That is not built
   here, because it touches the read path of every screen and would put

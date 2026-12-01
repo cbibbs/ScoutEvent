@@ -24,7 +24,7 @@ wins.
 | Auth | Supabase Auth: email magic link for owners, **anonymous sign-in for co-approvers** | Owners sign in by email. A co-approver claiming an approver link gets a silent anonymous session, so RLS still keys on a real `auth.uid()` (Feature 009 design §1d). Guests never authenticate. **Anonymous sessions carry the `authenticated` role**, so any policy written `to authenticated` applies to them — the `events` write policy therefore carries an `is_anonymous` guard (Feature 009 §1e), without which anyone holding the public anon key could create events |
 | Database | Supabase Postgres | RLS is the access control layer; the browser talks to it directly |
 | Display photos | Supabase Storage | 1600px/2560px copies — every screen reads these. **Public-read today; decided to become a private bucket read through signed URLs** (Feature 006 design §6, `CONSTITUTION.md` decision 1). Not yet built |
-| Original photos | Cloudflare R2, private bucket — **or, on a paid Supabase plan, a private Supabase bucket** | Specced in Feature 006, not yet built, and gated on an unanswered billing question (T0.1). Chosen for free egress, not capacity, and only for originals — see that design's §1a for why display copies did not follow. **Amended 2026-11-30:** the same rule gives a plan-dependent answer. On Pro, originals belong in a private Supabase bucket, owner-only, failing closed whenever the project is not on a paid plan. R2 stays the only free-plan route. **The Wood Badge course builds the private Supabase bucket**: Pro was decided 2026-11-30 (`CONSTITUTION.md` row 7; Feature 006 §1a, "on a paid plan"; Feature 008 §15c, §15j) |
+| Original photos | Cloudflare R2, private bucket — **or, on a paid Supabase plan, a private Supabase bucket** | Specced in Feature 006. **Pro's database half is written (`20261201000000`), being reworked after a cold review, and neither merged nor applied (2026-12-01); its client half is not built.** R2 is not built, and is gated on an unanswered billing question (T0.1). Chosen for free egress, not capacity, and only for originals — see that design's §1a for why display copies did not follow. **Amended 2026-11-30:** the same rule gives a plan-dependent answer. On Pro, originals belong in a private Supabase bucket, owner-only, failing closed whenever the project is not on a paid plan. R2 stays the only free-plan route. **The Wood Badge course builds the private Supabase bucket**: Pro was decided 2026-11-30 (`CONSTITUTION.md` row 7; Feature 006 §1a, "on a paid plan"; Feature 008 §15c, §15j) |
 | Realtime | Supabase Realtime (postgres_changes) | Always paired with a polling fallback; see "Realtime" below |
 | QR codes | `qrcode.react` | Renders locally, no API call, no rate limit |
 | Image compression | `browser-image-compression` | Runs in the guest's browser before upload |
@@ -120,9 +120,38 @@ so they come back to Supabase (Feature 006 §1a, amended 2026-11-30).
   private Supabase bucket `originals`, with SELECT and DELETE by the
   owner's **identity match** only, as in `20261005000000`, never
   `can_moderate_event()`. Writes are gated by an RLS INSERT policy and
-  by an originals budget that is closed by default. Not built. Neither
-  store's delete path exists yet: deleting a photograph does not yet
-  remove an original anywhere (Feature 006 T3.6).
+  by an originals budget that is closed by default. Neither store's
+  delete path exists yet: deleting a photograph does not yet remove an
+  original anywhere (Feature 006 T3.6).
+
+  **As designed on 2026-12-01** (Feature 006 §3b). Migration
+  `20261201000000` holds this, but is **not merged or applied**, and is
+  being reworked (Feature 006 T3P.10-T3P.19). Until T3P.19 passes, none
+  of it is live.
+  - Objects at `{event_id}/{uuid}`, bucket-relative, with no extension;
+    the content type is in the object's metadata. 25 MiB per object, and
+    image MIME types only. Both are reset by every run of the migration,
+    so change them by a new migration, never in the dashboard.
+  - `photo_originals`: one row per photo that was offered an original,
+    holding the object's name. Written only by
+    `submit_photo_with_original()`, at submission. Readable only by the
+    event's owner, by identity. Anonymous callers have no privilege on
+    it, and **must not be given one**: the name is the credential that
+    lets a guest upload that photo's original.
+  - `originals_budget`: one row, a byte ceiling, default 0 (closed).
+    Operator-set from the SQL editor. No privilege for `anon` or
+    `authenticated`.
+
+  `storage.objects` policies for this bucket, keyed like `photos`' on
+  the first path segment:
+
+  | Op | Roles | Predicate | Added by |
+  |---|---|---|---|
+  | INSERT | `anon`, `authenticated` | `originals_upload_allowed(name)`, `security definer`: a reservation for this exact name, under an hour old, belonging to a photo of the event in the first segment; that event is Archive, its window is open and it is not paused; the bytes already in the bucket are below the budget (unknown sizes count at the bucket's limit); and the function's owner bypasses RLS, or it refuses | `20261201000000` |
+  | SELECT | `authenticated` | `events.organizer_id = auth.uid()` | `20261201000000` |
+  | DELETE | `authenticated` | `events.organizer_id = auth.uid()` | `20261201000000` |
+
+  There is no UPDATE policy, so an object cannot be overwritten.
 
 ## Access control
 
@@ -134,6 +163,12 @@ across every feature and should keep holding:
    "what status does it start in", so that logic exists once, server
    side, and cannot be argued with by a client. Feature 006's signing
    endpoint follows the same shape for the same reason.
+   *(Added 2026-12-01.)* On a paid plan, Feature 006's
+   `submit_photo_with_original()` follows it too. It calls
+   `submit_photo()` rather than copying it, then reserves the original's
+   name. The guest's upload of an original is a direct Storage write,
+   but the INSERT policy admits only a reserved name, so it is tied to
+   a submission the same way (Feature 006 §3b).
 2. **A photograph may be read and changed by the people who moderate
    its event.** Until Feature 009 that meant the owning organizer
    alone, and every policy spelled out `organizer_id = auth.uid()` in
@@ -528,7 +563,7 @@ sign in.
 | Command | What it checks | Why it cannot touch production |
 |---|---|---|
 | `npm test` | Vitest unit tests of pure logic (`src/**/*.test.ts`), including the in-memory model of `photos` | No network at all |
-| `npm run test:db` | Feature 009 T2.9: RLS policies, against a throwaway local Postgres with every migration applied twice | It starts its own cluster and is kept outside `supabase/migrations/` |
+| `npm run test:db` | Feature 009 T2.9: RLS policies, against a throwaway local Postgres with every migration applied twice. Also Feature 006's originals policies and functions, and `run.mjs`'s re-apply tests (an opened budget survives a re-run; the migration refuses a public `originals` bucket) | It starts its own cluster and is kept outside `supabase/migrations/` |
 | `npm run test:layout` | Feature 010 §7: phone and desktop layout, in Playwright, against fixture pages with synthetic data. **Specified, not yet built** | The fixture routes exist only in a build made with `SCOUTEVENT_FIXTURES=1`, which deployments never set; that build's Supabase URL is a `.invalid` host; and the browser fails any request to any other host |
 
 A new check that needs real data should follow the same rule:

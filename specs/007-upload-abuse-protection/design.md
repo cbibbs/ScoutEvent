@@ -198,6 +198,11 @@ refuses oversized objects regardless of caller. Size it above what the
 compression pipeline legitimately produces with headroom — a few MB
 covers Feature 006's Sharp mode. Feature 006's originals go to R2, not
 this bucket, and need their own limit pinned in the presigned request.
+*(Amended 2026-12-01: on a paid plan they go to a private `originals`
+bucket with its own 25 MiB limit. A write there needs a reservation
+that only a `submit_photo()` call creates (Feature 006 §3b), so the
+direct-write residual below does not apply to originals. It still
+applies to this bucket.)*
 
 **Set it in the migration, not by hand.** `storage.buckets` is an
 ordinary table — Feature 001's migration already inserts into it — so

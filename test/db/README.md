@@ -11,10 +11,17 @@ to a remote database and removes its cluster, including when a run fails.
   the cases exercise the migration's own grants and revokes against the real
   baseline. No per-test grant patching.
 - `helpers.sql`, `fixtures.sql`: the `t` schema (`t.login`, `t.visitor`,
-  `t.eq`, `t.throws`...) and two events with photos of every status.
+  `t.eq`, `t.throws`..., and for Feature 006 `t.open_originals`, `t.put`,
+  `t.seed_object`) and two events with photos of every status.
 - `cases.sql`: one case per `-- case:` line, each in its own transaction that
   rolls back. A failure prints the case name and the assertion that failed.
-- `run.mjs`: the runner, plus one real two-session test for the place cap.
+- `run.mjs`: the runner, plus tests that cannot run inside one rolled-back
+  transaction:
+  - one real two-session test for the place cap (Feature 009);
+  - two re-apply tests for Feature 006's migration. Re-applying it keeps
+    an originals budget an operator has opened, and it refuses to apply,
+    without flipping the flag back, while the `originals` bucket is
+    public.
 
 Needs `/usr/lib/postgresql/16/bin` (override with `PG_BIN`) and, when run as
 root, a `postgres` OS user (override with `TESTDB_OS_USER`). Port 54329

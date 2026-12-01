@@ -705,6 +705,26 @@ in front of them.
          test event, and **set the budget closed**.
       Not covered, and still first met at the dry run: the venue
       network, many phones at once, and staff's own phones.
+      **Added 2026-12-01 (Feature 006 design §3b, "The budget").** The
+      budget's overshoot is set by uploaders, not the server: uploads
+      that passed the check while under budget × 25 MiB. A stranger
+      who learns the test event's address while its window is open
+      could start several of these, and the room above
+      min(150 MB, 700 MB − B) is only 100-300 MB, about 4-12 uploads.
+      So:
+      - set the test event's **photo limit just above the number of
+        photos about to be uploaded**, and raise it in steps if step 5
+        needs more to fill the cap (Feature 007 US-22 allows that at
+        any time);
+      - keep its **window open only while uploading**, and never show
+        its join QR;
+      - at step 5, **record the bucket's total against the budget**.
+        That is the measured overshoot, which the design can only
+        bound.
+      Step 1 also needs Feature 006 T3P.19's read-only block to have
+      passed, and the budget update to report `UPDATE 1`. The
+      "two closed early" in step 3 should leave no orphan: step 8's
+      empty bucket is that check.
 
 ## Phase 6b — Between the sessions (US-40, US-30)
 
