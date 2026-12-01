@@ -348,7 +348,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
 >
 >    The desktop drained-grid quirk is left for C25.
 
-- [ ] T3.10 **Apply the decisions above** before the cold review.
+- [x] T3.10 **Apply the decisions above** before the cold review.
       - Decision 1: the landscape tile row measures page-relative.
       - Decision 2: the order rows locate visible headings, and inactive
         headings are hidden with `display: none` rather than `sr-only`.
@@ -357,6 +357,9 @@ design §8). If T0.1 overturns one, change the spec before the code.
       - Then T4.1's README.
       - Verify: `npm run test:layout` **fully green**, plus `npm test`,
         `npm run lint` and `npm run build`.
+      **Done 2026-12-01 (`eab2992`):** `test:layout` passes 325 with 0
+      failing (95 skipped by design). `npm test` passes 246 and
+      `test:db` 115; lint and build are clean.
 
 ## Phase 4 — Records
 
@@ -365,7 +368,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
       Feature 004 requirements US-15 and US-16, design §4 and §6, tasks
       T5b.1; Feature 009 design §5, §7c and §9, tasks Phase 1 notes,
       T3.1, T4.1, T5.1a and T5.3; `specs/PROJECT.md`, two new sections.
-- [ ] T4.1 `README.md`: how to run `npm run test:layout`, that it
+- [x] T4.1 `README.md`: how to run `npm run test:layout`, that it
       needs the container's Chrome, and that it never contacts the live
       project (design §7b).
 
