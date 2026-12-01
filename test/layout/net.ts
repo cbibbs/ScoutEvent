@@ -109,6 +109,8 @@ export class Net {
   private imageGate: Promise<void> | null = null;
   private scriptGate: Promise<void> | null = null;
   private readGate: Promise<void> | null = null;
+  private listGate: Promise<void> | null = null;
+  private failListsOn = false;
   private failImagesOn = false;
   private localHost: string;
 
@@ -138,6 +140,25 @@ export class Net {
       release();
       this.readGate = null;
     };
+  }
+
+  /**
+   * Like holdPhotoReads, but only for reads that page through photos (they
+   * carry `limit=`): the review queue's next page and the phone's "On the TV"
+   * refresh. Counts and single-row read-backs go through.
+   */
+  holdListReads(): () => void {
+    let release!: () => void;
+    this.listGate = new Promise<void>((res) => (release = res));
+    return () => {
+      release();
+      this.listGate = null;
+    };
+  }
+
+  /** Answers list reads (see holdListReads) with a server error, after any hold. */
+  failListReads(on = true): void {
+    this.failListsOn = on;
   }
 
   /** Answers every image request with 404, so the page sees an error event. */
@@ -228,6 +249,12 @@ export class Net {
       const prefer = req.headers()["prefer"] ?? "";
       if (method === "GET" || method === "HEAD") {
         if (this.readGate) await this.readGate;
+        if (url.searchParams.has("limit")) {
+          if (this.listGate) await this.listGate;
+          if (this.failListsOn) {
+            return route.fulfill({ status: 500, headers: CORS, json: { message: "fixture: list read failed" } });
+          }
+        }
         const { matched, page } = evaluate(this.scenario.db as unknown as Row[], url.searchParams);
         const headers: Record<string, string> = { ...CORS };
         if (prefer.includes("count=exact")) {

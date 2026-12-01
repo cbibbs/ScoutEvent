@@ -56,7 +56,12 @@ export type ReviewScenarioName =
   | "end"
   | "skipped"
   | "empty"
-  | "loadfail";
+  | "loadfail"
+  // One photo, for skipping it and going through it again (T5.2a item 1).
+  | "single"
+  // A refused decision empties the queue while more photos wait on the
+  // server, so the notice meets "Loading…" and "Couldn't load" (item 5).
+  | "noticeload";
 
 export const REVIEW_SCENARIOS: ReviewScenarioName[] = [
   "deciding",
@@ -68,6 +73,8 @@ export const REVIEW_SCENARIOS: ReviewScenarioName[] = [
   "skipped",
   "empty",
   "loadfail",
+  "single",
+  "noticeload",
 ];
 
 export type ReviewScenario = {
@@ -137,6 +144,24 @@ export function reviewScenario(name: string): ReviewScenario {
         failPhotoReads: true,
       };
     }
+    case "single": {
+      const db = [fixturePhoto(0)];
+      return {
+        props: { initialPhotos: db, horizon: cursorOf(db[0]), batchTotal: 1 },
+        db,
+      };
+    }
+    // The only photo this page was given was decided elsewhere; one more is
+    // still waiting, so a refused Approve leaves the queue empty and loading.
+    case "noticeload": {
+      const db = [0, 1].map((i) => fixturePhoto(i));
+      const stale = [{ ...db[0] }];
+      db[0] = { ...db[0], status: "approved", in_slideshow: true };
+      return {
+        props: { initialPhotos: stale, horizon: cursorOf(db[1]), batchTotal: 2 },
+        db,
+      };
+    }
     default:
       throw new Error(`Unknown review scenario: ${name}`);
   }
@@ -145,8 +170,24 @@ export function reviewScenario(name: string): ReviewScenario {
 // ---------------------------------------------------------------------------
 // The event page (ManageEventView), owner scenarios (design §7c).
 
-export type ManageScenarioName = "busy" | "empty" | "drained";
-export const MANAGE_SCENARIOS: ManageScenarioName[] = ["busy", "empty", "drained"];
+export type ManageScenarioName =
+  | "busy"
+  | "empty"
+  | "drained"
+  // The server's pending count failed (T5.2a item 4).
+  | "unknowncount"
+  // The TV list loaded empty although photos are on the TV, and the case
+  // where its fetch failed (item 7).
+  | "tvempty"
+  | "tvfail";
+export const MANAGE_SCENARIOS: ManageScenarioName[] = [
+  "busy",
+  "empty",
+  "drained",
+  "unknowncount",
+  "tvempty",
+  "tvfail",
+];
 
 export const FIXTURE_ORIGIN = "https://scoutevent.fixture.test";
 
@@ -158,6 +199,10 @@ export type ManageScenario = {
   /** The newest photos in the slideshow, newest first (what the server page passes). */
   tvRecent: Photo[];
   totalPhotoCount: number;
+  /** False when the server's pending count failed (it then passes 0). */
+  needsReviewCountKnown: boolean;
+  /** False when the server's "On the TV" fetch failed (it then passes []). */
+  tvRecentOk: boolean;
   /** What the fake database holds. */
   db: Photo[];
 };
@@ -194,8 +239,11 @@ export function manageScenario(name: string): ManageScenario {
     // 14 waiting, 58 on the TV, 220 in the library (58 of them the TV's),
     // a long event name, near the photo limit.
     case "busy":
-    case "drained": {
-      const pendingCount = name === "busy" ? 14 : 5;
+    case "drained":
+    case "unknowncount":
+    case "tvempty":
+    case "tvfail": {
+      const pendingCount = name === "drained" ? 5 : 14;
       const pending = Array.from({ length: pendingCount }, (_, i) => fixturePhoto(i));
       const tv = Array.from({ length: 58 }, (_, i) =>
         fixturePhoto(TV_BASE + i, { status: "approved", in_slideshow: true }),
@@ -214,12 +262,17 @@ export function manageScenario(name: string): ManageScenario {
           // Drained: other reviewers have decided every card this page loaded,
           // but the server count still says photos are waiting.
           items: name === "busy" ? pending.slice(0, 8) : [],
-          count: pendingCount,
+          count: name === "unknowncount" ? 0 : pendingCount,
         },
         slideshow: { items: tv.slice(0, 16), count: tv.length },
         library: { items: [...nonPending].sort(newestFirst).slice(0, 24), count: nonPending.length },
-        tvRecent: [...tv].sort(newestFirst).slice(0, SLIDESHOW_RECENT_COUNT),
+        tvRecent:
+          name === "tvempty" || name === "tvfail"
+            ? []
+            : [...tv].sort(newestFirst).slice(0, SLIDESHOW_RECENT_COUNT),
         totalPhotoCount: db.length,
+        needsReviewCountKnown: name !== "unknowncount",
+        tvRecentOk: name !== "tvfail",
         db,
       };
     }
@@ -231,6 +284,8 @@ export function manageScenario(name: string): ManageScenario {
         library: { items: [], count: 0 },
         tvRecent: [],
         totalPhotoCount: 0,
+        needsReviewCountKnown: true,
+        tvRecentOk: true,
         db: [],
       };
     default:

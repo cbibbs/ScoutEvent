@@ -380,3 +380,80 @@ test.describe("review: end screens (P13)", () => {
     await expect(page.getByRole("button", { name: "Check again" })).toBeVisible();
   });
 });
+
+// ---------------------------------------------------------------------------
+// T5.2a, the fix round after T5.2's first review.
+
+test.describe("review: the 400ms rule restarts on every showing (T5.2a item 1)", () => {
+  const goThrough = (page: Page) => page.getByRole("button", { name: "Go through the 1 you skipped" });
+
+  // One photo, looked at, skipped, and shown again through "Go through".
+  async function showAgain(page: Page, net: Net, settleMs: number) {
+    await openReview(page, net, "single");
+    await imageLoaded(page);
+    await page.waitForTimeout(settleMs);
+    await review(page).skip.click();
+    await expect(goThrough(page)).toBeVisible();
+    await goThrough(page).click();
+  }
+
+  test("a skipped photo shown again cannot be decided at once, by tap or by key (about 60 ms)", async ({ page, net }) => {
+    await showAgain(page, net, 600); // long enough that its first showing's 400ms is long past
+    await page.waitForTimeout(60);
+    await review(page).approve.click({ force: true });
+    await page.keyboard.press("a");
+    await page.keyboard.press("r");
+    await page.waitForTimeout(150);
+    expect(net.patches(), "nothing is decided 60 ms into a showing").toHaveLength(0);
+  });
+
+  test("the delay holds at 250 ms and is over by 550 ms into the second showing", async ({ page, net }) => {
+    await showAgain(page, net, 600);
+    await page.waitForTimeout(250);
+    await review(page).approve.click({ force: true });
+    await page.waitForTimeout(100);
+    expect(net.patches(), "still inert 250 ms in").toHaveLength(0);
+    await page.waitForTimeout(300); // now well past 400ms from the showing
+    await review(page).approve.click();
+    await expect.poll(() => net.patches().length).toBe(1);
+    expect(net.patches()[0].body).toMatchObject({ status: "approved" });
+  });
+});
+
+test.describe("review: a refused decision's notice shows in every state (T5.2a item 5)", () => {
+  test("while the next page is loading", async ({ page, net }) => {
+    const release = net.holdListReads();
+    await openReview(page, net, "noticeload");
+    await decide(page, "approve"); // refused: someone else decided it
+    await expect(page.getByText("Loading…", { exact: true })).toBeVisible();
+    await expect(review(page).notice).toBeVisible();
+    release();
+  });
+
+  test("when the next page could not be loaded", async ({ page, net }) => {
+    net.failListReads();
+    await openReview(page, net, "noticeload");
+    await decide(page, "approve");
+    await expect(page.getByText(/Couldn.t load more photos/)).toBeVisible();
+    await expect(review(page).notice).toBeVisible();
+  });
+});
+
+test.describe("review: keyboard shortcuts ignore key repeat and modifier keys (T5.2a item 6)", () => {
+  test("Ctrl, Alt and Meta combinations and auto-repeat decide nothing; a plain key still does", async ({ page, net }) => {
+    await openReview(page, net, "deciding");
+    await imageLoaded(page);
+    await page.waitForTimeout(600);
+    for (const combo of ["Control+a", "Alt+r", "Meta+a", "Control+ArrowRight"]) await page.keyboard.press(combo);
+    await page.evaluate(() => {
+      for (const key of ["a", "r", "ArrowRight"]) {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key, repeat: true }));
+      }
+    });
+    await page.waitForTimeout(250);
+    expect(net.patches()).toHaveLength(0);
+    await expect(page.locator("img").first()).toHaveAttribute("src", /portrait-0\.svg/); // nothing skipped either
+    await page.keyboard.press("a");
+    await expect.poll(() => net.patches().length).toBe(1);
+  });
+});

@@ -220,3 +220,90 @@ test.describe("event page: collapsed panels, upload row, title, banner (phone)",
     else if (isPhoneProject(test.info().project.name)) await expect(counts).toBeHidden();
   });
 });
+
+// ---------------------------------------------------------------------------
+// T5.2a, the fix round after T5.2's first review.
+
+test.describe("event page: On the TV across a refresh (T5.2a item 2)", () => {
+  test("tiles do not move before, during or after a refresh that fails", async ({ page, net }) => {
+    phoneOnly();
+    await openManage(page, net, "busy");
+    const imgs = page.locator("section").filter({ hasText: /^(On the TV|In the slideshow) · / }).locator("img:visible");
+    await expect(imgs.first()).toBeVisible();
+    const boxes = async () => {
+      const out = [];
+      const sy = await page.evaluate(() => window.scrollY);
+      for (let i = 0; i < 6; i++) {
+        const b = await boxOf(imgs.nth(i));
+        out.push({ ...b, y: b.y + sy });
+      }
+      return out;
+    };
+    const before = await boxes();
+    const release = net.holdListReads();
+    net.failListReads();
+    await page.getByRole("button", { name: "Refresh" }).click();
+    await expect(page.getByText("Refreshing…")).toBeVisible();
+    expect(await boxes(), "during the refresh").toEqual(before);
+    release();
+    await expect(page.getByText(/Couldn.t refresh/)).toBeVisible();
+    expect(await boxes(), "after the refresh failed").toEqual(before);
+  });
+});
+
+test.describe("event page: every control is at least 44px on a phone (T5.2a item 3)", () => {
+  test("Share with guests: both Copy link buttons", async ({ page, net }) => {
+    phoneOnly();
+    await openManage(page, net, "busy");
+    await page.getByRole("button", { name: /^Share with guests/ }).click();
+    const copy = page.getByRole("button", { name: "Copy link" });
+    await expect(copy).toHaveCount(2);
+    for (let i = 0; i < 2; i++) {
+      const b = await boxOf(copy.nth(i));
+      expect(b.height, `Copy link ${i} height`).toBeGreaterThanOrEqual(44);
+      expect(b.width, `Copy link ${i} width`).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  test("Settings: Save settings and the moderation checkbox's row", async ({ page, net }) => {
+    phoneOnly();
+    await openManage(page, net, "busy");
+    await page.getByRole("button", { name: /^Settings/ }).click();
+    const save = await boxOf(page.getByRole("button", { name: "Save settings" }));
+    expect(save.height, "Save settings height").toBeGreaterThanOrEqual(44);
+    expect(save.width, "Save settings width").toBeGreaterThanOrEqual(44);
+    const row = await boxOf(page.locator("label").filter({ hasText: /Require my approval/ }));
+    expect(row.height, "moderation row height").toBeGreaterThanOrEqual(44);
+  });
+});
+
+test.describe("event page: the Review button never hides when the count is unknown (T5.2a item 4)", () => {
+  test("unknown count: 'Review waiting photos' with no number, and not 'Nothing waiting on you'", async ({ page, net }) => {
+    phoneOnly();
+    await openManage(page, net, "unknowncount");
+    const btn = page.getByRole("link", { name: /^Review waiting photos/ });
+    await expect(btn).toBeVisible();
+    const b = await boxOf(btn);
+    expect(b.height).toBeGreaterThanOrEqual(44);
+    await expect(page.getByText("Nothing waiting on you.")).toBeHidden();
+  });
+});
+
+test.describe("event page: the right empty message for On the TV (T5.2a item 7)", () => {
+  test("a list that loaded empty says 'Nothing is on the TV yet.'", async ({ page, net }) => {
+    phoneOnly();
+    await openManage(page, net, "tvempty");
+    await expect(page.getByText("Nothing is on the TV yet.")).toBeVisible();
+    await expect(page.getByText(/Couldn.t load the list/)).toBeHidden();
+  });
+
+  test("a list whose fetch failed says so, and Refresh brings the tiles", async ({ page, net }) => {
+    phoneOnly();
+    await openManage(page, net, "tvfail");
+    await expect(page.getByText(/Couldn.t load the list\. Tap Refresh/)).toBeVisible();
+    await expect(page.getByText("Nothing is on the TV yet.")).toBeHidden();
+    await page.getByRole("button", { name: "Refresh" }).click();
+    await expect(page.getByRole("button", { name: /^Take off the TV/ }).first()).toBeVisible();
+    await expect(page.getByText(/Couldn.t load the list/)).toBeHidden();
+  });
+});
