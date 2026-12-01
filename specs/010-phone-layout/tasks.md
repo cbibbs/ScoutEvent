@@ -22,13 +22,17 @@ design §8). If T0.1 overturns one, change the spec before the code.
 
 ## Phase 0 — Before code
 
-- [ ] T0.1 **Put design §8's "Confirm" rows to the organizer** (P1-P6,
+- [x] T0.1 **Put design §8's "Confirm" rows to the organizer** (P1-P6,
       P8-P13, P15) and record each answer, with the date, in §8's
       Status column. Each requirements.md criterion that names a default
       in brackets, e.g. *(P4)*, is then left as decided or rewritten.
       **If P9 is overturned**, switch design §4b to its alternative,
       rewrite US-45's sixth criterion, correct the Feature 004 US-16
       amendment, and update §9 item 1 before T3.2. Not code.
+      **Done 2026-12-01:** every "Confirm" row was confirmed as
+      recommended. P4, P5, P9 and P10 were asked individually; the other
+      nine were accepted together ("yes to all"). P9 stands, so design
+      §4b is unchanged.
 
 ## Phase 1 — The layout check (US-49; design §7)
 
