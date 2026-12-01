@@ -1,5 +1,6 @@
 import type { createClient } from "@/lib/supabase/client";
 import type { Photo } from "@/lib/supabase/types";
+import { objectsPresent } from "@/lib/storage/objectsPresent";
 
 type Supabase = ReturnType<typeof createClient>;
 
@@ -32,6 +33,22 @@ export type DeleteResult = {
   deletedIds: Set<string>;
   /** Everything else, each with a specific reason. Row and/or file may remain. */
   failures: DeleteFailure[];
+  /**
+   * What the orphan sweep did (design §3c, Decision 2). Counts only: a
+   * reserved name is a write credential and is never logged or returned. The
+   * sweep never changes `deletedIds` or `failures`. Absent when there was
+   * nothing to sweep (no photographs).
+   */
+  sweep?: SweepSummary;
+};
+
+export type SweepSummary = {
+  /** Orphaned originals the first ask returned, summed over events. */
+  found: number;
+  /** Names returned by both asks, i.e. still there after removal. */
+  remaining: number;
+  /** Calls that failed or answered nonsense. */
+  errors: number;
 };
 
 // Reasons are shown to the organizer verbatim and grouped by identical text,
@@ -56,6 +73,25 @@ export const REASON_ROW_FAILED =
   "shows as a broken image. Delete it again to finish.";
 export const REASON_NOT_ATTEMPTED =
   "Not attempted — an earlier step failed and the rest were skipped. The photo was kept.";
+
+// Reasons for photos kept because of their full-size original (design §3c,
+// "Deleting"). Word for word.
+export const REASON_ORIGINAL_NOT_CHECKED =
+  "Could not check whether this photo has a full-size original, so the photo was " +
+  "kept. Nothing was lost or changed. Try again.";
+export const REASON_ORIGINAL_REFUSED =
+  "Storage refused to delete this photo's full-size original, so the photo was kept. " +
+  "This is a setup problem that only the site maintainer can fix, so please tell " +
+  "them. In the meantime, Reject or Remove from slideshow will still take the photo " +
+  "off the screen.";
+export const REASON_ORIGINAL_UNCONFIRMED =
+  "Storage did not confirm this photo's full-size original was deleted, so the photo " +
+  "was kept. Try again; if it keeps happening, Storage may be unreachable, so try " +
+  "again later.";
+const ORIGINAL_REFUSED_DIAGNOSTIC =
+  "[deletePhotos] Storage returned no error but did not delete an original that still " +
+  "exists. The owner SELECT and DELETE policies on the `originals` bucket from " +
+  "supabase/migrations/20261201000000 are probably missing or wrong.";
 
 type ProbeResult = "present" | "absent" | "unknown";
 
@@ -135,16 +171,43 @@ async function mapWithConcurrency<T, R>(
   return results;
 }
 
+// PostgREST says the table is missing with PGRST205 (not in the schema
+// cache); Postgres itself says 42P01. Either means the originals migration has
+// not applied, so no original can exist.
+const isMissingTable = (code: string | undefined) =>
+  code === "PGRST205" || code === "42P01";
+
 /**
- * Permanently deletes photos: the Storage object first, the row second, and
- * the row only for photos whose object is confirmed gone.
+ * Permanently deletes photos: originals first, display copies second, rows
+ * third, and an orphan sweep last (design §3c, "Deleting"). A row is deleted
+ * only once its original AND its display copy are confirmed gone.
  *
  * Order, and why: if the object goes first and the row delete then fails, the
  * organizer is left with a row pointing at a missing file — visible (a broken
  * image), recoverable (delete again; the already-gone file is recognised),
  * and nothing is lost that was not meant to be. The reverse order leaves a
  * file with no row — invisible, unfindable from the app, and publicly
- * fetchable forever. That is the bug this replaces.
+ * fetchable forever. That is the bug this replaces. An original is deleted
+ * before the display copy for the same reason: the reservation row (which
+ * names the original) cascades away with the photo row, so the photo row must
+ * outlive the original.
+ *
+ * For each chunk:
+ *   1. read the reservations (`photo_originals`). A table that does not exist
+ *      means no original can; ANY other error keeps the chunk, because "can't
+ *      check" read as "no original" would cascade the reservation away and
+ *      strand the original for good.
+ *   2. delete the originals. A name remove() did not report is asked about
+ *      with objectsPresent(): only a confirmed "absent" counts as gone.
+ *      Present, denied and unknown all keep the photo.
+ *   3. display copies, only for photos whose original is gone or never was.
+ *   4. rows, only for photos whose display copy is confirmed gone.
+ * After the last chunk, however the run ended: the sweep.
+ *
+ * Residual, accepted (design §3c): an original that lands after the last
+ * sweep stays until the owner's next deletion in that event, or the retention
+ * deletion. A reservation must never be deleted by hand: an object with no
+ * reservation is, by definition, an orphan and the sweep will delete it.
  *
  * Never throws for an expected failure; every photo either lands in
  * `deletedIds` or in `failures` with a reason.
@@ -162,64 +225,143 @@ export async function deletePhotos(
   const breakerTripped = () => consecutiveUnknown >= MAX_CONSECUTIVE_UNKNOWN;
 
   for (let start = 0; start < photos.length; start += CHUNK_SIZE) {
-    const chunk = photos.slice(start, start + CHUNK_SIZE);
+    const allChunk = photos.slice(start, start + CHUNK_SIZE);
+    const rest = () => photos.slice(start + CHUNK_SIZE);
 
-    // 1. Storage.
-    const { data, error } = await supabase.storage
-      .from("photos")
-      .remove(chunk.map((p) => p.storage_path));
-
-    if (error) {
-      fail(chunk, `Storage error: ${error.message}. The photo was kept.`);
-      // An error (expired session, offline, service down) will not fix
-      // itself between chunks; stop rather than hammer it.
-      fail(photos.slice(start + CHUNK_SIZE), REASON_NOT_ATTEMPTED);
+    // 1. Reservations.
+    const { data: reservations, error: reservationError } = await supabase
+      .from("photo_originals")
+      .select("photo_id,original_path")
+      .in(
+        "photo_id",
+        allChunk.map((p) => p.id),
+      );
+    if (reservationError && !isMissingTable(reservationError.code)) {
+      fail(allChunk, REASON_ORIGINAL_NOT_CHECKED);
+      fail(rest(), REASON_NOT_ATTEMPTED);
       break;
     }
-
-    // 2. Which files are confirmed gone? Anything Storage reported deleting
-    //    is. Anything it did not report is either already gone or hidden by
-    //    RLS — `remove()` returns the same empty answer for both — so ask
-    //    the public endpoint.
-    const reported = new Set((data ?? []).map((o) => o.name));
-    const confirmed: Photo[] = [];
-    const unreported = chunk.filter((p) => {
-      if (reported.has(p.storage_path)) {
-        confirmed.push(p);
-        return false;
+    const originalsOf = new Map<string, string[]>();
+    if (!reservationError) {
+      for (const r of reservations ?? []) {
+        const list = originalsOf.get(r.photo_id) ?? [];
+        list.push(r.original_path);
+        originalsOf.set(r.photo_id, list);
       }
-      return true;
-    });
-
-    let sawRefusal = false;
-    if (unreported.length > 0) {
-      const probes = await mapWithConcurrency(
-        unreported,
-        PROBE_CONCURRENCY,
-        async (p) => {
-          const result = await probeObject(supabase, p.storage_path);
-          consecutiveUnknown = result === "unknown" ? consecutiveUnknown + 1 : 0;
-          return result;
-        },
-        breakerTripped,
-      );
-      unreported.forEach((p, i) => {
-        const probe = probes[i];
-        if (probe === "absent") {
-          confirmed.push(p); // already gone — finish the job on the row
-        } else if (probe === "present") {
-          sawRefusal = true;
-          failures.push({ id: p.id, reason: REASON_REFUSED, fileDeleted: false });
-        } else {
-          // "unknown", or never probed because the breaker tripped mid-chunk.
-          // remove() was already called for these, so "not attempted" would
-          // be untrue; their state is simply unconfirmed.
-          failures.push({ id: p.id, reason: REASON_UNCONFIRMED, fileDeleted: false });
-        }
-      });
     }
 
-    // 3. Rows — only for photos whose file is confirmed gone.
+    // 2. Originals.
+    let stopAfterChunk = false;
+    const kept = new Set<string>(); // photo ids whose original is not confirmed gone
+    const withOriginals = allChunk.filter((p) => originalsOf.has(p.id));
+    if (withOriginals.length > 0) {
+      const names = withOriginals.flatMap((p) => originalsOf.get(p.id)!);
+      const { data: removed, error: removeError } = await supabase.storage
+        .from("originals")
+        .remove(names);
+      if (removeError) {
+        fail(allChunk, `Storage error: ${removeError.message}. The photo was kept.`);
+        fail(rest(), REASON_NOT_ATTEMPTED);
+        break;
+      }
+      const reported = new Set((removed ?? []).map((o) => o.name));
+      const unreported = names.filter((n) => !reported.has(n));
+      if (unreported.length > 0) {
+        // remove() answers the same empty list for "already gone" and "hidden
+        // by RLS". Ask the database, as the owner. Only a confirmed absence
+        // counts as gone: an upload that never finished is gone.
+        const presence = await objectsPresent(supabase, "originals", unreported);
+        for (const p of withOriginals) {
+          const mine = originalsOf.get(p.id)!.filter((n) => !reported.has(n));
+          if (mine.length === 0) continue;
+          if (presence.status === "known") {
+            if (mine.some((n) => presence.present.has(n))) {
+              kept.add(p.id);
+              failures.push({ id: p.id, reason: REASON_ORIGINAL_REFUSED, fileDeleted: false });
+            }
+          } else {
+            // denied or unknown: "can't check" is never "gone".
+            kept.add(p.id);
+            failures.push({ id: p.id, reason: REASON_ORIGINAL_UNCONFIRMED, fileDeleted: false });
+          }
+        }
+        if (kept.size > 0) {
+          stopAfterChunk = true;
+          if (presence.status === "known") console.warn(ORIGINAL_REFUSED_DIAGNOSTIC);
+          else
+            console.warn(
+              `[deletePhotos] Could not confirm originals were deleted (${presence.status}); ` +
+                "stopping after this group. Photos were kept.",
+            );
+        }
+      }
+    }
+
+    // A kept photo is not touched again: it keeps its display copy and its
+    // row, so it stays visible and a second Delete can finish it. The other
+    // order would leave an original with no row to find it by.
+    const chunk = allChunk.filter((p) => !kept.has(p.id));
+
+    // 3. Display copies. Unchanged from the display-only version.
+    let sawRefusal = false;
+    const confirmed: Photo[] = [];
+    let displayStorageError = false;
+    if (chunk.length > 0) {
+      const { data, error } = await supabase.storage
+        .from("photos")
+        .remove(chunk.map((p) => p.storage_path));
+
+      if (error) {
+        fail(chunk, `Storage error: ${error.message}. The photo was kept.`);
+        // An error (expired session, offline, service down) will not fix
+        // itself between chunks; stop rather than hammer it.
+        fail(rest(), REASON_NOT_ATTEMPTED);
+        displayStorageError = true;
+      } else {
+        // Which files are confirmed gone? Anything Storage reported deleting
+        // is. Anything it did not report is either already gone or hidden by
+        // RLS — `remove()` returns the same empty answer for both — so ask
+        // the public endpoint.
+        const reported = new Set((data ?? []).map((o) => o.name));
+        const unreported = chunk.filter((p) => {
+          if (reported.has(p.storage_path)) {
+            confirmed.push(p);
+            return false;
+          }
+          return true;
+        });
+
+        if (unreported.length > 0) {
+          const probes = await mapWithConcurrency(
+            unreported,
+            PROBE_CONCURRENCY,
+            async (p) => {
+              const result = await probeObject(supabase, p.storage_path);
+              consecutiveUnknown = result === "unknown" ? consecutiveUnknown + 1 : 0;
+              return result;
+            },
+            breakerTripped,
+          );
+          unreported.forEach((p, i) => {
+            const probe = probes[i];
+            if (probe === "absent") {
+              confirmed.push(p); // already gone — finish the job on the row
+            } else if (probe === "present") {
+              sawRefusal = true;
+              failures.push({ id: p.id, reason: REASON_REFUSED, fileDeleted: false });
+            } else {
+              // "unknown", or never probed because the breaker tripped
+              // mid-chunk. remove() was already called for these, so "not
+              // attempted" would be untrue; their state is simply unconfirmed.
+              failures.push({ id: p.id, reason: REASON_UNCONFIRMED, fileDeleted: false });
+            }
+          });
+        }
+      }
+    }
+    if (displayStorageError) break;
+
+    // 4. Rows — only for photos whose files are confirmed gone.
     if (confirmed.length > 0) {
       const { data: gone, error: rowError } = await supabase
         .from("photos")
@@ -263,12 +405,19 @@ export async function deletePhotos(
       }
     }
 
+    // An original that could not be confirmed gone (refused, denied or
+    // unknown) will recur on every remaining chunk: stop.
+    if (stopAfterChunk) {
+      fail(rest(), REASON_NOT_ATTEMPTED);
+      break;
+    }
+
     // A file that exists but was not deleted, without an error, is a
     // permissions problem — it will recur on every remaining chunk, so
     // stop instead of probing and failing thousands more.
     if (sawRefusal) {
       console.warn(REFUSED_DIAGNOSTIC);
-      fail(photos.slice(start + CHUNK_SIZE), REASON_NOT_ATTEMPTED);
+      fail(rest(), REASON_NOT_ATTEMPTED);
       break;
     }
 
@@ -279,12 +428,93 @@ export async function deletePhotos(
           "inconclusive; stopping. Storage may be down, or the probe no longer " +
           "matches the bucket (see the note on probeObject).",
       );
-      fail(photos.slice(start + CHUNK_SIZE), REASON_NOT_ATTEMPTED);
+      fail(rest(), REASON_NOT_ATTEMPTED);
       break;
     }
   }
 
-  return { deletedIds, failures };
+  // 5. The sweep, however the run ended.
+  const eventIds = [...new Set(photos.map((p) => p.event_id))];
+  const sweep = eventIds.length > 0 ? await sweepOrphans(supabase, eventIds) : undefined;
+
+  return sweep ? { deletedIds, failures, sweep } : { deletedIds, failures };
+}
+
+// Deletes, for each event, every object in its `originals` folder that no
+// reservation points at, then asks again to confirm (design §3c, Decision 2).
+// It never changes what the caller reports about photos: any failure is
+// warned about and counted, and the next deletion sweeps again. Nothing here
+// logs or returns a name: a reserved name is a write credential.
+async function sweepOrphans(
+  supabase: Supabase,
+  eventIds: string[],
+): Promise<SweepSummary> {
+  const summary: SweepSummary = { found: 0, remaining: 0, errors: 0 };
+  const ask = async (eventId: string): Promise<string[] | null> => {
+    try {
+      const { data, error } = await supabase.rpc("orphan_originals", {
+        p_event_id: eventId,
+      });
+      if (error) {
+        // PGRST202 before the migration applies: the sweep is skipped.
+        console.warn(`[deletePhotos] orphan sweep skipped (${error.code ?? "no code"}).`);
+        return null;
+      }
+      if (!Array.isArray(data) || !data.every((n) => typeof n === "string")) {
+        console.warn("[deletePhotos] orphan sweep got an unusable answer; skipped.");
+        return null;
+      }
+      return data as string[];
+    } catch {
+      console.warn("[deletePhotos] orphan sweep could not reach the database; skipped.");
+      return null;
+    }
+  };
+
+  for (const eventId of eventIds) {
+    const first = await ask(eventId);
+    if (first === null) {
+      summary.errors++;
+      continue;
+    }
+    // Nothing to remove or confirm: the common case, including every
+    // deletion while the originals budget is closed.
+    if (first.length === 0) continue;
+    summary.found += first.length;
+
+    for (let i = 0; i < first.length; i += CHUNK_SIZE) {
+      try {
+        const { error } = await supabase.storage
+          .from("originals")
+          .remove(first.slice(i, i + CHUNK_SIZE));
+        if (error) {
+          summary.errors++;
+          console.warn("[deletePhotos] orphan sweep could not remove some originals.");
+          break; // it will not fix itself within this run; the second ask counts what is left
+        }
+      } catch {
+        summary.errors++;
+        console.warn("[deletePhotos] orphan sweep could not reach Storage.");
+        break;
+      }
+    }
+
+    const second = await ask(eventId);
+    if (second === null) {
+      summary.errors++;
+      continue;
+    }
+    const before = new Set(first);
+    const still = second.filter((n) => before.has(n)).length;
+    summary.remaining += still;
+    if (still > 0) {
+      console.warn(
+        `[deletePhotos] ${still} orphaned original(s) could not be deleted. ` +
+          "Check the owner DELETE policy on the `originals` bucket (20261201000000).",
+      );
+    }
+  }
+  return summary;
 }
 
 /** Groups failures by identical reason, most common first. */
