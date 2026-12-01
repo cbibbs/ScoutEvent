@@ -1,20 +1,25 @@
 -- Feature 006, database half of originals capture (Pro path).
--- Implements specs/006-photo-quality-and-originals/ tasks T1.1, T3.1,
--- T3P.1-T3P.5 (design §1a "Amended 2026-11-30", §2, §3, §4, §5).
+-- Implements specs/006-photo-quality-and-originals/ tasks T1.1,
+-- T3P.1-T3P.4 and T3P.7-T3P.8, and, after the 2026-12-01 cold review,
+-- T3P.13-T3P.16 (design §1a "Amended 2026-11-30", §2, §3b, §4, §5).
+-- The reservation (design §3b) replaced attach_photo_original(): the
+-- submission reserves the original's name, and the upload is the attach.
 -- Additive on top of the five earlier migrations; it does not edit any
 -- of them. In particular 20261130000000_multiple_approvers.sql narrowed
 -- UPDATE on public.photos to the columns status and in_slideshow, and
--- the new photos columns below are deliberately NOT added to that grant:
--- only attach_photo_original() (security definer) writes them.
+-- the new photos column below is deliberately NOT added to that grant:
+-- display_bytes has no client writer, and no function writes it yet
+-- (tasks T3P.9).
 --
 -- Every statement is idempotent (supabase/README.md).
 
 -- ---------------------------------------------------------------------
 -- T1.1 Columns (design §2)
 --
--- original_path holds a path inside the private `originals` bucket,
--- {event_id}/{uuid}.{ext}, bucket-relative like storage_path. Nothing
--- may build a public URL from it: the bucket is not public.
+-- An original's name is in public.photo_originals (below), not on photos:
+-- {event_id}/{uuid}, bucket-relative like storage_path, with no extension
+-- (the content type is in the object's metadata). Nothing may build a
+-- public URL from it: the bucket is not public.
 -- ---------------------------------------------------------------------
 
 alter table public.events
@@ -38,6 +43,15 @@ drop function if exists public.attach_photo_original(uuid, text, bigint);
 -- the fact that something made it public. The size limit is modest on
 -- purpose: with the budget check below, overshoot is bounded by uploads
 -- in flight times this limit (tasks T3P.3).
+--
+-- Every run of this file resets the bucket's file_size_limit and MIME
+-- list to the values below, and never touches `public` (it refuses to
+-- run if the bucket is public). That is deliberate: the limit is a term
+-- in the overshoot bound and the MIME list is a safety rule, so both
+-- live in version control. A change made in the dashboard survives only
+-- until this file is replayed (as when the migration history is reset),
+-- then silently reverts. Change them with a new migration, never in the
+-- dashboard.
 -- ---------------------------------------------------------------------
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -65,8 +79,8 @@ update storage.buckets
 -- service role:  update public.originals_budget set bytes = <n>;
 -- anon and authenticated get no privilege at all (Supabase's default
 -- privileges grant them everything on a new table, so revoke), and RLS
--- is on with no policy as a second lock. The predicate and
--- attach_photo_original() read it as their owner.
+-- is on with no policy as a second lock. The predicate reads it as its
+-- owner.
 -- `on conflict do nothing`: re-running this file never resets a budget
 -- an operator has opened.
 -- ---------------------------------------------------------------------
@@ -117,15 +131,35 @@ create policy "owners read their event reservations"
   );
 
 -- ---------------------------------------------------------------------
--- T3P.3 The INSERT predicate and policy
+-- T3P.3, T3P.8, T3P.15, T3P.16 The INSERT predicate and policy
 --
 -- security definer, search_path pinned to empty, everything
--- schema-qualified (Feature 009 design §2a). The bytes already stored
--- are summed from the objects' own metadata, so orphans (objects with
--- no photos row) count. The incoming object's size is not visible to
--- the policy, so the cap can be overshot by (uploads in flight) x
--- (the bucket's per-object limit). A missing budget row, or an
--- unreadable event, makes the result null or false: refused.
+-- schema-qualified (Feature 009 design §2a). An upload is admitted only
+-- if ALL of these hold:
+--   * the executing role bypasses RLS (T3P.8, below);
+--   * a reservation for exactly this name exists, is under an hour old,
+--     belongs to a photo of the event in the name's first path segment,
+--     and that event is Archive, not paused, and inside its upload
+--     window (T3P.15, design §3b). So a guest can write only a name the
+--     server chose when it accepted their photo. One object per name is
+--     Storage's own unique (bucket_id, name) index; there is no UPDATE
+--     policy, so nothing can be overwritten;
+--   * the bytes already stored in the originals bucket are below the
+--     budget. They are summed from the objects' own metadata, so orphans
+--     (objects with no reservation) count. An object with no size in its
+--     metadata counts as the bucket's file_size_limit, or as the whole
+--     budget if the bucket has none: fail closed (T3P.16).
+-- The incoming object's size is not visible to the policy (Feature 008
+-- A16), so the budget can be overshot by (uploads that passed this check
+-- while under budget and have not completed) x (the bucket's per-object
+-- limit, 25 MiB). Each needs a reservation under an hour old, so that
+-- count is bounded by the remaining photo limits of open Archive events;
+-- one holder of the anon key can still open many (design §3b, "The
+-- budget"). This check is the only gate: nothing re-checks the budget
+-- after the upload. submit_photo_with_original() also consults it, so a
+-- guest at a closed or full budget is not told to send an original.
+-- A missing budget row, or an unreadable event, makes the result null or
+-- false: refused.
 -- Fail closed (design §1a, T3P.8): the sum runs as the function's owner,
 -- and an owner that does not bypass RLS on storage.objects would see
 -- fewer objects than exist (0, for the migration owner) and the budget
@@ -155,7 +189,10 @@ as $$
              and (e.upload_starts_at is null or now() >= e.upload_starts_at)
              and (e.upload_ends_at   is null or now() <= e.upload_ends_at)
          )
-     and (select coalesce(sum((o.metadata ->> 'size')::bigint), 0)
+     and (select coalesce(sum(coalesce((o.metadata ->> 'size')::bigint,
+                                       (select b.file_size_limit from storage.buckets b
+                                         where b.id = 'originals'),
+                                       (select g.bytes from public.originals_budget g))), 0)
           from storage.objects o
           where o.bucket_id = 'originals')
          < (select b.bytes from public.originals_budget b);
@@ -208,7 +245,14 @@ create policy "organizers delete their event originals"
   );
 
 -- ---------------------------------------------------------------------
--- T3P.14 submit_photo_with_original() (design 3b)
+-- T3.1 (superseded), T3P.5, T3P.14 submit_photo_with_original() (design 3b)
+--
+-- Replaces attach_photo_original(), which is gone (dropped at the top of
+-- this file). In Archive mode the guest submits through this function
+-- instead of submit_photo(), with the same five arguments, and uploads
+-- the original to the name it returns. The reservation records which
+-- photo the object belongs to, so there is no third step and no UPDATE
+-- of photos.
 --
 -- Calls public.submit_photo(), unchanged, so every Feature 007 rule runs
 -- by the same code and its refusals reach the caller with the same
