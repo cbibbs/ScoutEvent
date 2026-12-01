@@ -1371,7 +1371,7 @@ Any later timestamp is fine, as long as it sorts after
 so no `drop` is needed. T3P.23 is the organizer's block for after it
 applies.
 
-- [ ] T3P.24 **Red phase: write every case below before writing the
+- [x] T3P.24 **Red phase: write every case below before writing the
       migration**, run them, and record here which fail. New cases
       should fail because the function or the lifetime they need does
       not exist yet. Every other case should pass. Same rule as T3P.12:
@@ -1432,7 +1432,7 @@ applies.
         `search_path`. `has_function_privilege` is false for `anon` and
         true for `authenticated`.
 
-- [ ] T3P.25 **The migration** (design §3c, "The migration").
+- [x] T3P.25 **The migration** (design §3c, "The migration").
       - **`originals_upload_allowed(text)`:** copy the body from
         `20261201000000` exactly, and change only `interval '1 hour'` to
         `interval '24 hours'`, written exactly so (T3P.23 row 04 reads
@@ -1462,7 +1462,7 @@ applies.
           - removing its ownership check fails its refusal case.
         - T3P.23's block parses against the harness.
 
-- [ ] T3P.26 **Types** (`src/lib/supabase/types.ts`).
+- [x] T3P.26 **Types** (`src/lib/supabase/types.ts`).
       - Add `owner_objects_present` (`{ p_bucket: string; p_names:
         string[] }` returns `string[]`) and `orphan_originals` (`{
         p_event_id: string }` returns `string[]`) to `Functions`.
@@ -1471,12 +1471,56 @@ applies.
       - **Verify:** lint, build and `npm test` are clean, with
         `decidePhoto.test.ts` unchanged.
 
-- [ ] T3P.27 **Cold review of T3P.24-T3P.26**, by the `reviewer`
+- [x] T3P.27 **Cold review of T3P.24-T3P.26**, by the `reviewer`
       agent. Brief it with design §3c, these tasks, and the diff of
       `supabase/migrations/20261202000000_*`, `test/db/` and `types.ts`.
       Never give it the implementer's account. **Gates merging the
       migration.** Its findings come back to the planner.
 
+      **Done 2026-12-01: Go.** Merged to `main` by **cherry-picking
+      `d5d3d3f` and `0b145cd` only**, as `a76ca29` and `15ae7fd`. The
+      branch tip carried the unreviewed client half, so a fast-forward
+      would have deployed it. The review's evidence, recorded here for
+      T3P.24 and T3P.25:
+      - **Red phase** (`d5d3d3f`'s tests, no new migration): 8 failing,
+        107 passing. Each failure names its own reason: a missing
+        function, or the old hour refusing 23h59m. The missing-budget-row
+        case was already green, and mutation M19 shows it can fail.
+      - **Green:** 115 of 115.
+      - **Textual diff** of the predicate against `20261201000000`: only
+        line 42 differs (`'1 hour'` to `'24 hours'`). All eight refusals
+        are byte-identical, and the INSERT policy is untouched.
+      - **Mutations:** 30 run, 28 caught, including all five T3P.25
+        names. Two survive; T3P.28 covers them.
+      - **Hosted-like owner** (bypasses RLS, not superuser, RLS forced):
+        `orphan_originals` returned exactly 52 unreserved objects among
+        1,100 reserved, in 3 ms. Without the bypass, both new functions
+        raise `42501`.
+      - **Test integrity:** the only change to an existing case is
+        T3P.15's lifetime case, as signed off.
+      - **T3P.23's block** parses on the harness, and its 17 rows match.
+- [ ] T3P.28 **Follow-ups from T3P.27** (none blocks anything).
+      - **Strengthen two cases, against surviving mutations.**
+        - Seed `ob` before `oa` in `owner_objects_present`'s "sorted"
+          case (`cases.sql` ~1178); removing `order by` survives today.
+        - Add a mixed-ownership list with the **foreign name first**
+          (~1198); a "last name only" ownership check survives today.
+      - **Extend T3P.23's live block, row 02.** Add, for both new
+        functions and the replaced predicate, `prosecdef` and
+        `proconfig` (the pinned search path), and the owner's read
+        access to `storage.objects` and `photo_originals`.
+      - **Run-book line** (Feature 008 T6.4): never put files into an
+        event's `originals/{event}/` folder by hand. `orphan_originals`
+        treats any unreserved object there as an orphan, and the sweep
+        deletes it. That includes nested paths and the dashboard's
+        `.emptyFolderPlaceholder`.
+      - **Migration numbering.** `20261202000000` was dated a day ahead.
+        **Every later migration must be numbered after it**, or the
+        Supabase CLI refuses it as older than an applied one. Record
+        this in `supabase/README.md`.
+      - **For T3.9:** with more than 1,000 orphans, the sweep's second
+        call returns names beyond the first 1,000. Those are neither
+        removed nor counted as remaining in that run.
 ## Phase 4 — Storage visibility (US-20)
 
 - [ ] T4.1 Per-event usage from `display_bytes` + `original_bytes`, shown
