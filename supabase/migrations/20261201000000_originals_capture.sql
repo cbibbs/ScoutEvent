@@ -144,8 +144,12 @@ as $$
   select (select r.rolbypassrls or r.rolsuper from pg_catalog.pg_roles r
           where r.rolname = current_user)
      and exists (
-           select 1 from public.events e
-           where e.id::text = (storage.foldername(p_name))[1]
+           select 1 from public.photo_originals po
+           join public.photos p on p.id = po.photo_id
+           join public.events e on e.id = p.event_id
+           where po.original_path = p_name
+             and po.reserved_at > now() - interval '1 hour'
+             and e.id::text = (storage.foldername(p_name))[1]
              and e.photo_quality = 'archive'
              and not e.uploads_paused
              and (e.upload_starts_at is null or now() >= e.upload_starts_at)
