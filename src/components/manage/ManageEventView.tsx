@@ -20,6 +20,10 @@ export type ManageEventViewProps = {
   /** The newest photos in the slideshow, newest first (phone "On the TV"). */
   tvRecent: Photo[];
   totalPhotoCount: number;
+  /** False when the server's pending count failed and `needsReview.count` is a placeholder 0. */
+  needsReviewCountKnown?: boolean;
+  /** False when the server's "On the TV" fetch failed and `tvRecent` is a placeholder []. */
+  tvRecentOk?: boolean;
 };
 
 export function ManageEventView({
@@ -30,6 +34,8 @@ export function ManageEventView({
   library,
   tvRecent,
   totalPhotoCount,
+  needsReviewCountKnown = true,
+  tvRecentOk = true,
 }: ManageEventViewProps) {
   return (
     <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-10 max-lg:flex max-lg:flex-col max-lg:gap-8">
@@ -84,6 +90,8 @@ export function ManageEventView({
         slideshow={slideshow}
         library={library}
         tvRecent={tvRecent}
+        tvRecentOk={tvRecentOk}
+        needsReviewCountKnown={needsReviewCountKnown}
       />
     </div>
   );

@@ -81,6 +81,8 @@ export default async function ManageEventPage({
       library={{ items: libraryRes.data ?? [], count: libraryRes.count ?? 0 }}
       tvRecent={tvRecentRes.ok ? tvRecentRes.rows : []}
       totalPhotoCount={totalRes.count ?? 0}
+      needsReviewCountKnown={needsReviewCount !== null}
+      tvRecentOk={tvRecentRes.ok}
     />
   );
 }

@@ -46,6 +46,8 @@ import {
 } from "./sections";
 import { phoneOrder } from "./phoneOrder";
 import {
+  canAct,
+  canRefresh,
   initTiles,
   liveCount,
   markBusy,
@@ -54,6 +56,7 @@ import {
   replaceTiles,
   settle,
   tileOutcome,
+  type Tile,
 } from "./tvList";
 
 export function PhotoManager({
@@ -63,6 +66,8 @@ export function PhotoManager({
   slideshow: initialSlideshow,
   library: initialLibrary,
   tvRecent,
+  tvRecentOk = true,
+  needsReviewCountKnown = true,
 }: {
   eventId: string;
   eventSlug: string;
@@ -71,6 +76,10 @@ export function PhotoManager({
   library: SectionState;
   /** The newest photos in the slideshow, newest first (phone "On the TV"). */
   tvRecent: Photo[];
+  /** False when the server's "On the TV" fetch failed (it then passes []). */
+  tvRecentOk?: boolean;
+  /** False when the server's pending count failed (it then passes 0). */
+  needsReviewCountKnown?: boolean;
 }) {
   const supabase = useMemo(() => createClient(), []);
 
@@ -115,8 +124,16 @@ export function PhotoManager({
   const [tiles, setTiles] = useState(() => initTiles(tvRecent));
   const [refreshing, setRefreshing] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
-  // Written only from handlers, never during render.
-  const tvBusyIds = useRef(new Set<string>());
+  // Whether the list itself could not be fetched, which is what the empty
+  // list's message depends on; a list that loaded empty is not a failure.
+  const [tvLoadFailed, setTvLoadFailed] = useState(!tvRecentOk);
+  // Until a count has come back from the poll, an unknown pending count is
+  // not "nothing waiting" (US-45).
+  const [pendingCountKnown, setPendingCountKnown] = useState(needsReviewCountKnown);
+  // The tiles as the handlers see them: written only from the handlers below
+  // (never during render) so canAct and canRefresh judge the list as it is
+  // now, not as of the last render.
+  const tilesRef = useRef(tiles);
   const refreshingRef = useRef(false);
   const refreshQueuedRef = useRef(false);
 
@@ -175,8 +192,10 @@ export function PhotoManager({
     const nrCount = nr.count;
     const slCount = sl.count;
     const libCount = lib.count;
-    if (typeof nrCount === "number")
+    if (typeof nrCount === "number") {
       setNeedsReview((prev) => ({ ...prev, count: nrCount }));
+      setPendingCountKnown(true);
+    }
     if (typeof slCount === "number")
       setSlideshow((prev) => ({ ...prev, count: slCount }));
     if (typeof libCount === "number")
@@ -201,6 +220,11 @@ export function PhotoManager({
   // them without tearing down and re-subscribing the channel on every
   // render. Everything they close over is stable too (state setters, a
   // ref, and a memoized callback).
+  const updateTiles = useCallback((f: (prev: Tile[]) => Tile[]) => {
+    tilesRef.current = f(tilesRef.current);
+    setTiles(tilesRef.current);
+  }, []);
+
   const reconcileAfterPatch = useCallback(
     (rows: Photo[]) => {
       setNeedsReview((prev) => reconcileSection(prev, rows, matchesNeedsReview));
@@ -210,10 +234,10 @@ export function PhotoManager({
           matchesLibrary(p, filtersRef.current),
         ),
       );
-      setTiles((prev) => reconcileRows(prev, rows));
+      updateTiles((prev) => reconcileRows(prev, rows));
       scheduleCountRefresh();
     },
-    [scheduleCountRefresh],
+    [scheduleCountRefresh, updateTiles],
   );
 
   const reconcileAfterDelete = useCallback(
@@ -221,10 +245,10 @@ export function PhotoManager({
       setNeedsReview((prev) => removeIdsFromSection(prev, ids));
       setSlideshow((prev) => removeIdsFromSection(prev, ids));
       setLibrary((prev) => removeIdsFromSection(prev, ids));
-      setTiles((prev) => reconcileDeleted(prev, ids));
+      updateTiles((prev) => reconcileDeleted(prev, ids));
       scheduleCountRefresh();
     },
-    [scheduleCountRefresh],
+    [scheduleCountRefresh, updateTiles],
   );
 
   // Realtime: patch/remove already-loaded rows live across all three
@@ -412,7 +436,7 @@ export function PhotoManager({
   // listener below depends on it.
   const refreshTv = useCallback(async () => {
     if (refreshingRef.current) return;
-    if (tvBusyIds.current.size > 0) {
+    if (!canRefresh(tilesRef.current)) {
       refreshQueuedRef.current = true;
       return;
     }
@@ -420,11 +444,16 @@ export function PhotoManager({
     setRefreshing(true);
     setRefreshFailed(false);
     const r = await fetchSlideshowRecent(supabase, eventId, SLIDESHOW_RECENT_COUNT);
-    if (r.ok) setTiles(replaceTiles(r.rows));
-    else setRefreshFailed(true);
+    if (r.ok) {
+      updateTiles(() => replaceTiles(r.rows));
+      setTvLoadFailed(false);
+    } else {
+      setRefreshFailed(true);
+      setTvLoadFailed(true);
+    }
     refreshingRef.current = false;
     setRefreshing(false);
-  }, [eventId, supabase]);
+  }, [eventId, supabase, updateTiles]);
 
   // The phone was unlocked or the browser brought back: catch up.
   useEffect(() => {
@@ -438,13 +467,11 @@ export function PhotoManager({
   // One tap, no confirmation (Feature 010 decision 3), through the same
   // guarded write as everywhere else (expected status "approved").
   async function takeOffTv(photo: Photo) {
-    if (refreshingRef.current || tvBusyIds.current.has(photo.id)) return;
-    tvBusyIds.current.add(photo.id);
-    setTiles((prev) => markBusy(prev, photo.id));
+    if (!canAct(tilesRef.current, photo.id, refreshingRef.current)) return;
+    updateTiles((prev) => markBusy(prev, photo.id));
     const r = await updateOne(photo, "removeFromSlideshow");
-    tvBusyIds.current.delete(photo.id);
-    setTiles((prev) => settle(prev, photo.id, tileOutcome(r)));
-    if (refreshQueuedRef.current && tvBusyIds.current.size === 0) {
+    updateTiles((prev) => settle(prev, photo.id, tileOutcome(r)));
+    if (refreshQueuedRef.current && canRefresh(tilesRef.current)) {
       refreshQueuedRef.current = false;
       void refreshTv();
     }
@@ -578,7 +605,7 @@ export function PhotoManager({
           </div>
         </div>
 
-        {needsReview.count === 0 && needsReview.items.length === 0 ? (
+        {needsReview.count === 0 && needsReview.items.length === 0 && pendingCountKnown ? (
           <p className="text-sm text-ink-soft">Nothing waiting on you.</p>
         ) : (
           <>
@@ -586,12 +613,12 @@ export function PhotoManager({
                 count rather than by loaded cards, so draining the loaded
                 page never loses the way into review (design §4b, P9). */}
             <div className="lg:hidden">
-              {needsReview.count > 0 ? (
+              {needsReview.count > 0 || !pendingCountKnown ? (
                 <Link
                   href={`/dashboard/${eventSlug}/review`}
                   className="btn btn-secondary btn-lg min-h-[52px] w-full"
                 >
-                  Review {needsReview.count} waiting
+                  {needsReview.count > 0 ? `Review ${needsReview.count} waiting` : "Review waiting photos"}
                   <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12 H19" /><path d="M13 6 L19 12 L13 18" /></svg>
                 </Link>
               ) : (
@@ -762,19 +789,25 @@ export function PhotoManager({
           <p className="mb-3.5 text-[12.5px] text-ink-faint">
             Newest first. Tap a photo to take it off the TV.
           </p>
-          {refreshing && (
-            <p role="status" className="mb-2 text-[12.5px] text-ink-soft">
-              Refreshing…
-            </p>
-          )}
-          {refreshFailed && !refreshing && (
-            <p role="status" className="mb-2 text-[12.5px] font-semibold text-warn">
-              Couldn&apos;t refresh. Check your connection and try again.
-            </p>
-          )}
+          {/* Always present, one line high: a message appearing or changing
+              here must never move the tiles below it (US-46). Truncated on
+              screen; the whole text is in the page for screen readers. */}
+          <p
+            role="status"
+            aria-live="polite"
+            className={`mb-2 h-5 truncate text-[12.5px] leading-5 ${
+              refreshFailed && !refreshing ? "font-semibold text-warn" : "text-ink-soft"
+            }`}
+          >
+            {refreshing
+              ? "Refreshing…"
+              : refreshFailed
+                ? "Couldn't refresh. Check your connection and try again."
+                : ""}
+          </p>
           {tiles.length === 0 ? (
             <p className="text-sm text-ink-soft">
-              {slideshow.count > 0
+              {tvLoadFailed
                 ? "Couldn't load the list. Tap Refresh to try again."
                 : "Nothing is on the TV yet."}
             </p>
