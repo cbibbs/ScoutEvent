@@ -307,7 +307,7 @@ after it (design §4).
       co-approver power (design §0a). Do not thread
       `can_moderate_event` through them "for consistency"; their being
       untouched *is* the enforcement.
-- [ ] T2.7 Apply to the live project and verify **as the owner, before
+- [x] T2.7 Apply to the live project and verify **as the owner, before
       any approver exists**, that nothing changed: review, approve,
       reject, slideshow toggle, delete, bulk actions, and a storage
       delete of an orphan (Feature 007 §3) all behave as before. This
@@ -343,6 +343,20 @@ after it (design §4).
       Every row with an expected value must match. The policy rows must
       be exactly the ones the migrations create, because any extra one
       was made outside them, and permissive policies are OR'ed.
+      **Done 2026-12-01, by the organizer.**
+      - Smoke test passed: approve and reject in the review queue, off
+        and on the slideshow, and a Library delete with no error.
+      - The query, run together with Feature 006 T3P.10's, returned 25
+        rows, all as expected:
+        - `pgcrypto` is in `extensions`.
+        - `photos` has no table-wide `update` for `authenticated` or
+          `anon`. `status` and `in_slideshow` are updatable;
+          `storage_path` is not.
+        - **Exactly the 10 policies the migrations create**, none
+          out-of-band. On `public`: `event_approver_links` ALL,
+          `event_approvers` SELECT, `events` SELECT and ALL, `photos`
+          SELECT, UPDATE and DELETE. On `storage.objects`: INSERT,
+          SELECT and DELETE.
       **Repeat the privilege rows** at Feature 008 T6.1 and on each
       S−1 (the run book, Feature 008 T6.4). A later `grant all on all
       tables …`, the usual fix for "permission denied", would quietly

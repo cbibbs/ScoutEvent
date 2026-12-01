@@ -403,7 +403,7 @@ migration file**: this one is unmerged. T3P.10 and T3P.19 are the
 organizer's, read-only, in the SQL editor. The rest is the
 implementer's.
 
-- [ ] T3P.10 **Live, read-only, before merging: what the migration will
+- [x] T3P.10 **Live, read-only, before merging: what the migration will
       meet.** The organizer runs this in the SQL editor. It does not
       depend on the migration, and it is best run before T3P.11 starts,
       because a "no bypass" answer changes the design.
@@ -435,6 +435,23 @@ implementer's.
         from supabase_migrations.schema_migrations m where m.version = '20261201000000'
       order by 1;
       ```
+      **Result, 2026-12-01, run by the organizer: every row as
+      expected.**
+      1. Row 1: no `originals` bucket.
+      2. Row 2:
+         - `postgres` super=false, bypassrls=**true**;
+         - `supabase_admin` super=true, bypassrls=true;
+         - `supabase_storage_admin` super=false, bypassrls=false.
+      3. Row 3: Feature 009 was applied as `postgres`, which bypasses
+         RLS.
+      4. Row 4: that owner can read `storage.objects` and
+         `storage.buckets`.
+      5. Row 5: 74 objects in `photos`, all with a JSON `number` size,
+         none `MISSING`.
+      6. Row 6: `20261201000000` is not recorded.
+
+      **The budget design stands.** The migration owner bypasses RLS,
+      so the sum counts every object and T3P.8's guard passes.
       Paste the result here. If a row differs, **do not merge**. Tell
       the planner:
       - Rows 1 or 6 not 0: an earlier copy of this file was applied by
