@@ -307,3 +307,60 @@ test.describe("event page: the right empty message for On the TV (T5.2a item 7)"
     await expect(page.getByText(/Couldn.t load the list/)).toBeHidden();
   });
 });
+
+// ---------------------------------------------------------------------------
+// T5.5 item 1: nothing moves under a finger when the pending count changes.
+
+test.describe("event page: the TV tiles do not move when the pending count changes (T5.5 item 1)", () => {
+  const tileImgs = (page: Page) =>
+    page.locator("section").filter({ hasText: /^(On the TV|In the slideshow) · / }).locator("img:visible");
+  // Page-relative boxes (box y plus scrollY), as the other tile rows do.
+  const tileBoxes = async (page: Page) => {
+    const imgs = tileImgs(page);
+    await expect(imgs.first()).toBeVisible();
+    const sy = await page.evaluate(() => window.scrollY);
+    const out = [];
+    for (let i = 0; i < 6; i++) {
+      const b = await boxOf(imgs.nth(i));
+      out.push({ ...b, y: b.y + sy });
+    }
+    return out;
+  };
+  // Settles the server's pending rows to `status`, then lets the 30 s poll
+  // fire (the page's clock is faked so the test need not wait for it).
+  const setPending = (net: import("./net").Net, status: "pending" | "approved") => {
+    // Pending photos are numbered below 1000 (layoutFixtures).
+    for (const p of net.scenario.db) if (Number(p.id.slice(1)) < 1000) p.status = status;
+  };
+
+  test("busy: N to 0 and back to N", async ({ page, net }) => {
+    phoneOnly();
+    await page.clock.install();
+    await openManage(page, net, "busy");
+    await expect(page.getByRole("link", { name: /^Review 14 waiting/ })).toBeVisible();
+    const withN = await tileBoxes(page);
+
+    setPending(net, "approved");
+    await page.clock.fastForward(31_000);
+    await expect(page.getByText("Nothing waiting on you.")).toBeVisible();
+    expect(await tileBoxes(page), "after the count went from N to 0").toEqual(withN);
+
+    setPending(net, "pending");
+    await page.clock.fastForward(31_000);
+    await expect(page.getByRole("link", { name: /^Review 14 waiting/ })).toBeVisible();
+    expect(await tileBoxes(page), "after the count went from 0 to N").toEqual(withN);
+  });
+
+  test("unknowncount: the count resolving to 0 moves nothing", async ({ page, net }) => {
+    phoneOnly();
+    await page.clock.install();
+    await openManage(page, net, "unknowncount");
+    await expect(page.getByRole("link", { name: /^Review waiting photos/ })).toBeVisible();
+    const unknown = await tileBoxes(page);
+
+    setPending(net, "approved");
+    await page.clock.fastForward(31_000);
+    await expect(page.getByText("Nothing waiting on you.")).toBeVisible();
+    expect(await tileBoxes(page), "after the unknown count resolved to 0").toEqual(unknown);
+  });
+});

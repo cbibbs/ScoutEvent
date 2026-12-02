@@ -606,13 +606,15 @@ export function PhotoManager({
         </div>
 
         {needsReview.count === 0 && needsReview.items.length === 0 && pendingCountKnown ? (
-          <p className="text-sm text-ink-soft">Nothing waiting on you.</p>
+          // Below lg this block keeps the 52 px of the Review button, so the
+          // tiles below never move when the count crosses zero (T5.5).
+          <p className="text-sm text-ink-soft max-lg:flex max-lg:min-h-[52px] max-lg:items-center">Nothing waiting on you.</p>
         ) : (
           <>
             {/* Below lg: the live count and one button, driven by the server
                 count rather than by loaded cards, so draining the loaded
                 page never loses the way into review (design §4b, P9). */}
-            <div className="lg:hidden">
+            <div className="min-h-[52px] lg:hidden">
               {needsReview.count > 0 || !pendingCountKnown ? (
                 <Link
                   href={`/dashboard/${eventSlug}/review`}
@@ -622,7 +624,7 @@ export function PhotoManager({
                   <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12 H19" /><path d="M13 6 L19 12 L13 18" /></svg>
                 </Link>
               ) : (
-                <p className="text-sm text-ink-soft">Nothing waiting on you.</p>
+                <p className="flex min-h-[52px] items-center text-sm text-ink-soft">Nothing waiting on you.</p>
               )}
             </div>
 
