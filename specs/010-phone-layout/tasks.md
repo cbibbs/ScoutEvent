@@ -476,7 +476,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
 
 - [ ] T5.5 **Follow-ups from T5.2 round 2.** None blocks; item 1 is cheap
       and worth doing first.
-      1. **The TV tiles move 32 px when the pending count crosses zero.**
+      1. ✅ **Done 2026-12-02 (`414f8d8`; cold review Go).** **The TV tiles move 32 px when the pending count crosses zero.**
          - **The problem:** "Review N waiting", a 52 px button, and
            "Nothing waiting on you.", one line, sit directly above the
            tiles. A realtime count change can move every tile under a
@@ -486,6 +486,13 @@ design §8). If T0.1 overturns one, change the spec before the code.
            `min-h-[52px]`, covering both states and the unknown-count
            state. Add a layout row (tiles don't move when the count
            changes), written red first.
+         **Evidence:** 6 new phone rows, red against the pre-fix code (a
+         32 px move), green after. The reviewer's mutations B and C show
+         that each row covers a different render path, and 60 repeat
+         runs had no flakes. Desktop measured identical before and after.
+         Nit, left as is: the wrapper's own `min-h` is redundant. **Merge
+         held until the organizer finishes the 2 December live check**,
+         so the event page doesn't change under them mid-test.
       2. **Tiles go live the instant a refresh replaces the list**, which
          can shift them under a retap. Decide whether to keep tiles inert
          for 400 ms after a replace, reusing the decision rule's dwell.

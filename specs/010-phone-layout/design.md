@@ -482,6 +482,19 @@ now), then **one full-width primary button, "Review N waiting →"**, at
 least 52px tall (`btn-lg`). When the count is 0: "Nothing waiting on
 you." and no button.
 
+> **Amended 2026-12-02 (T5.5 item 1).** Below `lg` the block **reserves
+> 52 px in every state**: a positive count, a known zero (both render
+> paths) and an unknown count ("Review waiting photos"). That way the On
+> the TV tiles below never move when the count changes, as US-46 and
+> PROJECT.md's "nothing moves under a finger" require.
+> - The guard is the layout rows "the TV tiles do not move when the
+>   pending count changes".
+> - Measured: the section is 84.75 px in every state at 360, 390 and
+>   landscape, up to "Review 99999 waiting".
+> - **Residual:** the reserve is in px. A browser that enlarges text
+>   without zooming the page could grow the button past 52 px. T5.3's
+>   owner phone check covers it.
+
 - **The button is driven by the server count, not by loaded cards.**
   It renders whenever `needsReview.count > 0`, outside the branch that
   checks `needsReview.items` (§1b). The count is the one already
