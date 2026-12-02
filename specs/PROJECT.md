@@ -27,6 +27,7 @@ wins.
 | Original photos | Cloudflare R2, private bucket — **or, on a paid Supabase plan, a private Supabase bucket** | Specced in Feature 006. **Pro's database half (`20261201000000`) is merged, applied and verified live (2026-12-01, Feature 006 T3P.19). Its client half, and a second migration it needs (`20261202000000`), are specced (Feature 006 §3c) and not built.** R2 is not built, and is gated on an unanswered billing question (T0.1). Chosen for free egress, not capacity, and only for originals — see that design's §1a for why display copies did not follow. **Amended 2026-11-30:** the same rule gives a plan-dependent answer. On Pro, originals belong in a private Supabase bucket, owner-only, failing closed whenever the project is not on a paid plan. R2 stays the only free-plan route. **The Wood Badge course builds the private Supabase bucket**: Pro was decided 2026-11-30 (`CONSTITUTION.md` row 7; Feature 006 §1a, "on a paid plan"; Feature 008 §15c, §15j) |
 | Realtime | Supabase Realtime (postgres_changes) | Always paired with a polling fallback; see "Realtime" below |
 | QR codes | `qrcode.react` | Renders locally, no API call, no rate limit |
+| Fonts | Fraunces and Work Sans, **bundled woff2** via `next/font/local` (from DEPLOY-1) | No build-time download. `next/font/google` is banned by lint; see "Builds must not depend on the network" |
 | Image compression | `browser-image-compression` | Runs in the guest's browser before upload |
 
 One vendor for auth/DB/storage/realtime was a deliberate choice: fewer
@@ -517,6 +518,82 @@ confirms both the pipeline and the fix: nobody applied the migration by
 hand, so only the integration can have put the policy there, and the
 delete worked only because the policy was there. No exception to the
 rule above is live now.
+
+### Builds must not depend on the network (decided 2026-12-02)
+
+**What happened.**
+- On 2026-12-02 the Production build of `edeebc3` failed after 8 s with
+  12 errors of the form `Module not found: Can't resolve
+  '@vercel/turbopack-next/internal/font/google/font'`, followed by
+  `next/font/google queries have exactly one entry`.
+- That is Turbopack's way of reporting that it **could not download the
+  Google font files** (Fraunces and Work Sans), which `next/font/google`
+  fetches at every build.
+- The same commit had built as a Preview two minutes earlier. A
+  reviewer hit the same failure in the dev container the day before.
+- The live site was unaffected, because Vercel kept serving the last
+  good deploy, but the tile-shift fix (Feature 010 T5.5 item 1) did not
+  go live.
+- During a course weekend, an urgent fix could fail the same way.
+
+**Rule.** A build fetches nothing from the network beyond `npm install`.
+
+**Fonts are bundled.**
+- The woff2 files live in the repository and are loaded with
+  `next/font/local`.
+- `next/font/google` is banned by an ESLint `no-restricted-imports` rule,
+  so the dependency can't come back unnoticed.
+
+*Rejected:*
+- **Retrying failed builds**, because the failure is silent on GitHub
+  (above) and nobody may be watching.
+- **The `@fontsource` npm packages loaded from `node_modules`.** They work,
+  but every font update would be a dependency bump, and the files are
+  small enough to own.
+
+**Also:** spec-only commits are no longer pushed to `main` on their own.
+Each push is a Production build, and so another chance of a failed one.
+Spec changes travel with the next code merge, or wait on the feature
+branch.
+
+- [ ] **DEPLOY-1 Bundle the fonts.**
+  1. **The files.** Commit woff2 files under `src/app/fonts/` for exactly
+     what is loaded today:
+     - Fraunces at 500, 600 and 700;
+     - Work Sans at 400, 500, 600 and 700;
+     - the **latin** subset only, as today (`subsets: ["latin"]`);
+     - normal style.
+
+     Take the same files Google serves: fetch the Google Fonts CSS API
+     (`fonts.googleapis.com/css2?family=Fraunces:wght@500;600;700&display=swap`,
+     and likewise for Work Sans) with a modern browser user agent, and
+     download the latin `src` URLs. If Google serves one variable file
+     for a family, commit that one file and declare the weight range.
+     Commit each family's SIL OFL licence text beside the files.
+  2. **`src/app/layout.tsx`** switches to `next/font/local`, keeping:
+     - the CSS variable names `--font-fraunces` and `--font-work-sans`
+       (`globals.css` depends on them);
+     - `display: "swap"`;
+     - a fallback-metric adjustment equivalent to today's (the
+       `adjustFontFallback` default).
+
+     No other file changes how fonts are named or used.
+  3. **ESLint:** `no-restricted-imports` bans `next/font/google`, with a
+     message pointing here.
+  4. **Checks:**
+     - `npm run lint`, `npm run build`, `npm test` and `npm run
+       test:layout` (fully green; the layout check renders the real
+       fonts);
+     - **a build with fonts.googleapis.com and fonts.gstatic.com
+       unreachable succeeds**, e.g. by pointing those hosts at
+       127.0.0.1 for one run, so the build is proven not to fetch them;
+     - **the same look:** one screenshot of a layout fixture page with
+       the old Google fonts and one with the bundled fonts, at 390 px,
+       with the text rendering identical or differing only by
+       sub-pixel antialiasing. If the old build can't run here because
+       the Google fetch fails, say so.
+  5. A cold review, then merge. The Production deploy must reach
+     `success`.
 
 ## Framework specifics (Next.js 16)
 
