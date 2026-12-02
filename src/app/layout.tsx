@@ -1,17 +1,24 @@
 import type { Metadata } from "next";
-import { Fraunces, Work_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const fraunces = Fraunces({
+// Bundled variable woff2 files (latin subset, normal style), the same files
+// Google serves. Builds must not fetch fonts: specs/PROJECT.md "Builds must
+// not depend on the network".
+const fraunces = localFont({
+  src: "./fonts/Fraunces-latin.woff2",
   variable: "--font-fraunces",
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+  weight: "500 700",
+  style: "normal",
+  display: "swap",
 });
 
-const workSans = Work_Sans({
+const workSans = localFont({
+  src: "./fonts/WorkSans-latin.woff2",
   variable: "--font-work-sans",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: "400 700",
+  style: "normal",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
