@@ -1,0 +1,309 @@
+import { test as base, expect, type Page, type Route } from "@playwright/test";
+import { parseOr } from "../../src/test/modelSupabase";
+import {
+  SHAPE_SIZE,
+  type ImageShape,
+} from "../../src/test/layoutFixtures";
+import type { Photo } from "../../src/lib/supabase/types";
+
+// The layout check's network (Feature 010 design §7a, §7b).
+//
+// Lock 3: every request from the browser goes through the guard below. The
+// fixture server and the `.invalid` fixture Supabase host are the only hosts
+// it lets through; anything else is aborted and fails the test. Requests to
+// the fixture Supabase host are answered here, never sent anywhere; one the
+// fake does not recognise is answered 501 and also fails the test.
+
+export const FIXTURE_SUPABASE_HOST = "supabase.fixture.invalid";
+
+type Row = Record<string, unknown> & { id: string };
+
+export type Scenario = {
+  db: Photo[];
+  event?: Record<string, unknown>;
+  failPhotoReads?: boolean;
+};
+
+export type RecordedRequest = {
+  method: string;
+  path: string;
+  query: string;
+  body: unknown;
+};
+
+const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-headers": "*",
+  "access-control-allow-methods": "GET,HEAD,POST,PATCH,DELETE,OPTIONS",
+  "access-control-expose-headers": "Content-Range",
+};
+
+const RESERVED = new Set(["select", "order", "limit", "offset", "or"]);
+
+function cmp(a: unknown, b: unknown): number {
+  return String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0;
+}
+
+/** Evaluates a PostgREST query string against rows. Throws on anything unsupported. */
+export function evaluate(
+  rows: Row[],
+  params: URLSearchParams,
+): { matched: Row[]; page: Row[] } {
+  const preds: ((r: Row) => boolean)[] = [];
+  for (const [key, val] of params.entries()) {
+    if (key === "or") {
+      preds.push(parseOr(val.replace(/^\(/, "").replace(/\)$/, "")));
+    } else if (!RESERVED.has(key)) {
+      const dot = val.indexOf(".");
+      const op = val.slice(0, dot);
+      const arg = val.slice(dot + 1);
+      const coerce = (v: unknown) => (typeof v === "boolean" ? String(v) : v);
+      if (op === "eq") preds.push((r) => coerce(r[key]) === arg);
+      else if (op === "neq") preds.push((r) => coerce(r[key]) !== arg);
+      else if (op === "in") {
+        const set = arg.replace(/^\(/, "").replace(/\)$/, "").split(",");
+        preds.push((r) => set.includes(String(r[key])));
+      } else throw new Error(`unsupported filter ${key}=${val}`);
+    }
+  }
+  const matched = rows.filter((r) => preds.every((p) => p(r)));
+  const order = params.get("order");
+  let sorted = [...matched];
+  if (order) {
+    const keys = order.split(",").map((o) => {
+      const [col, dir] = o.split(".");
+      return { col, asc: dir !== "desc" };
+    });
+    sorted.sort((a, b) => {
+      for (const k of keys) {
+        const c = cmp(a[k.col], b[k.col]);
+        if (c !== 0) return k.asc ? c : -c;
+      }
+      return 0;
+    });
+  }
+  const offset = Number(params.get("offset") ?? 0);
+  const limit = params.get("limit");
+  sorted = sorted.slice(offset, limit === null ? undefined : offset + Number(limit));
+  return { matched, page: sorted };
+}
+
+function svg(shape: ImageShape, label: string): string {
+  const { w, h } = SHAPE_SIZE[shape];
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">` +
+    `<rect width="${w}" height="${h}" fill="#cfe3d4"/>` +
+    `<rect x="${w * 0.05}" y="${h * 0.05}" width="${w * 0.9}" height="${h * 0.9}" fill="none" stroke="#2f5d46" stroke-width="12"/>` +
+    `<path d="M0 0 L${w} ${h} M${w} 0 L0 ${h}" stroke="#7aa88a" stroke-width="8"/>` +
+    `<text x="${w / 2}" y="${h / 2}" font-size="${Math.min(w, h) / 8}" text-anchor="middle" fill="#2f5d46">${label}</text>` +
+    `</svg>`
+  );
+}
+
+export class Net {
+  violations: string[] = [];
+  /** Violations a test has said it expects (the guard's own tests). */
+  expected: string[] = [];
+  requests: RecordedRequest[] = [];
+  scenario: Scenario = { db: [] };
+  private imageGate: Promise<void> | null = null;
+  private scriptGate: Promise<void> | null = null;
+  private readGate: Promise<void> | null = null;
+  private listGate: Promise<void> | null = null;
+  private failListsOn = false;
+  private failImagesOn = false;
+  private localHost: string;
+
+  constructor(baseURL: string) {
+    this.localHost = new URL(baseURL).host;
+  }
+
+  patches(): RecordedRequest[] {
+    return this.requests.filter((r) => r.method === "PATCH");
+  }
+
+  /** Images are held (not answered) until the returned function is called. */
+  holdImages(): () => void {
+    let release!: () => void;
+    this.imageGate = new Promise<void>((res) => (release = res));
+    return () => {
+      release();
+      this.imageGate = null;
+    };
+  }
+
+  /** Reads of `photos` are held (not answered) until the returned function is called. */
+  holdPhotoReads(): () => void {
+    let release!: () => void;
+    this.readGate = new Promise<void>((res) => (release = res));
+    return () => {
+      release();
+      this.readGate = null;
+    };
+  }
+
+  /**
+   * Like holdPhotoReads, but only for reads that page through photos (they
+   * carry `limit=`): the review queue's next page and the phone's "On the TV"
+   * refresh. Counts and single-row read-backs go through.
+   */
+  holdListReads(): () => void {
+    let release!: () => void;
+    this.listGate = new Promise<void>((res) => (release = res));
+    return () => {
+      release();
+      this.listGate = null;
+    };
+  }
+
+  /** Answers list reads (see holdListReads) with a server error, after any hold. */
+  failListReads(on = true): void {
+    this.failListsOn = on;
+  }
+
+  /** Answers every image request with 404, so the page sees an error event. */
+  failImages(on = true): void {
+    this.failImagesOn = on;
+  }
+
+  /** The page's script bundles are held until released: the page cannot hydrate. */
+  holdScripts(): () => void {
+    let release!: () => void;
+    this.scriptGate = new Promise<void>((res) => (release = res));
+    return () => {
+      release();
+      this.scriptGate = null;
+    };
+  }
+
+  /** Marks violations recorded so far as expected, and returns them. */
+  expectViolations(): string[] {
+    const v = this.violations;
+    this.expected.push(...v);
+    this.violations = [];
+    return v;
+  }
+
+  async install(page: Page): Promise<void> {
+    // Silent realtime: the socket is accepted and nothing is ever sent.
+    await page.routeWebSocket(/.*/, (ws) => {
+      const u = new URL(ws.url());
+      if (u.host === FIXTURE_SUPABASE_HOST && u.pathname.startsWith("/realtime/v1/websocket")) {
+        return; // accepted, kept silent
+      }
+      this.violations.push(`websocket to ${ws.url()}`);
+      void ws.close();
+    });
+    await page.route("**/*", (route) => this.handle(route));
+  }
+
+  private violate(route: Route, why: string, status?: number): Promise<void> {
+    const r = route.request();
+    this.violations.push(`${why}: ${r.method()} ${r.url()}`);
+    return status
+      ? route.fulfill({ status, headers: CORS, body: `fixture network fake: ${why}` })
+      : route.abort("blockedbyclient");
+  }
+
+  private async handle(route: Route): Promise<void> {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (url.host === this.localHost) {
+      if (this.scriptGate && url.pathname.endsWith(".js")) await this.scriptGate;
+      return route.continue();
+    }
+    if (url.host !== FIXTURE_SUPABASE_HOST) {
+      return this.violate(route, "request to a host other than the fixture server", undefined);
+    }
+    try {
+      return await this.fake(route, url);
+    } catch (e) {
+      return this.violate(route, `fake could not evaluate (${(e as Error).message})`, 501);
+    }
+  }
+
+  private async fake(route: Route, url: URL): Promise<void> {
+    const req = route.request();
+    const method = req.method();
+    const path = url.pathname;
+    if (method === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+
+    const imageMatch = path.match(/^\/storage\/v1\/object\/public\/photos\/.*\/(portrait|landscape|wide)-(\d+)\.svg$/);
+    if (imageMatch && method === "GET") {
+      if (this.imageGate) await this.imageGate;
+      if (this.failImagesOn) return route.fulfill({ status: 404, headers: CORS, body: "no" });
+      return route.fulfill({
+        status: 200,
+        headers: { ...CORS, "content-type": "image/svg+xml", "cache-control": "no-store" },
+        body: svg(imageMatch[1] as ImageShape, `${imageMatch[1]} ${imageMatch[2]}`),
+      });
+    }
+
+    const body = req.postData() ? JSON.parse(req.postData()!) : null;
+    this.requests.push({ method, path, query: url.search, body });
+
+    if (path === "/rest/v1/photos") {
+      if (this.scenario.failPhotoReads && method !== "PATCH") {
+        return route.fulfill({ status: 500, headers: CORS, json: { message: "fixture: read failed" } });
+      }
+      const prefer = req.headers()["prefer"] ?? "";
+      if (method === "GET" || method === "HEAD") {
+        if (this.readGate) await this.readGate;
+        if (url.searchParams.has("limit")) {
+          if (this.listGate) await this.listGate;
+          if (this.failListsOn) {
+            return route.fulfill({ status: 500, headers: CORS, json: { message: "fixture: list read failed" } });
+          }
+        }
+        const { matched, page } = evaluate(this.scenario.db as unknown as Row[], url.searchParams);
+        const headers: Record<string, string> = { ...CORS };
+        if (prefer.includes("count=exact")) {
+          const offset = Number(url.searchParams.get("offset") ?? 0);
+          headers["content-range"] =
+            page.length === 0 ? `*/${matched.length}` : `${offset}-${offset + page.length - 1}/${matched.length}`;
+        }
+        if (method === "HEAD") return route.fulfill({ status: 200, headers });
+        return route.fulfill({ status: 200, headers, json: page });
+      }
+      if (method === "PATCH") {
+        // The expected-status precondition is one of the query's filters, so
+        // "refused" is simply "no row matches": zero rows, as PostgREST does.
+        const { matched } = evaluate(this.scenario.db as unknown as Row[], url.searchParams);
+        for (const r of matched) Object.assign(r, body);
+        const wants = prefer.includes("return=representation");
+        return wants
+          ? route.fulfill({ status: 200, headers: CORS, json: matched })
+          : route.fulfill({ status: 204, headers: CORS });
+      }
+    }
+
+    if (path === "/rest/v1/events" && method === "GET" && this.scenario.event) {
+      const { page } = evaluate([this.scenario.event as Row], url.searchParams);
+      const accept = req.headers()["accept"] ?? "";
+      if (accept.includes("vnd.pgrst.object")) {
+        return route.fulfill({ status: 200, headers: CORS, json: page[0] ?? null });
+      }
+      return route.fulfill({ status: 200, headers: CORS, json: page });
+    }
+
+    return this.violate(route, "request the fixture fake does not recognise", 501);
+  }
+}
+
+type Fixtures = { net: Net };
+
+export const test = base.extend<Fixtures>({
+  net: [
+    async ({ page, baseURL }, use) => {
+      const net = new Net(baseURL!);
+      await net.install(page);
+      await use(net);
+      // A request the fake did not recognise, or to another host, fails the
+      // test, so a new query cannot pass by silently getting nothing.
+      expect(net.violations, "unexpected network requests").toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+export { expect };

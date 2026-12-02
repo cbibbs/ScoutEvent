@@ -1746,7 +1746,7 @@ wrong. **Ask before turning any of these into a fact.**
 | A13 | A second project in a Pro organization is billed its own compute | §11e | Lower bill if wrong |
 | A14 | QR scan distance scales roughly with the code's physical width | §12c, D5 | The TV result is less informative about the projector |
 | A15 | The free plan's cap on a single upload is well above a phone original (believed 50 MB) | §15k | The bucket's per-object limit must sit under it |
-| A16 | A storage INSERT policy cannot see the size of the object being written, so the budget check compares bytes **already stored** | §15k; Feature 006 T3P.3 | If it can see the size, the budget becomes exact and A16's overshoot bound disappears |
+| A16 | A storage INSERT policy cannot see the size of the object being written, so the budget check compares bytes **already stored** | §15k; Feature 006 T3P.3 | If it can see the size, the budget becomes exact and A16's overshoot bound disappears. *2026-12-01 (Feature 006 §3c), from open-source storage-api, unverified on hosted:* a direct upload is checked again when it completes, and that check may see the real size. A signed upload URL is checked only when minted, and lands up to 2 hours later unchecked. **Not relied on for the course.** T6.9 step 6b observes the re-check, and step 6a the signed URL |
 
 *Removed 2026-11-30, because the organizer's answers resolved it:*
 **A-ret** (both events held until R) is now a decision (Q1), not an
@@ -2079,6 +2079,12 @@ and checking it showed that the plan needed it anyway.**
    open, only an event with Archive on **and** its window open accepts
    an original at all. Keep the test event's window open only while
    testing. The budget bounds even scripted writes.
+   *Qualified 2026-12-01 (Feature 006 §3c, Decision 2):* only at the
+   moment of the check. A scripted client can mint a signed upload URL
+   while under budget and land it up to 2 hours later, whatever the
+   budget is by then. Each URL still needs a reservation, so T6.9's
+   photo limit just above the test is what bounds it. T6.9 step 8 waits
+   it out before reading the bucket as empty.
 3. **The test originals are gone before the dry run, and deleting them
    is itself part of the test.** The in-app delete of each test
    photograph must remove its original (Feature 006 T3.6), confirmed
@@ -2126,6 +2132,10 @@ separately so that its absence would be visible.
 - **By Wed 2027-01-20:** every test photograph deleted in the app, the
   dashboard showing the `originals` bucket empty, the test event
   deleted, and the **budget closed**.
+  *Amended 2026-12-01:* close the budget **before** reading the bucket,
+  and wait out the signed-URL lifetime in between (T6.9 step 8). The
+  pre-test can start as soon as Feature 006's client half is live,
+  targeted 2026-12-18 (T6.9, preconditions).
 - **Fri 2027-01-22:** upgrade, confirm the plan reads Pro, and raise
   the budget to the course figure: **~12 GB** (2 events × ~1,100 × up
   to 5 MB, Q5), against 100 GB.

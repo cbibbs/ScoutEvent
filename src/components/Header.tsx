@@ -8,10 +8,16 @@ export async function Header() {
     data: { user },
   } = await supabase.auth.getUser();
 
+  return <HeaderView signedIn={!!user} />;
+}
+
+// The markup alone, so the layout check can render the real header without a
+// session (Feature 010 design §7a).
+export function HeaderView({ signedIn }: { signedIn: boolean }) {
   return (
     <header className="border-b border-border-soft bg-surface">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-        <Link href="/" className="flex items-center gap-2">
+        <Link href="/" className="flex items-center gap-2 max-lg:min-h-11">
           <svg
             width="22"
             height="22"
@@ -28,12 +34,12 @@ export async function Header() {
           </svg>
           <span className="font-display text-[17px]">ScoutEvent</span>
         </Link>
-        <nav className="flex items-center gap-5">
-          {user ? (
+        <nav className="flex items-center gap-1 lg:gap-5">
+          {signedIn ? (
             <>
               <Link
                 href="/dashboard"
-                className="text-sm font-semibold text-ink-soft hover:text-ink"
+                className="text-sm font-semibold text-ink-soft hover:text-ink max-lg:inline-flex max-lg:min-h-11 max-lg:items-center max-lg:px-3"
               >
                 Dashboard
               </Link>

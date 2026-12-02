@@ -106,7 +106,7 @@ export function completionState(
 export function arrivalsText(n: number | null): string {
   if (n === null) return "Checking whether new photos have arrived…";
   if (n === 0) return "No new photos have arrived since you started.";
-  return `${n} new ${n === 1 ? "photo has" : "photos have"} arrived since you started. Exit and reopen review to start a new session.`;
+  return `${n} new ${n === 1 ? "photo has" : "photos have"} arrived since you started.`;
 }
 
 /** The progress bar tracks work remaining in the batch (shared), not the private tally. */

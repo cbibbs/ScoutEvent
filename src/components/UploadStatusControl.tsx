@@ -35,6 +35,7 @@ export function UploadStatusControl({
   initialUploadsPaused,
   initialPhotoLimit,
   initialPhotoCount,
+  className = "",
 }: {
   eventId: string;
   initialUploadStartsAt: string | null;
@@ -42,6 +43,8 @@ export function UploadStatusControl({
   initialUploadsPaused: boolean;
   initialPhotoLimit: number;
   initialPhotoCount: number;
+  /** Extra classes for the card, e.g. its place in the phone order. */
+  className?: string;
 }) {
   const [supabase] = useState(() => createClient());
   const [uploadStartsAt, setUploadStartsAt] = useState(initialUploadStartsAt);
@@ -136,7 +139,9 @@ export function UploadStatusControl({
   }
 
   return (
-    <section className="card mb-8 flex flex-wrap items-center justify-between gap-4 p-5">
+    <section
+      className={`card flex flex-wrap items-center justify-between gap-4 p-5 lg:mb-8 ${className}`}
+    >
       <div>
         <p className="text-sm font-semibold">
           {paused ? (
@@ -177,7 +182,7 @@ export function UploadStatusControl({
         type="button"
         onClick={togglePaused}
         disabled={pending}
-        className={paused ? "btn btn-secondary" : "btn btn-accent"}
+        className={`${paused ? "btn btn-secondary" : "btn btn-accent"} max-lg:min-h-11`}
       >
         {paused ? "Resume uploads" : "Stop uploads"}
       </button>

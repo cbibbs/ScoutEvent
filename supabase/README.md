@@ -44,3 +44,13 @@ project's settings — auth, redirect URLs, email. A hand-written one could
 silently overwrite settings that work today. If one is ever added,
 generate it from the live project with the Supabase CLI; do not write it
 from scratch.
+
+## Numbering after 2026-12-01
+
+`20261202000000_originals_lifetime_and_checks.sql` was numbered a day
+ahead of when it was applied (2026-12-01). **Every later migration must
+use a version greater than `20261202000000`.** The Supabase CLI refuses a
+local migration that is older than one already applied, unless given
+`--include-all`. What the GitHub integration does in that case is
+unverified, and per `specs/PROJECT.md` a failure there shows nothing on
+GitHub. (Feature 006 T3P.28.)

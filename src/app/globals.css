@@ -83,6 +83,13 @@ a:hover {
   );
 }
 
+/* A full-screen focused page (the review screen): exactly the dynamic viewport
+   height, with 100vh for browsers that do not know dvh (Feature 010 §3a). */
+.focus-screen {
+  height: 100vh;
+  height: 100dvh;
+}
+
 .btn {
   display: inline-flex;
   align-items: center;

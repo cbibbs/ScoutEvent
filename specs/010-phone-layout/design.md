@@ -805,7 +805,7 @@ queries (§7d).
 ### 7a. Shape
 
 - **Playwright** (`@playwright/test`, a dev dependency, free) driving
-  the **Chrome already in the dev container** (`/usr/bin/google-chrome`,
+  the **Chrome already in the dev container** (`/opt/pw-browsers/chromium`; *amended 2026-12-01, was `/usr/bin/google-chrome`*,
   Chrome for Testing 158), so nothing is downloaded. The path is
   overridable by an environment variable. No CI exists; it runs where
   `npm run test:db` runs, as `npm run test:layout`.
@@ -883,7 +883,7 @@ Assertions:
 
 | Check | Where | Requirement |
 |---|---|---|
-| Nothing scrolls sideways (`scrollWidth ≤ innerWidth` for the document) | every scenario, every project | US-41, US-45 |
+| Nothing scrolls sideways (the document's `scrollWidth` ≤ the **project's viewport width**; *amended 2026-12-01: not `innerWidth`, which Chrome's mobile emulation widens to fit overflow, so that comparison can never fail*) | every scenario, every project | US-41, US-45 |
 | Exit review, Approve, Reject, Skip, Review N waiting, each TV tile, Refresh, each disclosure header, Stop/Resume are at least 44 × 44 | phone and landscape | US-41, US-42, US-45, US-46 |
 | Exit review and the three decision buttons are fully inside the viewport at scroll 0, and the page does not scroll vertically while deciding | phone and landscape | US-41, US-42 |
 | Skip lies between Reject and Approve | all | US-42 |

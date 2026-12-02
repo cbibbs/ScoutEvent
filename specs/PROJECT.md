@@ -24,7 +24,7 @@ wins.
 | Auth | Supabase Auth: email magic link for owners, **anonymous sign-in for co-approvers** | Owners sign in by email. A co-approver claiming an approver link gets a silent anonymous session, so RLS still keys on a real `auth.uid()` (Feature 009 design §1d). Guests never authenticate. **Anonymous sessions carry the `authenticated` role**, so any policy written `to authenticated` applies to them — the `events` write policy therefore carries an `is_anonymous` guard (Feature 009 §1e), without which anyone holding the public anon key could create events |
 | Database | Supabase Postgres | RLS is the access control layer; the browser talks to it directly |
 | Display photos | Supabase Storage | 1600px/2560px copies — every screen reads these. **Public-read today; decided to become a private bucket read through signed URLs** (Feature 006 design §6, `CONSTITUTION.md` decision 1). Not yet built |
-| Original photos | Cloudflare R2, private bucket — **or, on a paid Supabase plan, a private Supabase bucket** | Specced in Feature 006. **Pro's database half is written (`20261201000000`), being reworked after a cold review, and neither merged nor applied (2026-12-01); its client half is not built.** R2 is not built, and is gated on an unanswered billing question (T0.1). Chosen for free egress, not capacity, and only for originals — see that design's §1a for why display copies did not follow. **Amended 2026-11-30:** the same rule gives a plan-dependent answer. On Pro, originals belong in a private Supabase bucket, owner-only, failing closed whenever the project is not on a paid plan. R2 stays the only free-plan route. **The Wood Badge course builds the private Supabase bucket**: Pro was decided 2026-11-30 (`CONSTITUTION.md` row 7; Feature 006 §1a, "on a paid plan"; Feature 008 §15c, §15j) |
+| Original photos | Cloudflare R2, private bucket — **or, on a paid Supabase plan, a private Supabase bucket** | Specced in Feature 006. **Pro's database half (`20261201000000`) is merged, applied and verified live (2026-12-01, Feature 006 T3P.19). Its client half, and a second migration it needs (`20261202000000`), are specced (Feature 006 §3c) and not built.** R2 is not built, and is gated on an unanswered billing question (T0.1). Chosen for free egress, not capacity, and only for originals — see that design's §1a for why display copies did not follow. **Amended 2026-11-30:** the same rule gives a plan-dependent answer. On Pro, originals belong in a private Supabase bucket, owner-only, failing closed whenever the project is not on a paid plan. R2 stays the only free-plan route. **The Wood Badge course builds the private Supabase bucket**: Pro was decided 2026-11-30 (`CONSTITUTION.md` row 7; Feature 006 §1a, "on a paid plan"; Feature 008 §15c, §15j) |
 | Realtime | Supabase Realtime (postgres_changes) | Always paired with a polling fallback; see "Realtime" below |
 | QR codes | `qrcode.react` | Renders locally, no API call, no rate limit |
 | Image compression | `browser-image-compression` | Runs in the guest's browser before upload |
@@ -113,6 +113,11 @@ so they come back to Supabase (Feature 006 §1a, amended 2026-11-30).
   distinguishes "no such object" from "denied" from "transport
   failed". Whoever designs that flip must land the replacement in the
   same change; Feature 006 design §6 now records this as a dependency.
+  *Added 2026-12-01:* that check is `owner_objects_present()`, a
+  database function Feature 006 builds for its originals (§3c,
+  Decision 3). It accepts the `photos` bucket too, so the flip switches
+  the probe to it. Storage's own `exists()` is not a substitute: it
+  reads an expired session as "absent".
 - **R2**, private (Feature 006): originals at
   `originals/{event_id}/{uuid}.jpg`, reachable only via short-lived
   presigned URLs.
@@ -120,16 +125,21 @@ so they come back to Supabase (Feature 006 §1a, amended 2026-11-30).
   private Supabase bucket `originals`, with SELECT and DELETE by the
   owner's **identity match** only, as in `20261005000000`, never
   `can_moderate_event()`. Writes are gated by an RLS INSERT policy and
-  by an originals budget that is closed by default. Neither store's
-  delete path exists yet: deleting a photograph does not yet remove an
-  original anywhere (Feature 006 T3.6).
+  by an originals budget that is closed by default. **Deleting a
+  photograph deletes its original** (Feature 006 T3.6, live 2026-12-01):
+  original first, then display copy, then row, each confirmed gone,
+  followed by an orphan sweep.
 
   **As designed on 2026-12-01** (Feature 006 §3b). Migration
   `20261201000000` holds this. It was **merged to `main` on 2026-12-01
   after a cold review**, and is frozen from then on. It is live once
   the pipeline applies it, and **verified** only when Feature 006
-  T3P.19's read-only block passes. The budget stays at 0, and nothing
-  in `src/` uses it yet.
+  T3P.19's read-only block passes. *(Applied and verified 2026-12-01:
+  T3P.19 passed 38 of 38. `20261202000000`, the 24-hour lifetime and
+  owner-only existence checks, applied the same day.)* **The client half
+  (uploads, deletion, the owner's originals page) is live from
+  2026-12-01** after its cold review. The budget stays at 0 until
+  Feature 008 T6.9, so no original is kept yet.
   - Objects at `{event_id}/{uuid}`, bucket-relative, with no extension;
     the content type is in the object's metadata. 25 MiB per object, and
     image MIME types only. Both are reset by every run of the migration,
@@ -149,11 +159,38 @@ so they come back to Supabase (Feature 006 §1a, amended 2026-11-30).
 
   | Op | Roles | Predicate | Added by |
   |---|---|---|---|
-  | INSERT | `anon`, `authenticated` | `originals_upload_allowed(name)`, `security definer`: a reservation for this exact name, under an hour old, belonging to a photo of the event in the first segment; that event is Archive, its window is open and it is not paused; the bytes already in the bucket are below the budget (unknown sizes count at the bucket's limit); and the function's owner bypasses RLS, or it refuses | `20261201000000` |
+  | INSERT | `anon`, `authenticated` | `originals_upload_allowed(name)`, `security definer`: a reservation for this exact name, under an hour old (**24 hours once `20261202000000` applies**, Feature 006 §3c), belonging to a photo of the event in the first segment; that event is Archive, its window is open and it is not paused; the bytes already in the bucket are below the budget (unknown sizes count at the bucket's limit); and the function's owner bypasses RLS, or it refuses | `20261201000000` |
   | SELECT | `authenticated` | `events.organizer_id = auth.uid()` | `20261201000000` |
   | DELETE | `authenticated` | `events.organizer_id = auth.uid()` | `20261201000000` |
 
-  There is no UPDATE policy, so an object cannot be overwritten.
+  There is no UPDATE policy, so an object cannot be overwritten. The
+  INSERT policy's name, "anyone can upload originals while the budget
+  is open", understates what it checks. It is kept because the
+  migration that created it is frozen (Feature 006 T3P.22).
+
+  **An object can land after its check** (Feature 006 §3c, from
+  open-source storage-api; Feature 008 T6.9 steps 6a-6b observe it on
+  hosted Storage). A signed upload URL is checked once, when minted,
+  and its upload lands up to 2 hours later as superuser, after a
+  deletion, a pause or a closed budget. A direct upload is checked again
+  when it completes. The app's own client uses direct uploads only. So
+  before the bucket is read as final, close the budget and wait out the
+  URL's lifetime.
+
+  **Two owner-only functions, once `20261202000000` applies** (Feature
+  006 §3c):
+  - `owner_objects_present(bucket, names)`: the authenticated existence
+    check (T3.7). It tells *no such object* from *denied* from
+    *transport failed*, for either bucket. The Storage API cannot, in a
+    private bucket.
+  - `orphan_originals(event)`: the objects in an event's `originals`
+    folder that no reservation points at. Every owner deletion sweeps
+    them (T3.6).
+
+  Both execute for `authenticated` only, check ownership by identity,
+  and raise rather than answer when their owner cannot bypass RLS.
+  **Never delete a `photo_originals` row by hand.** The sweep treats an
+  object without one as an orphan, and deletes it.
 
 ## Access control
 
@@ -549,13 +586,20 @@ and the organizer's laptop is busy running the TV.
 - **No decision by gesture.** Approve has no undo (Feature 010, the
   organizer's decision 4), so decisions are taps on labelled controls,
   and a decision is accepted only on a photo that has loaded and been on
-  screen briefly (Feature 010 US-43). *Provisional until the organizer
-  confirms Feature 010's P5 and P6.*
+  screen briefly **each time it is shown** (Feature 010 US-43; P5 and P6
+  confirmed 2026-12-01).
 - **Nothing moves under a finger.** A list whose tap acts on a photo
   marks an acted-on item in place rather than removing it, until the
-  person refreshes (Feature 010 US-46). *Provisional until P10 is
-  confirmed.*
+  person refreshes (Feature 010 US-46; P10 confirmed 2026-12-01). That
+  includes status lines: a "Refreshing…" or "Couldn't refresh" message
+  must never push the list down.
 - Keyboard hints only at `lg` with a fine pointer.
+- **Hide on a plain wrapper, never on a component class.** `.chip`,
+  `.select-chip`, `.btn` and `.section-label` are unlayered CSS that set
+  `display`, which defeats Tailwind's `hidden` and `lg:hidden` on the
+  same element. Put `hidden` / `lg:block` / `max-lg:hidden` on a plain
+  `div` around them. Hide the inactive width's heading with
+  `display: none`, not `sr-only`, so a screen reader hears one heading.
 
 ## Automated checks
 
@@ -566,7 +610,7 @@ sign in.
 |---|---|---|
 | `npm test` | Vitest unit tests of pure logic (`src/**/*.test.ts`), including the in-memory model of `photos` | No network at all |
 | `npm run test:db` | Feature 009 T2.9: RLS policies, against a throwaway local Postgres with every migration applied twice. Also Feature 006's originals policies and functions, and `run.mjs`'s re-apply tests (an opened budget survives a re-run; the migration refuses a public `originals` bucket) | It starts its own cluster and is kept outside `supabase/migrations/` |
-| `npm run test:layout` | Feature 010 §7: phone and desktop layout, in Playwright, against fixture pages with synthetic data. **Specified, not yet built** | The fixture routes exist only in a build made with `SCOUTEVENT_FIXTURES=1`, which deployments never set; that build's Supabase URL is a `.invalid` host; and the browser fails any request to any other host |
+| `npm run test:layout` | Feature 010 §7: phone and desktop layout, in Playwright, against fixture pages with synthetic data. **Built 2026-12-01** (325 rows) | The fixture routes exist only in a build made with `SCOUTEVENT_FIXTURES=1`, which deployments never set; that build's Supabase URL is a `.invalid` host; and the browser fails any request to any other host |
 
 A new check that needs real data should follow the same rule:
 synthetic data, a store of its own, and no path to the live project.
