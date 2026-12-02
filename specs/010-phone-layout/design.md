@@ -322,6 +322,23 @@ synchronous `setState` in an effect body). `loadedAt` comes from
 `performance.now()` inside the `load` handler, never in render. Key the
 `<img>` by photo id so each photo is a fresh element.
 
+> **Corrected 2026-12-01 (T5.2 round 1, fixed in T5.2a item 1).**
+> Keying the load record by `photoId` alone is a defect. It is **not
+> what is built**, and it must not be reintroduced, for example by
+> Feature 008 C25 or K6 (preloading).
+> - **The bug:** a photo shown a second time, for instance through "Go
+>   through the N you skipped", reused its first showing's `loadedAt`
+>   and could be decided at once.
+> - **The rule:** the record identifies **the showing**. As built, it
+>   holds the `<img>` element itself, set from the ref callback and the
+>   `load`/`error` event target, and counts only when that element is
+>   the one on screen **and** its photo id matches. Every return to a
+>   photo mounts a new element, so the 400 ms restarts each time it is
+>   shown.
+> - **Test that guards it:** the layout rows "a skipped photo shown
+>   again cannot be decided at once" (at ~60 ms) and "the delay holds at
+>   250 ms and is over by 550 ms".
+
 **One trap:** the first photo's `<img>` is server-rendered, and its
 `load` event can fire before React hydrates, in which case no handler
 sees it. Handle an image that is already `complete` with a non-zero

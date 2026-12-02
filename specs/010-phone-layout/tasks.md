@@ -390,7 +390,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
 >
 > The fixes are T5.2a below, decided by the planner role on 2026-12-01.
 
-- [ ] T5.2a **Fix round after T5.2's first review.** Write each fix's new
+- [x] T5.2a **Fix round after T5.2's first review.** Write each fix's new
       layout row or unit test **first**, and see it fail.
       1. **Blocking: the 400 ms rule must restart on every showing.**
          - **The bug:** the load record is keyed by photo id alone
@@ -455,9 +455,51 @@ design §8). If T0.1 overturns one, change the spec before the code.
       - `npm test`, `test:db`, lint and build all pass;
       - `test:layout` is fully green, with the new rows included;
       - then a fresh cold review (T5.2 round 2).
-- [ ] T5.2 **Cold review**, by the `reviewer` agent, of the diff against
+- [x] T5.2 **Cold review**, by the `reviewer` agent, of the diff against
       this spec, started without the implementer's account
       (`CLAUDE.md`). Record each round's findings and fixes here.
+> **T5.2 round 2, 2026-12-02: Go.** Merged to `main` as `2ed82a6`, whose
+> tree is identical to the reviewed `4229d9f`. A conflict in
+> `EventSettingsForm.tsx`, between Feature 006's cherry-pick and Feature
+> 010's two class additions, was resolved to the branch version.
+> - **Checks:** 250 unit tests, 115 db tests, and 386 layout rows with 0
+>   failing. Lint and build are clean.
+> - **Mutations:** three targeted mutations were each caught.
+> - **Timing:** the 250 ms tap lands at 264-300 ms, and 60 runs passed
+>   with no flake.
+>
+> **Process note (finding 5).** Commit `94e0332` edited the `noticeload`
+> fixture and its rows after the red phase. Its first page held one
+> photo, so "Loading…" could never appear. The edit fixed the setup and
+> kept the assertions, so it was not a weakening, but it should have
+> been reported. Recorded here.
+
+- [ ] T5.5 **Follow-ups from T5.2 round 2.** None blocks; item 1 is cheap
+      and worth doing first.
+      1. **The TV tiles move 32 px when the pending count crosses zero.**
+         - **The problem:** "Review N waiting", a 52 px button, and
+           "Nothing waiting on you.", one line, sit directly above the
+           tiles. A realtime count change can move every tile under a
+           finger, and one tap with no confirmation can then take off
+           the wrong photo.
+         - **The fix:** reserve the block's height on phones, e.g.
+           `min-h-[52px]`, covering both states and the unknown-count
+           state. Add a layout row (tiles don't move when the count
+           changes), written red first.
+      2. **Tiles go live the instant a refresh replaces the list**, which
+         can shift them under a retap. Decide whether to keep tiles inert
+         for 400 ms after a replace, reusing the decision rule's dwell.
+         *Planner's call; recommended yes.*
+      3. **The signed-out header's "Organizer sign in" link is about
+         20 px tall.** Give it 44 px below `lg` (US-48), with a row.
+      4. **"Nothing is on the TV yet." can show with "On the TV · 3".**
+         Tie the sentence to the count (§4c): if the count is above 0
+         and the list is empty, say "Tap Refresh to see them."
+      5. **Spec text to bring up to date:**
+         - design §4b: the unknown-count "Review waiting photos" state;
+         - design §4c: the fixed status line;
+         - Feature 004 §6's amendment: P9 and P11 are confirmed, no
+           longer provisional.
 - [ ] T5.3 **Deploy, then the owner's five-minute phone check** (P15,
       design §7d). Push to `main`, confirm a Production deployment
       reached a terminal state (`PROJECT.md`, deploy order), then the
