@@ -490,9 +490,10 @@ design §8). If T0.1 overturns one, change the spec before the code.
          32 px move), green after. The reviewer's mutations B and C show
          that each row covers a different render path, and 60 repeat
          runs had no flakes. Desktop measured identical before and after.
-         Nit, left as is: the wrapper's own `min-h` is redundant. **Merge
-         held until the organizer finishes the 2 December live check**,
-         so the event page doesn't change under them mid-test.
+         Nit, left as is: the wrapper's own `min-h` is redundant. Merged after
+         the organizer's live check. Its first Production build failed
+         on Google Fonts (`PROJECT.md`, "Builds must not depend on the
+         network"). **Live 2026-12-02 with DEPLOY-1 as `e8bfdfc`.**
       2. **Tiles go live the instant a refresh replaces the list**, which
          can shift them under a retap. Decide whether to keep tiles inert
          for 400 ms after a replace, reusing the decision rule's dwell.

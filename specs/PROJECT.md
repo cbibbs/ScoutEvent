@@ -556,7 +556,7 @@ Each push is a Production build, and so another chance of a failed one.
 Spec changes travel with the next code merge, or wait on the feature
 branch.
 
-- [ ] **DEPLOY-1 Bundle the fonts.**
+- [x] **DEPLOY-1 Bundle the fonts.**
   1. **The files.** Commit woff2 files under `src/app/fonts/` for exactly
      what is loaded today:
      - Fraunces at 500, 600 and 700;
@@ -599,6 +599,24 @@ branch.
        the Google fetch fails, say so.
   5. A cold review, then merge. The Production deploy must reach
      `success`.
+
+  **Done 2026-12-02, live as `e8bfdfc`.**
+  - **The files:** one variable woff2 per family, as Google serves them
+    (Fraunces 36,620 bytes, Work Sans 50,316 bytes), plus their OFL
+    texts.
+  - **The review: Go.**
+    - **No network:** a build with only loopback succeeded, while
+      `origin/main` failed the same test with "Failed to fetch Fraunces
+      from Google Fonts".
+    - **The look:** screenshots before and after were byte-identical.
+    - **The fallback:** Fraunces now uses `"Times New Roman"`, per the
+      corrected step 2. The generated CSS is `size-adjust: 126.68%`,
+      `ascent-override: 77.2%`, `descent-override: 20.13%`.
+  - **The deploy:** the Production deploy reached `success`, and that
+    build also carried Feature 010's tile-shift fix (`414f8d8`).
+  - **Checked live:** the login page preloads the two bundled files,
+    served at their exact committed sizes, and references no Google
+    font host.
 
 ## Framework specifics (Next.js 16)
 
