@@ -507,7 +507,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
          - design §4c: the fixed status line;
          - Feature 004 §6's amendment: P9 and P11 are confirmed, no
            longer provisional.
-- [ ] T5.3 **Deploy, then the owner's five-minute phone check** (P15,
+- [x] T5.3 **Deploy, then the owner's five-minute phone check** (P15,
       design §7d). Push to `main`, confirm a Production deployment
       reached a terminal state (`PROJECT.md`, deploy order), then the
       owner, on their own phone, signed in, on an event with a few
@@ -524,6 +524,18 @@ design §8). If T0.1 overturns one, change the spec before the code.
          phone, and use "Review the N new photos".
       Record the phone model and browser, and each step's result. Any
       failure goes back to the spec, not to a quiet fix.
+      **Done 2026-12-02 by the organizer, on a Pixel 10 in Chrome,** as
+      part of a combined live check recorded in a shared checklist
+      artifact. Every step passed, with no notes:
+      - review-first order, with On the TV newest first;
+      - the review bar at the bottom, with no sideways scroll, decisions
+        made and Exit review;
+      - one tap marked a tile "Off the TV";
+      - Settings opened, saved and closed;
+      - Sign out asked first, and Cancel kept the session.
+
+      Live commit: `2ed82a6`. The T5.5 item 1 tile-shift fix (`414f8d8`)
+      was merged straight after the check, as `e5af508`.
       Target: live by **2027-01-15**, before the staff weekend.
 - [ ] T5.4 **Hand to the dry run** (Feature 008 §12c, D4; T6.8): ask
       the coordinator to have approvers use Exit review and take one

@@ -620,7 +620,7 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
 >   execute on `submit_photo_with_original` would make every Archive
 >   submission fail with `42501` instead of falling back. Keep its grant
 >   asserted, as the harness and T3P.19 row 07 do.
-- [ ] T3.10 **Ship, and the first live checks** (added 2026-12-01).
+- [x] T3.10 **Ship, and the first live checks** (added 2026-12-01).
       1. Push. Confirm a Production deployment has reached a terminal
          state, and that `20261202000000` applied (Branching → `main`,
          per PROJECT.md).
@@ -637,6 +637,37 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
            warning.
          - **A Fast event behaves exactly as before.**
       4. Record the live commit.
+      **Done 2026-12-02 by the organizer, on a Pixel 10 in Chrome and a
+      laptop, against live commit `2ed82a6`.** Every step passed:
+      - **T3P.7 live:** with Wood Badge in Archive and the budget at 0, 4
+        guest uploads arrived normally with no O1 line, and the originals
+        page said no photo was offered an original;
+      - **T1.3:** switching back to Fast saved with no error;
+      - deleting a photo with no original gave no error.
+
+      **T3P.23's block: 17 of 18 rows as expected.**
+      - `postgres` owns all three functions and bypasses RLS.
+      - The grants are as designed.
+      - The lifetime is 24 hours.
+      - `versioning_status` is `DISABLED`.
+      - The budget is `1, 0`.
+      - The migration is recorded.
+      - Row 06 recorded columns `allowed_mime_types`,
+        `avif_autodetection`, `created_at`, `file_size_limit`, `id`,
+        `lifecycle_c…` (truncated in the screenshot).
+
+      **Row 07 returned 0, against 1 expected.** The `ilike` pattern for
+      the unique `(bucket_id, name)` index matched nothing on hosted
+      Postgres. That is likely a pattern mismatch (the review called it
+      a safe false stop), but it is **unconfirmed**. **Before the budget
+      opens (Feature 008 T6.9),** the organizer runs
+      `select indexname, indexdef from pg_indexes where schemaname =
+      'storage' and tablename = 'objects' order by 1;` and the result is
+      recorded here. If no unique index on `(bucket_id, name)` exists,
+      that goes to the planner. The reservation design's own uniqueness
+      (`photo_originals.photo_id` primary key, `original_path` unique)
+      does not depend on it, but T3.6's "confirmed gone" reasoning
+      assumes one object per name.
 
       This is C7's "live" for 12-18. Capture itself, with the budget
       open, is first exercised by Feature 008 T6.9.
@@ -836,7 +867,7 @@ course (design §1a, "on a paid plan").
         at 360 px.
       - **Verify:** `npm test`, lint and build. Live: T3.10 (the counts
         read 0 with the budget closed), then Feature 008 T6.9 steps 3-4.
-- [ ] T3P.7 With the budget closed, confirm an Archive upload still
+- [x] T3P.7 With the budget closed, confirm an Archive upload still
       succeeds as a photograph and simply has no original (US-19, and
       requirements US-20's "refuse to keep them").
 - [x] T3P.8 **The budget sum fails closed** (design §1a, the box added
