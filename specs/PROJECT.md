@@ -574,8 +574,13 @@ branch.
      - the CSS variable names `--font-fraunces` and `--font-work-sans`
        (`globals.css` depends on them);
      - `display: "swap"`;
-     - a fallback-metric adjustment equivalent to today's (the
-       `adjustFontFallback` default).
+     - a fallback-metric adjustment **of the same category as today's**.
+       *Corrected 2026-12-02 (DEPLOY-1 review):* `next/font/local`
+       defaults to `"Arial"` for every font, which is not equivalent for
+       a serif. So Fraunces uses `adjustFontFallback: "Times New Roman"`
+       and Work Sans keeps `"Arial"`, as `next/font/google` chose by
+       category. Otherwise a first visit on a slow link could flip a
+       heading from a sans fallback to Fraunces.
 
      No other file changes how fonts are named or used.
   3. **ESLint:** `no-restricted-imports` bans `next/font/google`, with a
