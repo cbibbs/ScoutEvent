@@ -11,6 +11,7 @@ const fraunces = localFont({
   weight: "500 700",
   style: "normal",
   display: "swap",
+  adjustFontFallback: "Times New Roman",
 });
 
 const workSans = localFont({
