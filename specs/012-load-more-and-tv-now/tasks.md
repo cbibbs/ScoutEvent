@@ -661,6 +661,39 @@ that survives its breakage is not accepted.** The rows go in
       land with the count unknown; every error-free load clears `failed`.
       10 re-runs not repeated; the whole suite ran clean.
 
+- [ ] T3.8 **Merge A's cold review, round 1 (Go, 2026-12-03)** fixed
+      before merging (design §2e's and §2f's boxes "from Merge A's cold
+      review"). Test-first where the harness can show it.
+      1. **The desktop gate is Tailwind's `lg`.**
+         - `useMinWidth` queries `(min-width: 64rem)`, from one exported
+           constant.
+         - A unit test reads `--breakpoint-lg` from
+           `node_modules/tailwindcss/theme.css`, and any override in
+           `src/app/globals.css`, and asserts the constant matches.
+         - If Chromium's default font size can be set from the
+           harness, e.g. CDP `Page.setFontSizes`, add a row: at 12 px
+           and a 900 px window, a drained grid tops up. Otherwise say
+           so in the record.
+      2. **P2 and P3 are judged at landing.** Row (desktop): `busy`, a
+         held **Load 8 more**, realtime decides all held cards, release.
+         - Approve 100 ms after the cards land sends nothing.
+         - The raw selection is cleared.
+         - Seen red against the current code first.
+      3. **Row honesty.** In `topup.spec.ts`, the row "a click, the
+         poll and the top-up together: exactly one list read" force-
+         clicks a disabled button, so its "click" checks nothing.
+         Rename it to what it shows, and assert the button is disabled
+         while the load is in flight. The loader's own guard stays.
+      4. **A throw is a failed load** (`try`/`finally` in the loader,
+         per §2f's box). If the harness cannot make the loader throw,
+         say so in the record.
+      5. **No release on mount** (§2f's box). No row needed; it is
+         development-only.
+      6. **Comment drift.** `src/lib/review/topUp.ts`'s header still
+         says "A load that brings rows clears it"; T3.7 item 3
+         superseded that for `failed`.
+      Then re-run T5.1 in full and update its counts.
+
 ## Phase 4 — Feature 010's three follow-ups (US-58; design §5)
 
 Each row is written first and seen failing against today's code.

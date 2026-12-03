@@ -278,6 +278,18 @@ server renders "not desktop", and the client corrects it after
 hydration without a mismatch, because `useSyncExternalStore` handles
 that case.
 
+> **Amended 2026-12-03, from Merge A's cold review (planner role;
+> T3.8).** The query is **`(min-width: 64rem)`**, Tailwind's own
+> `--breakpoint-lg`, not `1024px`.
+> - A media query's `rem` follows the browser's default font size, so
+>   `px` and `lg` disagree whenever that setting isn't 16 px.
+> - With "Small" text (12 px) and a 900 px window, the desktop grid
+>   shows but the gate reads "not desktop". An emptied grid then derives
+>   "Loading…" with a disabled button forever.
+> - The layout and the gate must be the same query. A unit test pins
+>   the constant to `--breakpoint-lg` in the installed Tailwind theme,
+>   and to any override in `src/app/globals.css`, so they cannot drift.
+
 ### 2f. Interface: `src/lib/review/topUp.ts` (new, pure)
 
 ```ts
@@ -349,6 +361,29 @@ can only be the person's.
 >      outcome" in §2b and the `last` comment in the interface above,
 >      for `failed`. An all-dropped load still records nothing, so the
 >      loop argument in §2b is unchanged.
+>
+> **Amended again 2026-12-03, from Merge A's cold review (T3.8):**
+> - **"Landing in an empty grid" is judged when the page lands,** not
+>   when the load started. P2 and P3 apply if the grid holds no cards at
+>   the moment the response is applied.
+>   - A **Load 8 more** started on a held grid that realtime empties
+>     before the response arrives therefore lands as a top-up.
+>   - Where the read *starts* (from the oldest waiting photo, or after
+>     the last held card) is still decided when it starts.
+> - **A load that throws is a failed load.** Whatever the loader
+>   throws:
+>   - `failed` is recorded at the current generation;
+>   - the decided-during set closes;
+>   - a click's loading state clears;
+>   - the in-flight flag is released by the same path as any other
+>     outcome.
+>
+>   Nothing can leave the grid on a disabled "Loading…".
+> - **The in-flight release does nothing on mount.** It acts only on a
+>   change of the outcome counter. Under React's development
+>   double-mount, it would otherwise release the flag of a load still
+>   in flight, and a second read would start. Production is unaffected,
+>   but the rule is the same everywhere.
 >
 > Also recorded, as built and accepted:
 > - With cards held, a failed load the person asked for shows "Couldn't

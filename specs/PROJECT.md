@@ -730,7 +730,9 @@ and the organizer's laptop is busy running the TV.
   person refreshes (Feature 010 US-46; P10 confirmed 2026-12-01). That
   includes status lines: a "Refreshing…" or "Couldn't refresh" message
   must never push the list down.
-  *Extended 2026-12-03 (Feature 012; specced, not built).* There are now
+  *Extended 2026-12-03 (Feature 012).* The refresh rule and the empty
+  grid's top-up are built in its Merge A; the now row is Merge B, not
+  yet built. There are now
   three ways content can change under a tap, each with its own rule:
   - **Content that changes by itself** (the "On the TV now" row) keeps
     each item in its own place while it is shown, and is the same size
@@ -765,7 +767,8 @@ A new check that needs real data should follow the same rule:
 synthetic data, a store of its own, and no path to the live project.
 Never point a check at production to save setting one up.
 
-*Added 2026-12-03 (Feature 012 §7; specced, not built).* Two things
+*Added 2026-12-03 (Feature 012 §7).* The realtime fake is built in
+Merge A; the policy cases come with Merge B. Two things
 reach further without breaking that rule.
 - **`test:layout` gains a realtime fake** on the socket itself
   (`test/layout/realtime.ts`). It is **silent by default**, so no
