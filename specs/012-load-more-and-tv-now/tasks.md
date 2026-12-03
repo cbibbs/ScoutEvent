@@ -840,13 +840,34 @@ Each row is written first and seen failing against today's code.
            found).
       - **Phase 3's own breakages** (T3.6), and T5.6b item 2's, are
         recorded under their tasks.
-- [ ] T5.2 **Cold review** by the `reviewer` agent of Merge A's diff,
+- [x] T5.2 **Cold review** by the `reviewer` agent of Merge A's diff,
       against US-54, US-55, US-58 and US-59's first two bullets and
       design §2, §3, §5 and §7a-§7e. Brief it with the spec and the
       diff, **not** the implementer's account (`CLAUDE.md`). Ask it to
       re-run the Phase 2 breakages itself. Record each round's findings
       and fixes here.
-- [ ] T5.3 **Deploy Merge A.**
+      **Round 1, 2026-12-03 (`377859f..07229ab`): Go.** Four low findings,
+      fixed before merging as T3.8:
+      - the desktop gate used `px` where Tailwind's `lg` is `rem`;
+      - "landing in an empty grid" was judged at the load's start;
+      - one row force-clicked a disabled button;
+      - nothing released the flag on a throw.
+
+      It also raised a development-only StrictMode double read. Every
+      Phase 2 breakage, plus T3.6's and T3.7's, was re-run by the
+      reviewer and failed as recorded.
+
+      **Round 2, 2026-12-03 (`07229ab..5a7ab39`): Go.** Each fix was
+      re-run against a breakage. The StrictMode double read was confirmed
+      gone under `next dev` (2 list reads before, 1 after). Residuals,
+      none blocking, are in T5.4.
+      Counts at `5a7ab39`:
+      - lint clean;
+      - build with no `/fixtures` route;
+      - `npm test` 308;
+      - `test:db` 115;
+      - `test:layout` 572 passed, 233 skipped, 0 failed (805 rows).
+- [x] T5.3 **Deploy Merge A.**
       - Push to `main`, confirm a Production deployment reached a
         terminal state, and confirm the live site serves it (`PROJECT.md`,
         deploy order). There is no migration.
@@ -855,6 +876,27 @@ Each row is written first and seen failing against today's code.
       - Record the live commit here. Feature 009's four boxes were
         already ticked at T2.5, after T5.2's Go, because the code they
         cover was live before this feature.
+      **Live 2026-12-03 as `5a7ab39`.** `main` was fast-forwarded from
+      `377859f`. The Production deployment reached `success`, the site
+      answers 200, and `/fixtures/realtime` is a 404 in production. No
+      migration was involved.
+- [ ] T5.4 **Residuals from T5.2 round 2** (none blocks). Carry them in
+      Merge B, which touches `PhotoManager.tsx` again.
+      1. **A few-millisecond window in "judged at landing".**
+         `heldCountRef` is written in a passive effect. A realtime
+         removal committed in the same tick as the response is invisible
+         to it, so cards can land without the 400 ms settle (1 run in
+         30, forced). Decide the settle gate in the release effect
+         instead: it runs in the commit that shows the merged page, and
+         at that point "every held card is from this landing" means the
+         page landed in an empty grid. That needs a ref write only.
+         Add a row if the harness can force the tick.
+      2. **Informational, not new:** postgrest-js sets no timeout on
+         reads, so a request that never settles keeps "Loading…" until
+         the browser gives up. This is true of every read in the app;
+         planner to decide whether any read needs an abort.
+      3. **Nit:** `useMinWidth.ts`'s doc comment still says "`px` CSS
+         pixels"; the parameter is a CSS length.
 
 ## Phase 6 — Who may send and who may receive (US-57; design §4b, §7f)
 

@@ -133,7 +133,7 @@ Deployable on its own. Nothing here depends on Phases 2-5.
       somebody else decided first. Covers approve, reject, restore, and
       "add to slideshow" (which carries `status = 'approved'`). Delete
       carries no precondition, by design. Design §6.
-- [ ] T1.3 **Bulk actions report partial application** — "approved 11;
+- [x] T1.3 **Bulk actions report partial application** — "approved 11;
       2 had already been decided by someone else" — from the row count
       returned by the filtered update, not from the size of the
       selection. Design §6 (US-36, third clause).
@@ -148,6 +148,9 @@ Deployable on its own. Nothing here depends on Phases 2-5.
       instead of `r.applied.length`) failed both rows on all four runs:
       "Approved 2; 1 had already been decided by someone else." and
       "Nothing was approved; all 3 had ..." were not found. Restored.
+      **Ticked 2026-12-03:** Feature 012 T5.2 returned Go (round 2), and
+      the row is live with Merge A (`5a7ab39`); the reviewer re-ran the
+      breakage and saw it fail for the stated reason.
 - [x] T1.4 **Review queue tells the reviewer and moves on**: on a
       refused write, show "already decided by someone else" (with what
       it was decided as, read back from the row) before advancing, and
@@ -156,7 +159,7 @@ Deployable on its own. Nothing here depends on Phases 2-5.
       `.range(items.length, …)`: order by `(created_at, id)`, fetch
       rows strictly after the last one held. Design §7a (US-37, first
       clause).
-- [ ] T1.6 **Keyset paging for Needs Review's "Load more"**
+- [x] T1.6 **Keyset paging for Needs Review's "Load more"**
       (`PhotoManager.tsx:272`) — same defect, same fix. Design §7a.
       **Closed by Feature 012 T2.2**, ticked as T1.3 above. The code is
       already live (`loadMorePending`); the row is what was missing.
@@ -167,7 +170,10 @@ Deployable on its own. Nothing here depends on Phases 2-5.
       paging, `.range(items.length, …)` over `status = pending`) failed
       both at `getByAltText('Guest 8')`: expected 1, received 0.
       Restored.
-- [ ] T1.7 **Session horizon replaces `sessionTotal`**: capture the
+      **Ticked 2026-12-03:** Feature 012 T5.2 returned Go (round 2), and
+      the row is live with Merge A (`5a7ab39`); the reviewer re-ran the
+      breakage and saw it fail for the stated reason.
+- [x] T1.7 **Session horizon replaces `sessionTotal`**: capture the
       `(created_at, id)` of the newest pending photo when the session
       opens and bound the walk at or before it; drop the
       "stop after N steps" rule. Design §7b. **Amends Feature 004
@@ -180,12 +186,15 @@ Deployable on its own. Nothing here depends on Phases 2-5.
       null` in `ReviewQueue`'s next-page fetch) failed both at the end
       screen's heading: photo 15, uploaded after the horizon, was shown
       instead. Restored.
+      **Ticked 2026-12-03:** Feature 012 T5.2 returned Go (round 2), and
+      the row is live with Merge A (`5a7ab39`); the reviewer re-ran the
+      breakage and saw it fail for the stated reason.
 - [x] T1.8 **Two figures in the progress indicator**: the reviewer's
       own session tally (local) and the number of the batch still
       waiting (server count, refreshed on the existing poll/realtime,
       never incremented from payloads — `specs/PROJECT.md`, Realtime).
       Progress bar tracks the second. Design §7c (US-37).
-- [ ] T1.9 **Completion state** when the batch holds nothing pending:
+- [x] T1.9 **Completion state** when the batch holds nothing pending:
       own tally, a plain statement that others may have decided some of
       it, the count of photos that have arrived since the horizon, and
       a path back through the ones this reviewer skipped. Design §7c.
@@ -197,6 +206,9 @@ Deployable on its own. Nothing here depends on Phases 2-5.
       end screen passes 0 to `arrivalsText`) failed the "arrivals, N" row
       on both: "2 new photos have arrived since you started." not found.
       Restored.
+      **Ticked 2026-12-03:** Feature 012 T5.2 returned Go (round 2), and
+      the row is live with Merge A (`5a7ab39`); the reviewer re-ran the
+      breakage and saw it fail for the stated reason.
 - [x] T1.10 **`ReviewQueue` subscribes to realtime** on
       `event_id=eq.<id>`, dropping decided rows from the batch and
       handling the displayed photo being decided elsewhere. The
