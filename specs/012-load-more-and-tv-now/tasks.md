@@ -62,7 +62,7 @@ overturns one, change the spec before the code:
 
 ## Phase 0 — Before code
 
-- [ ] T0.1 **Put design §8's seven questions to the organizer**: the
+- [x] T0.1 **Put design §8's seven questions to the organizer**: the
       "Confirm" rows P1, P4, P5, P6, P7 and P14, plus §9's cost
       (question 7). Record each answer, with the date, in §8's Status
       column, and the cost answer in §9. Then leave each
@@ -102,6 +102,15 @@ overturns one, change the spec before the code:
         above.
 
       Not code.
+
+      **Answered 2026-12-03: every default stands.** The organizer chose
+      the recommended option for all seven: P1 (arrivals into an empty
+      grid load by themselves), P4 (wording as written), P5 (three
+      slots), P6 (live, with the one-second rule), P7 (empty the row
+      and say so), P14 (the five-minute check in Feature 011's
+      sitting), and question 7 (as designed, about three days). No
+      branch above applies. Recorded in design §8 and §9 and in
+      requirements.md.
 - [ ] T0.2 **Provider documentation for the private channel** (design
       §4b items 1-5). Merge B only, and required before any Phase 6
       code.
@@ -163,6 +172,9 @@ overturns one, change the spec before the code:
       union all
       select '7 Feature 009 was applied as', pg_get_userbyid(p.proowner), 'postgres'
         from pg_proc p where p.oid = 'public.can_moderate_event(uuid)'::regprocedure
+      union all
+      select '8 storage.objects index ' || i.indexname, i.indexdef, '(record: Feature 006 T3.10)'
+        from pg_indexes i where i.schemaname = 'storage' and i.tablename = 'objects'
       order by 1;
       ```
 
@@ -173,10 +185,20 @@ overturns one, change the spec before the code:
         above applies.
       - **Row 6 `false` for row 7's role** (§4b item 6): Phase 6 stops
         and returns to the planner.
+      - **Rows 8** (added 2026-12-03) are not this feature's. They
+        answer Feature 006 T3.10's open question in the same visit to
+        the SQL editor: record them there too. If none is a unique
+        index on `(bucket_id, name)`, that goes to the planner before
+        the originals budget opens.
 - [ ] T0.4 **Record the Phase 0 outcome here** before Phase 3 (Merge A)
       or Phase 6 (Merge B) starts. Say which defaults stand and which
       branches of T0.1 were applied. Say whether T0.2 and T0.3 cleared
       the stop conditions. Not code.
+
+      **Merge A, 2026-12-03: cleared.** Every default stands and no
+      branch of T0.1 was applied, so Phases 1-5 build against the spec
+      as written. T0.2 and T0.3 gate Merge B only; this box is ticked
+      once they are recorded.
 
 ## Phase 1 — The realtime fake (US-59; design §7b)
 

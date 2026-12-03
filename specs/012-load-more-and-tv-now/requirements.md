@@ -66,6 +66,9 @@ not clash with Feature 010's or Feature 011's. Task T0.1 records the
 organizer's answers; a criterion whose default is overturned is
 rewritten before code is built against it.
 
+**Confirmed 2026-12-03 (T0.1): every default stands**, including
+three slots (P5) and a live row (P6). No criterion was rewritten.
+
 ## Terms
 
 - **The grid**: the Needs review section of the event page in the

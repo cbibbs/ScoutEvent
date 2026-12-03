@@ -1038,22 +1038,27 @@ behaviour first seen at the dry run, a week before the freeze.
 "Confirm" rows change what people see, or ask for the organizer's
 time. "Planner's call" rows are recorded and need no answer.
 
+> **Answered 2026-12-03 (T0.1): every default stands.** The organizer
+> chose the recommended option for all seven questions: P1, P4, P5
+> (three slots), P6 (live), P7 (empty and say so), P14 (the
+> five-minute check in Feature 011's sitting), and question 7 below.
+
 | # | Default (recommended) | Main alternative | Why the default | Status |
 |---|---|---|---|---|
-| P1 | **Photos arriving into an empty grid load by themselves**, by the same rule as a drained grid | Only a drained grid tops up; arrivals into an already-empty grid wait for "Load more" | One rule; nothing can move in an empty grid; the reviewer sees new work arrive | **Confirm** |
+| P1 | **Photos arriving into an empty grid load by themselves**, by the same rule as a drained grid | Only a drained grid tops up; arrivals into an already-empty grid wait for "Load more" | One rule; nothing can move in an empty grid; the reviewer sees new work arrive | **Confirmed 2026-12-03** |
 | P2 | Topped-up cards start unselected; "Load more" keeps the selection | — | Nothing from before can come back selected | Planner's call |
 | P3 | Topped-up cards ignore Approve and Reject for 400 ms | No delay | A click aimed at a card just decided elsewhere cannot land on its replacement; the same rule as review | Planner's call |
-| P4 | **The empty grid's wording**: "Loading the next photos…"; "Couldn't load the next photos. Check your connection." with **Try again**; "Checking what's waiting…"; a bar saying "N waiting" | Other wording | Says what is happening, never "nothing waiting" while photos wait | **Confirm** (wording only) |
-| P5 | **Three slots: the photo on the TV now and the two before it. Each photo keeps its slot; a new one replaces the oldest**, and the "Now" badge moves | One "Now" slot | At 5-8 seconds a photo, the photo someone pointed at has often gone from the TV by the time a phone is out; three cover about 15-24 seconds, and nothing slides | **Confirm** |
-| P6 | **The row is live.** A tap acts on the photo under the finger when it came down, once that photo has been in its slot for 1 second | A snapshot taken with the list (load, Refresh, return), never changing by itself | It is what "show what's on the TV now" means; the tap rule keeps a tap on the photo the person aimed at | **Confirm** |
-| P7 | **When the TV isn't reporting** (nothing within 12 s of opening, or 25 s since the last report), the row empties and says "The TV isn't reporting. Use the list below." | Keep the last photos, greyed, "last reported N s ago" | A greyed photo still reads as "on the TV", and may be wrong | **Confirm** |
+| P4 | **The empty grid's wording**: "Loading the next photos…"; "Couldn't load the next photos. Check your connection." with **Try again**; "Checking what's waiting…"; a bar saying "N waiting" | Other wording | Says what is happening, never "nothing waiting" while photos wait | **Confirmed 2026-12-03** (wording as written) |
+| P5 | **Three slots: the photo on the TV now and the two before it. Each photo keeps its slot; a new one replaces the oldest**, and the "Now" badge moves | One "Now" slot | At 5-8 seconds a photo, the photo someone pointed at has often gone from the TV by the time a phone is out; three cover about 15-24 seconds, and nothing slides | **Confirmed 2026-12-03** |
+| P6 | **The row is live.** A tap acts on the photo under the finger when it came down, once that photo has been in its slot for 1 second | A snapshot taken with the list (load, Refresh, return), never changing by itself | It is what "show what's on the TV now" means; the tap rule keeps a tap on the photo the person aimed at | **Confirmed 2026-12-03** |
+| P7 | **When the TV isn't reporting** (nothing within 12 s of opening, or 25 s since the last report), the row empties and says "The TV isn't reporting. Use the list below." | Keep the last photos, greyed, "last reported N s ago" | A greyed photo still reads as "on the TV", and may be wrong | **Confirmed 2026-12-03** |
 | P8 | Several screens: follow the one reporting longest; say how many others are | One slot per screen | The course has one room screen (Q2); the longest-running screen is the one on the wall | Planner's call |
 | P9 | Only a slideshow in the **owner's signed-in browser** reports; co-approvers' and guests' never do | Any member's signed-in slideshow | Follows Feature 011 P2 (confirmed); only the owner can send (§4b) | Planner's call |
 | P10 | Phone layout only; the desktop slideshow section unchanged | Also on desktop | Decision 2 was about phones; desktop already lists every photo | Planner's call |
 | P11 | The phone's TV list ignores taps for 400 ms after a refresh replaces it (Feature 010 T5.5 item 2) | No delay | Feature 010 recommended it | Planner's call |
 | P12 | Feature 009 T1.13 (keyset for Slideshow and Library) deferred to K4 or after the course | Fold it in (about half a day) | A narrow failure, and K4 is about to change those queries (§6) | Planner's call |
 | P13 | The component tests use the Playwright fixture harness, not jsdom | jsdom under Vitest | No second harness; real layout, images, clock and realtime client (§7a) | Planner's call |
-| P14 | **One five-minute owner check after deploy**, with Feature 011's T4.3, including the negative check | Automated checks only. The provider's behaviour is first seen at the dry run, where §7g runs before staff use the row. Until then, about a week, the row is live with its safety resting on the documentation (§4b item 3) and the local cases (§7f) | The only check of the provider's enforcement, which the now row's safety rests on | **Confirm** |
+| P14 | **One five-minute owner check after deploy**, with Feature 011's T4.3, including the negative check | Automated checks only. The provider's behaviour is first seen at the dry run, where §7g runs before staff use the row. Until then, about a week, the row is live with its safety resting on the documentation (§4b item 3) and the local cases (§7f) | The only check of the provider's enforcement, which the now row's safety rests on | **Confirmed 2026-12-03** |
 
 **Put to the organizer in plain words:**
 
@@ -1116,6 +1121,11 @@ organizer accepted**. Its smallest honest form is about 2.5 days (cut
 items 1 and 2 below). This is put to the organizer at T0.1 with §8's
 questions, not left for the checkpoint, because it is their acceptance
 that it exceeds.
+
+> **Answered 2026-12-03 (T0.1): as designed.** The organizer accepted
+> Merge B at about three days, with three slots, rather than the
+> smallest form. Cuts 1 and 2 are not applied; they stay listed below
+> for the 01-08 checkpoint.
 
 **What it displaces.** Feature 008 §15g, as amended 2026-12-01, was
 already over capacity by 0.8-1.5 lane-weeks with C25 at 0.5-1, and the
