@@ -241,14 +241,16 @@ test.describe("top-up: what the empty grid says and the bar (US-54, US-55)", () 
     await expect(nothingWaiting(page)).toBeVisible();
   });
 
-  test("a click, the poll and the top-up together: exactly one list read", async ({ page, net }) => {
+  test("while the top-up's read is held the button is disabled and the poll starts no second read: exactly one list read", async ({ page, net }) => {
     await page.clock.install();
     const release = net.holdListReads();
     await openManage(page, net, "drained");
     await expect.poll(() => pendingListReads(net).length).toBe(1);
-    // The poll's count lands and the person clicks, while the top-up's read is held.
+    // The poll's count lands while the top-up's read is held. The button is
+    // disabled, so the person cannot start a second load by clicking (the
+    // loader's own guard is the backstop and is not reached from here).
     await page.clock.fastForward(31_000);
-    await nr(page).getByRole("button", { name: "Loading…" }).click({ force: true, timeout: 1000 }).catch(() => undefined);
+    await expect(nr(page).getByRole("button", { name: "Loading…" })).toBeDisabled();
     await page.waitForTimeout(300);
     expect(pendingListReads(net), "still the one read").toHaveLength(1);
     release();
@@ -420,5 +422,50 @@ test.describe("T3.7: a load that completes without error clears 'failed'", () =>
     await page.waitForTimeout(300);
     await expect(nr(page).getByText("Couldn't load more. Try again.")).toHaveCount(0);
     await expect(approveButtons(page)).toHaveCount(8);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// T3.8: Merge A's cold review, round 1.
+
+test.describe("T3.8: the gate is lg in rem, and landing is judged at landing", () => {
+  test("a 12 px default font and a 900 px window: lg applies, and a drained grid tops up", async ({ page, net }) => {
+    test.skip(test.info().project.name !== "desktop-1280");
+    await page.setViewportSize({ width: 900, height: 800 });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Page.enable");
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: 12, fixed: 12 } });
+    await openManage(page, net, "drained");
+    // At 12 px, 64rem is 768 px, so the 900 px window is wide: the grid shows.
+    expect(await page.evaluate(() => matchMedia("(min-width: 64rem)").matches)).toBe(true);
+    expect(await page.evaluate(() => matchMedia("(min-width: 1024px)").matches)).toBe(false);
+    await expect(cards(page)).toHaveCount(5);
+    await expect(nr(page).getByText("Loading the next photos…")).toHaveCount(0);
+  });
+
+  test("a Load 8 more that realtime empties the grid under lands as a top-up: Approve 100 ms after landing sends nothing (P3)", async ({ page, net }) => {
+    desktopOnly();
+    net.realtime.answer();
+    await openManage(page, net, "busy");
+    await expect(approveButtons(page)).toHaveCount(8);
+    await expect.poll(() => joinedPhotos(net)).toBe(1);
+    const release = net.holdListReads();
+    await nr(page).getByRole("button", { name: "Load 8 more" }).click();
+    await expect.poll(() => pendingListReads(net).length).toBe(1);
+    // Others decide every card held while the page is on its way: the grid is
+    // empty by the time the response is applied.
+    for (const p of manageScenario("busy").needsReview.items) {
+      net.realtime.pushChange("UPDATE", { ...p, status: "approved", in_slideshow: true });
+    }
+    await expect(approveButtons(page)).toHaveCount(0);
+    release();
+    await expect(guest(page, 8)).toBeVisible();
+    await page.waitForTimeout(100);
+    await approveButtons(page).first().click();
+    await page.waitForTimeout(150);
+    expect(net.patches(), "nothing is decided 100 ms into the landed card's life").toHaveLength(0);
+    await page.waitForTimeout(300);
+    await approveButtons(page).first().click();
+    await expect.poll(() => net.patches().length).toBe(1);
   });
 });

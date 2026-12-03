@@ -5,7 +5,10 @@ import type { Photo } from "@/lib/supabase/types";
 
 /**
  * How the last Needs review load ended, when it failed or came back empty, and
- * the count generation it happened at (§2b). A load that brings rows clears it.
+ * the count generation it happened at (§2b). Any load that completes without
+ * error clears a recorded `failed`; `empty` is recorded only for a first page
+ * that came back with nothing (design §2f, settled 2026-12-03). A load whose
+ * rows were all decided during it records nothing.
  */
 export type LoadOutcome = { outcome: "failed" | "empty"; gen: number } | null;
 
@@ -16,7 +19,7 @@ export type NeedsReviewInput = {
   count: number | null;
   /** Count generation (§2a, item 5): bumped each time a server count arrives. */
   gen: number;
-  /** The last load's outcome, if it failed or was empty. */
+  /** The last load's outcome, if it failed or was empty (see LoadOutcome). */
   last: LoadOutcome;
   /** A load the person asked for is in flight (state, §2b); a top-up's is derived. */
   loading: boolean;

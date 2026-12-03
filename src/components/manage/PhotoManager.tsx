@@ -52,7 +52,7 @@ import {
   type SectionState,
 } from "./sections";
 import { phoneOrder } from "./phoneOrder";
-import { useMinWidth } from "./useMinWidth";
+import { LG_MIN_WIDTH, useMinWidth } from "./useMinWidth";
 import {
   canAct,
   canRefresh,
@@ -132,7 +132,7 @@ export function PhotoManager({
   // how the last load ended is `lastLoad`, recorded with the count generation
   // it happened at. `genRef` mirrors `gen` for the load's continuation, which
   // must read the generation current when the response lands.
-  const desktop = useMinWidth(1024);
+  const desktop = useMinWidth(LG_MIN_WIDTH);
   const [lastLoad, setLastLoad] = useState<LoadOutcome>(null);
   const [gen, setGen] = useState(0);
   const genRef = useRef(0);
@@ -376,6 +376,13 @@ export function PhotoManager({
 
   }, [eventId, filters, supabase]);
 
+  // How many cards the grid holds as of the last commit, for a load's
+  // continuation to judge what it lands in.
+  const heldCountRef = useRef(initialNeedsReview.items.length);
+  useEffect(() => {
+    heldCountRef.current = needsReview.items.length;
+  }, [needsReview.items.length]);
+
   // The one Needs review loader (design §2b). `held` is what the grid holds: with
   // nothing held it reads the first page, otherwise the page after the last
   // card. A second start while one is in flight returns at once. It sets no
@@ -386,55 +393,66 @@ export function PhotoManager({
       loadInFlightRef.current = true;
       const decided = new Set<string>();
       decidedDuringRef.current = decided;
-      // Keyset, not offset: rows other reviewers decide leave this filter, and
-      // an offset would step over still-pending rows (Feature 009 design §7a).
-      const r = await loadMorePending(supabase, eventId, held, NEEDS_REVIEW_PAGE_SIZE);
-      decidedDuringRef.current = null;
-      const at = performance.now();
-      const atGen = genRef.current;
-      // A page landing in an empty grid is a top-up landing, whatever started it
-      // (design §2f, settled 2026-12-03).
-      const firstPage = held.length === 0;
-      // A load that completes without error clears a recorded failure.
-      const clearFailed = (prev: LoadOutcome): LoadOutcome => (prev?.outcome === "failed" ? null : prev);
-      if (!r.ok) {
-        setLastLoad({ outcome: "failed", gen: atGen });
-      } else if (r.rows.length === 0) {
-        // Nothing waiting as of this read, so the count is stale: ask again now.
-        // Only a first page that comes back with nothing is recorded as empty.
-        if (firstPage) setLastLoad({ outcome: "empty", gen: atGen });
-        else setLastLoad(clearFailed);
-        void refreshCounts();
-      } else {
-        const rows = dropDecidedDuring(r.rows, decided);
-        // Rows that were all decided during the load record nothing, so a
-        // top-up reads again at once (each repeat needs a fresh decision).
-        if (rows.length > 0) {
-          // Append only the new rows to the *current* state: realtime may have
-          // removed held rows while the request was in flight.
-          setNeedsReview((prev) => ({ ...prev, items: mergeLoaded(prev.items, rows) }));
-          setLastLoad(null);
-          if (firstPage) {
-            // Cards landing in an empty grid arrive unselected, and ignore
-            // decisions briefly (P2, P3).
-            setNeedsReviewSelected(new Set());
-            landedRef.current = { ids: new Set(rows.map((p) => p.id)), at };
-          }
-          // With the count unknown the heading would read "· 0" beside cards.
-          if (!pendingCountKnownRef.current) void refreshCounts();
+      try {
+        // Keyset, not offset: rows other reviewers decide leave this filter, and
+        // an offset would step over still-pending rows (Feature 009 design §7a).
+        const r = await loadMorePending(supabase, eventId, held, NEEDS_REVIEW_PAGE_SIZE);
+        decidedDuringRef.current = null;
+        const at = performance.now();
+        const atGen = genRef.current;
+        // Where the read started is decided when it starts: with nothing held it
+        // is the first page. Whether the page is a top-up landing is judged now,
+        // when it lands: the grid may have been emptied while the request was in
+        // flight (design §2f, amended 2026-12-03).
+        const firstPage = held.length === 0;
+        const landsInEmptyGrid = heldCountRef.current === 0;
+        // A load that completes without error clears a recorded failure.
+        const clearFailed = (prev: LoadOutcome): LoadOutcome => (prev?.outcome === "failed" ? null : prev);
+        if (!r.ok) {
+          setLastLoad({ outcome: "failed", gen: atGen });
+        } else if (r.rows.length === 0) {
+          // Nothing waiting as of this read, so the count is stale: ask again now.
+          // Only a first page that comes back with nothing is recorded as empty.
+          if (firstPage) setLastLoad({ outcome: "empty", gen: atGen });
+          else setLastLoad(clearFailed);
+          void refreshCounts();
         } else {
-          setLastLoad(clearFailed);
+          const rows = dropDecidedDuring(r.rows, decided);
+          // Rows that were all decided during the load record nothing, so a
+          // top-up reads again at once (each repeat needs a fresh decision).
+          if (rows.length > 0) {
+            // Append only the new rows to the *current* state: realtime may have
+            // removed held rows while the request was in flight.
+            setNeedsReview((prev) => ({ ...prev, items: mergeLoaded(prev.items, rows) }));
+            setLastLoad(null);
+            if (landsInEmptyGrid) {
+              // Cards landing in an empty grid arrive unselected, and ignore
+              // decisions briefly (P2, P3).
+              setNeedsReviewSelected(new Set());
+              landedRef.current = { ids: new Set(rows.map((p) => p.id)), at };
+            }
+            // With the count unknown the heading would read "· 0" beside cards.
+            if (!pendingCountKnownRef.current) void refreshCounts();
+          } else {
+            setLastLoad(clearFailed);
+          }
         }
+      } catch {
+        // Whatever throws is a failed load: nothing can leave the grid on a
+        // disabled "Loading…".
+        setLastLoad({ outcome: "failed", gen: genRef.current });
+      } finally {
+        decidedDuringRef.current = null;
+        setLoadingMore((prev) => {
+          if (!prev.has("needsReview")) return prev;
+          const next = new Set(prev);
+          next.delete("needsReview");
+          return next;
+        });
+        // The end of a load is a render the top-up effect can start the next one
+        // from, and the commit in which the in-flight flag is released.
+        setLoadEpoch((n) => n + 1);
       }
-      setLoadingMore((prev) => {
-        if (!prev.has("needsReview")) return prev;
-        const next = new Set(prev);
-        next.delete("needsReview");
-        return next;
-      });
-      // The end of a load is a render the top-up effect can start the next one
-      // from, and the commit in which the in-flight flag is released.
-      setLoadEpoch((n) => n + 1);
     },
     [eventId, supabase, refreshCounts],
   );
@@ -446,7 +464,13 @@ export function PhotoManager({
     void loadNeedsReviewPage(needsReview.items);
   }
 
+  // Releases the in-flight flag, only on a change of the outcome counter: on
+  // mount (and under React's development double-mount) it must not release the
+  // flag of a load still in flight.
+  const releasedEpochRef = useRef(0);
   useEffect(() => {
+    if (releasedEpochRef.current === loadEpoch) return;
+    releasedEpochRef.current = loadEpoch;
     loadInFlightRef.current = false;
   }, [loadEpoch]);
 

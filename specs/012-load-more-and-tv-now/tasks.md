@@ -661,7 +661,7 @@ that survives its breakage is not accepted.** The rows go in
       land with the count unknown; every error-free load clears `failed`.
       10 re-runs not repeated; the whole suite ran clean.
 
-- [ ] T3.8 **Merge A's cold review, round 1 (Go, 2026-12-03)** fixed
+- [x] T3.8 **Merge A's cold review, round 1 (Go, 2026-12-03)** fixed
       before merging (design §2e's and §2f's boxes "from Merge A's cold
       review"). Test-first where the harness can show it.
       1. **The desktop gate is Tailwind's `lg`.**
@@ -693,6 +693,44 @@ that survives its breakage is not accepted.** The rows go in
          says "A load that brings rows clears it"; T3.7 item 3
          superseded that for `failed`.
       Then re-run T5.1 in full and update its counts.
+
+      **Done 2026-12-03.**
+      1. `useMinWidth(minWidth)` takes a CSS length; `LG_MIN_WIDTH =
+         "64rem"` is exported from `useMinWidth.ts` and `PhotoManager`
+         passes it. Unit test `useMinWidth.test.ts` (2 cases) reads
+         `--breakpoint-lg` from the installed theme and any override in
+         `globals.css`; red first ("1024px" against "64rem"). **The
+         harness can set the font:** CDP `Page.setFontSizes` works, and
+         the row ("a 12 px default font and a 900 px window") first
+         asserts `matchMedia("(min-width: 64rem)")` is true and the 1024px
+         query false, then that a drained grid fills. Red first: 0 cards
+         where 5 were expected. (desktop-1280 only.)
+      2. Row "a Load 8 more that realtime empties the grid under lands as a
+         top-up": red first (one PATCH 100 ms after landing). The loader
+         judges the landing by `heldCountRef`, the grid's size at the last
+         commit; the read's start point is still decided at start.
+         **Not observable:** that the *raw selection* is cleared. The
+         read starts after the last held card, so no previously selected
+         id can come back, and the derived selection is empty either way.
+         The clear is in the same branch as the settle interval, which the
+         row does show.
+      3. The row is renamed ("while the top-up's read is held the button
+         is disabled and the poll starts no second read: exactly one list
+         read") and asserts the button is disabled instead of force-
+         clicking it.
+      4. `try`/`catch`/`finally` in the loader: a throw records `failed` at
+         the current generation; the decided-during set closes, `loadingMore`
+         clears and the epoch bumps in `finally`. **No row:** supabase-js
+         turns every network failure into an `error` result (postgrest-js
+         catches the fetch), so the harness cannot make the loader throw.
+      5. The release effect compares the epoch with the last one it
+         released (`releasedEpochRef`) and does nothing on mount. No row.
+      6. `topUp.ts`'s `LoadOutcome` comment now describes T3.7's rule.
+      **T5.1 re-run:** lint clean; build clean, no `/fixtures` route;
+      `npm test` 308 passed (20 files); `test:db` 115; `test:layout` **572
+      passed, 233 skipped, 0 failed, 0 flaky** (805 rows): phone-360 123 /
+      38, phone-390 128 / 33, landscape 123 / 38, desktop-1024 94 / 67,
+      desktop-1280 104 / 57.
 
 ## Phase 4 — Feature 010's three follow-ups (US-58; design §5)
 
