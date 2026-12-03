@@ -544,6 +544,54 @@ design §8). If T0.1 overturns one, change the spec before the code.
       that scrolled sideways, hid a button or was hard to tap, with the
       phone model. A message, not code.
 
+- [ ] T5.6 **Settings' Save shows whether there is anything to save**
+      (organizer feedback, 2026-12-03, from the live check on a phone).
+      **The problem:** "Save settings" is a plain outline button, enabled
+      at all times, so nothing says whether changes are waiting.
+      **Decided (planner role, from the organizer's request):**
+      - **No changes:** the button is **disabled**, with a quiet "No
+        changes" note beside it.
+      - **Unsaved changes:** the button becomes the **primary
+        (filled) style**, labelled "Save changes", with "Unsaved
+        changes" beside it (`role="status"`). Reverting every edit
+        returns it to the no-changes state.
+      - **Saving:** disabled, labelled "Saving…".
+      - **Saved:** the baseline becomes the saved values, the button
+        returns to disabled, and "Saved" shows until the next edit.
+      - **Failed:** the edits stay, the button stays enabled, and the
+        error shows.
+      - **On a phone,** collapsing the Settings disclosure with unsaved
+        changes shows "Unsaved" in its header, so the edits are never
+        hidden.
+      - Every width; desktop gets the same states.
+
+      **Rules for the build:**
+      - "Changed" compares each field **as it would be saved** against
+        the last-saved values, so a field edited and then put back is
+        not a change. Put that comparison in a pure helper (e.g.
+        `settingsDirty(baseline, current)`), computed in render from
+        state, with no effect and no ref.
+      - **Feature 006's quality control** (radio rows,
+        `prefetch={false}` link, `min-h-11`) and the 44 px targets stay
+        exactly as they are.
+
+      *Rejected:*
+      - **A leave-page warning (`beforeunload`).** Client navigation
+        doesn't trigger it, and the header marker covers the collapse
+        case.
+      - **Auto-save,** because a half-typed upload window or photo limit
+        would be saved mid-edit.
+
+      **Tests first:**
+      - Unit tests for the helper, covering every field, put-back edits,
+        and the unknown `photo_quality` / `photo_limit` cases.
+      - Layout rows on the manage fixture at phone and desktop widths:
+        - disabled when pristine;
+        - enabled, primary and "Unsaved changes" after an edit;
+        - disabled again after the edit is reverted;
+        - "Saved" and disabled after a save;
+        - "Unsaved" in the collapsed header on phones.
+
 ## Handed on, not done here
 
 - **C25** (design §9): phone paging of Needs review if P9 is overturned;
