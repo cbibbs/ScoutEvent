@@ -18,9 +18,16 @@ import {
   type BulkAction,
   type PhotoAction,
 } from "@/lib/review/actions";
+import { DECISION_DWELL_MS } from "@/lib/review/decisionRule";
 import { loadMorePending, mergeLoaded } from "@/lib/review/keyset";
 import { elsewhereMessage } from "@/lib/review/session";
 import { fetchSlideshowRecent } from "@/lib/review/slideshowRecent";
+import {
+  dropDecidedDuring,
+  needsReviewView,
+  shouldTopUp,
+  type LoadOutcome,
+} from "@/lib/review/topUp";
 import {
   COUNT_REFRESH_DEBOUNCE_MS,
   LIBRARY_PAGE_SIZE,
@@ -45,6 +52,7 @@ import {
   type SectionState,
 } from "./sections";
 import { phoneOrder } from "./phoneOrder";
+import { useMinWidth } from "./useMinWidth";
 import {
   canAct,
   canRefresh,
@@ -117,6 +125,27 @@ export function PhotoManager({
   // someone else got there first (Feature 009 design §6).
   const [decisionNotice, setDecisionNotice] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState<Set<string>>(new Set());
+
+  // Needs review top-up (Feature 012 design §2). One loader serves the person's
+  // click and the top-up. A ref marks a load in flight; the ids decided while it
+  // runs are collected in `decidedDuringRef` (null when no load is running);
+  // how the last load ended is `lastLoad`, recorded with the count generation
+  // it happened at. `genRef` mirrors `gen` for the load's continuation, which
+  // must read the generation current when the response lands.
+  const desktop = useMinWidth(1024);
+  const [lastLoad, setLastLoad] = useState<LoadOutcome>(null);
+  const [gen, setGen] = useState(0);
+  const genRef = useRef(0);
+  const loadInFlightRef = useRef(false);
+  // Bumped when a load's outcome has been applied to state. The in-flight flag is
+  // released by an effect keyed on it, in the commit that shows the outcome, so
+  // that a passive effect left over from an earlier render can never see "no load
+  // in flight" together with the grid as it was before the load landed.
+  const [loadEpoch, setLoadEpoch] = useState(0);
+  const decidedDuringRef = useRef<Set<string> | null>(null);
+  // The cards the last top-up put on screen, and when (performance.now()):
+  // they ignore Approve and Reject for DECISION_DWELL_MS (P3).
+  const landedRef = useRef<{ ids: ReadonlySet<string>; at: number } | null>(null);
 
   // The phone's "On the TV" list (Feature 010 §4c). Its own state, in
   // newest-first order, because a tile is never moved or removed under a
@@ -195,6 +224,10 @@ export function PhotoManager({
     if (typeof nrCount === "number") {
       setNeedsReview((prev) => ({ ...prev, count: nrCount }));
       setPendingCountKnown(true);
+      // A new generation: a load that failed or came back empty may be tried
+      // again (design §2a, item 5).
+      genRef.current += 1;
+      setGen(genRef.current);
     }
     if (typeof slCount === "number")
       setSlideshow((prev) => ({ ...prev, count: slCount }));
@@ -227,6 +260,10 @@ export function PhotoManager({
 
   const reconcileAfterPatch = useCallback(
     (rows: Photo[]) => {
+      // A row that is no longer pending, held or not, is not to be shown by a
+      // Needs review load that is in flight (design §2b).
+      const decided = decidedDuringRef.current;
+      if (decided) for (const row of rows) if (!matchesNeedsReview(row)) decided.add(row.id);
       setNeedsReview((prev) => reconcileSection(prev, rows, matchesNeedsReview));
       setSlideshow((prev) => reconcileSection(prev, rows, matchesSlideshow));
       setLibrary((prev) =>
@@ -242,6 +279,8 @@ export function PhotoManager({
 
   const reconcileAfterDelete = useCallback(
     (ids: Set<string>) => {
+      const decided = decidedDuringRef.current;
+      if (decided) for (const id of ids) decided.add(id);
       setNeedsReview((prev) => removeIdsFromSection(prev, ids));
       setSlideshow((prev) => removeIdsFromSection(prev, ids));
       setLibrary((prev) => removeIdsFromSection(prev, ids));
@@ -330,27 +369,97 @@ export function PhotoManager({
 
   }, [eventId, filters, supabase]);
 
-  async function loadMoreNeedsReview() {
+  // The one Needs review loader (design §2b). `held` is what the grid holds: with
+  // nothing held it reads the first page, otherwise the page after the last
+  // card. A second start while one is in flight returns at once. It sets no
+  // state before its first await, so the top-up effect may call it.
+  const loadNeedsReviewPage = useCallback(
+    async (held: Photo[], topUp: boolean) => {
+      if (loadInFlightRef.current) return;
+      loadInFlightRef.current = true;
+      const decided = new Set<string>();
+      decidedDuringRef.current = decided;
+      // Keyset, not offset: rows other reviewers decide leave this filter, and
+      // an offset would step over still-pending rows (Feature 009 design §7a).
+      const r = await loadMorePending(supabase, eventId, held, NEEDS_REVIEW_PAGE_SIZE);
+      decidedDuringRef.current = null;
+      const at = performance.now();
+      const atGen = genRef.current;
+      if (!r.ok) {
+        setLastLoad({ outcome: "failed", gen: atGen });
+      } else if (r.rows.length === 0) {
+        // Nothing waiting as of this read, so the count is stale: ask again now.
+        setLastLoad({ outcome: "empty", gen: atGen });
+        void refreshCounts();
+      } else {
+        const rows = dropDecidedDuring(r.rows, decided);
+        // Rows that were all decided during the load record nothing, so a
+        // top-up reads again at once (each repeat needs a fresh decision).
+        if (rows.length > 0) {
+          // Append only the new rows to the *current* state: realtime may have
+          // removed held rows while the request was in flight.
+          setNeedsReview((prev) => ({ ...prev, items: mergeLoaded(prev.items, rows) }));
+          setLastLoad(null);
+          if (topUp) {
+            // Topped-up cards arrive unselected, and ignore decisions briefly (P2, P3).
+            setNeedsReviewSelected(new Set());
+            landedRef.current = { ids: new Set(rows.map((p) => p.id)), at };
+          }
+        }
+      }
+      setLoadingMore((prev) => {
+        if (!prev.has("needsReview")) return prev;
+        const next = new Set(prev);
+        next.delete("needsReview");
+        return next;
+      });
+      // The end of a load is a render the top-up effect can start the next one
+      // from, and the commit in which the in-flight flag is released.
+      setLoadEpoch((n) => n + 1);
+    },
+    [eventId, supabase, refreshCounts],
+  );
+
+  // The person's click. Its loading state is set here, in the handler.
+  function loadMoreNeedsReview() {
+    if (loadInFlightRef.current) return;
     setLoadingMore((prev) => new Set(prev).add("needsReview"));
-    // Keyset, not offset: rows other reviewers decide leave this filter, and
-    // an offset would step over still-pending rows (design §7a).
-    const r = await loadMorePending(
-      supabase,
-      eventId,
-      needsReview.items,
-      NEEDS_REVIEW_PAGE_SIZE,
-    );
-    if (r.ok) {
-      // Append only the new rows to the *current* state: realtime may have
-      // removed held rows while the request was in flight.
-      setNeedsReview((prev) => ({ ...prev, items: mergeLoaded(prev.items, r.rows) }));
-    }
-    setLoadingMore((prev) => {
-      const next = new Set(prev);
-      next.delete("needsReview");
-      return next;
-    });
+    void loadNeedsReviewPage(needsReview.items, false);
   }
+
+  useEffect(() => {
+    loadInFlightRef.current = false;
+  }, [loadEpoch]);
+
+  // Top-up (design §2a): after every render, start a load when the grid is
+  // empty on the desktop layout and photos are waiting or the count is not
+  // known, nothing is in flight, and no load has failed or come back empty at
+  // this count generation. No dependency array on purpose: the condition mixes
+  // state with the in-flight ref, which must be read here, not in render.
+  useEffect(() => {
+    if (
+      !shouldTopUp({
+        desktop,
+        held: needsReview.items.length,
+        count: pendingCountKnown ? needsReview.count : null,
+        gen,
+        last: lastLoad,
+        loading: loadingMore.has("needsReview"),
+        inFlight: loadInFlightRef.current,
+      })
+    ) {
+      return;
+    }
+    void loadNeedsReviewPage([], true);
+  });
+
+  // A topped-up card ignores Approve and Reject for a short interval after it
+  // lands, with no visual change (design §2d, P3). Called from handlers only.
+  const cardReady = useCallback((id: string): boolean => {
+    const landed = landedRef.current;
+    if (!landed || !landed.ids.has(id)) return true;
+    return performance.now() - landed.at >= DECISION_DWELL_MS;
+  }, []);
 
   async function loadMoreSlideshow() {
     setLoadingMore((prev) => new Set(prev).add("slideshow"));
@@ -562,6 +671,16 @@ export function PhotoManager({
     );
   }
 
+  // What the Needs review section shows (design §2c). The count is "not known"
+  // until a server count has come back, whatever the placeholder holds.
+  const view = needsReviewView({
+    held: needsReview.items.length,
+    count: pendingCountKnown ? needsReview.count : null,
+    gen,
+    last: lastLoad,
+    loading: loadingMore.has("needsReview"),
+  });
+
   return (
     // Below lg the sections are flex items of the page column (so they can be
     // ordered among the page's own blocks); at lg and up, today's column.
@@ -605,7 +724,7 @@ export function PhotoManager({
           </div>
         </div>
 
-        {needsReview.count === 0 && needsReview.items.length === 0 && pendingCountKnown ? (
+        {view.body === "nothing" ? (
           // Below lg this block keeps the 52 px of the Review button, so the
           // tiles below never move when the count crosses zero (T5.5).
           <p className="text-sm text-ink-soft max-lg:flex max-lg:min-h-[52px] max-lg:items-center">Nothing waiting on you.</p>
@@ -628,12 +747,12 @@ export function PhotoManager({
               )}
             </div>
 
-            {needsReview.items.length === 0 ? (
-              <p className="hidden text-sm text-ink-soft lg:block">Nothing waiting on you.</p>
-            ) : (
-              <>
-            {/* Desktop grid */}
+            {/* Desktop: the grid, or what is happening instead of one (design
+                §2c). The bar below follows the same table and shows whenever
+                more photos are waiting than the grid holds, including none. */}
             <div className="hidden lg:block">
+              {view.body === "grid" ? (
+                <>
               {needsReviewSelected.size > 0 && (
                 <div className="bulkbar mb-4">
                   <span className="text-[13.5px] font-bold">
@@ -705,14 +824,18 @@ export function PhotoManager({
                       <div className="flex gap-2">
                         <button
                           disabled={busyIds.has(photo.id)}
-                          onClick={() => approve(photo)}
+                          onClick={() => {
+                            if (cardReady(photo.id)) void approve(photo);
+                          }}
                           className="btn btn-secondary btn-sm flex-1"
                         >
                           Approve
                         </button>
                         <button
                           disabled={busyIds.has(photo.id)}
-                          onClick={() => reject(photo)}
+                          onClick={() => {
+                            if (cardReady(photo.id)) void reject(photo);
+                          }}
                           className="btn btn-outline btn-sm flex-1"
                         >
                           Reject
@@ -723,23 +846,51 @@ export function PhotoManager({
                 ))}
               </div>
 
-              {needsReview.items.length < needsReview.count && (
-                <div className="mt-4 flex items-center justify-between border-t border-border-soft pt-4 text-[13px] text-ink-soft">
-                  <span>
-                    Showing 1–{needsReview.items.length} of {needsReview.count} pending
-                  </span>
+              {view.bar && (
+                <div className="mt-4 flex items-center justify-between gap-3 border-t border-border-soft pt-4 text-[13px] text-ink-soft">
+                  {view.bar.failed ? (
+                    <span className="font-semibold text-warn">Couldn&apos;t load more. Try again.</span>
+                  ) : (
+                    <span>
+                      Showing 1–{view.bar.held} of {view.bar.count} pending
+                    </span>
+                  )}
                   <button
                     className="btn btn-outline btn-sm"
-                    disabled={loadingMore.has("needsReview")}
+                    disabled={view.bar.loading}
                     onClick={loadMoreNeedsReview}
                   >
-                    {loadingMore.has("needsReview") ? "Loading…" : `Load ${NEEDS_REVIEW_PAGE_SIZE} more`}
+                    {view.bar.loading ? "Loading…" : `Load ${NEEDS_REVIEW_PAGE_SIZE} more`}
                   </button>
                 </div>
               )}
+                </>
+              ) : (
+                <>
+                  <p className="text-sm text-ink-soft">
+                    {view.body === "loading"
+                      ? "Loading the next photos…"
+                      : view.body === "failed"
+                        ? "Couldn't load the next photos. Check your connection."
+                        : "Checking what's waiting…"}
+                  </p>
+                  <div className="mt-4 flex items-center justify-between gap-3 border-t border-border-soft pt-4 text-[13px] text-ink-soft">
+                    <span>{view.waiting === null ? "Photos may be waiting" : `${view.waiting} waiting`}</span>
+                    <button
+                      className="btn btn-outline btn-sm"
+                      disabled={view.body === "loading"}
+                      onClick={loadMoreNeedsReview}
+                    >
+                      {view.body === "loading"
+                        ? "Loading…"
+                        : view.body === "failed"
+                          ? "Try again"
+                          : `Load ${NEEDS_REVIEW_PAGE_SIZE} more`}
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
-              </>
-            )}
           </>
         )}
       </section>

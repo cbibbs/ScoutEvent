@@ -408,7 +408,7 @@ that survives its breakage is not accepted.** The rows go in
 
 ## Phase 3 — Top-up and "Load more" (US-54, US-55; design §2, §3)
 
-- [ ] T3.1 **Skeleton and the whole test file.**
+- [x] T3.1 **Skeleton and the whole test file.**
       - `src/lib/review/topUp.ts` exports design §2f's types and
         functions, every body throwing "not implemented".
       - `src/lib/review/topUp.test.ts` has every case in §7d's first
@@ -427,9 +427,23 @@ that survives its breakage is not accepted.** The rows go in
       - every existing test passes.
 
       Record both counts.
-- [ ] T3.2 **Implement `topUp.ts`** (§2a-§2c, §2f, P4's wording).
+      **Done 2026-12-03.** `src/lib/review/topUp.ts` (skeleton) and
+      `src/lib/review/topUp.test.ts` (33 cases: `shouldTopUp`, including
+      all 32 combinations of §2a's five conditions in one loop;
+      `needsReviewView`, every row of §2c, the unknown count, the bar's
+      flags, loading over a recorded outcome, and "never says nothing
+      unless the count is known to be 0"; `dropDecidedDuring`'s three
+      cases plus two). **Counts:** `npm test` with the skeleton: 33 failed
+      (every one "not implemented"), 270 passed (the existing 270), 19
+      files.
+- [x] T3.2 **Implement `topUp.ts`** (§2a-§2c, §2f, P4's wording).
       **Verify:** `npm test` all green and `npm run lint` clean.
-- [ ] T3.3 **Layout rows, written red** (§7e, "Top-up and 'Load more'").
+      **Done 2026-12-03.** `npm test`: 303 passed (19 files); lint clean.
+      Choices where §2 is silent: `bar.failed` for a held grid is a
+      recorded `failed` outcome at any generation (the person's own click
+      failed; only a load that brings rows clears it), while an empty
+      grid's body needs the outcome at the current generation.
+- [x] T3.3 **Layout rows, written red** (§7e, "Top-up and 'Load more'").
       - Put them in `test/layout/topup.spec.ts`, on desktop-1024 and
         desktop-1280.
       - Add the phone and landscape row: the `drained` scenario makes
@@ -442,7 +456,28 @@ that survives its breakage is not accepted.** The rows go in
           row.
         - Expected to pass already: the phone row, which is a
           non-regression baseline.
-- [ ] T3.4 **One loader, and the top-up's effect** (§2a, §2b, §2e). In
+      **Done 2026-12-03.** `test/layout/topup.spec.ts`: 15 rows on
+      desktop-1024 and desktop-1280 and one on the phone projects (the
+      non-regression baseline). **Red against today's code**, run at
+      desktop-1280 and phone-390: all 15 desktop rows failed and the phone
+      row passed, as expected. The failures were the right ones: no
+      "Loading the next photos…" row, cards that never appear
+      ("Guest 13" not found), no "Couldn't load more. Try again.", no list
+      read where one was expected (`Expected: 1, Received: 0`). The
+      1024 project shares the rows and was not run red separately.
+      **Two additions to the harness, not in the spec's list:**
+      `Net.holdCountReads()` (holds only the HEAD count reads, a few
+      lines in `test/layout/net.ts`), which the "Checking what's
+      waiting…" row needs, since a page that comes back empty and the
+      count it then asks for can otherwise not be told apart; and rows use
+      `net.realtime.pushChange` without changing the db for the P2 row and
+      the decided-during row, to model a read taken before the decision.
+      **Process note:** after the red run, two rows (decided-during, P3)
+      lost their first assertion, on the "Loading the next photos…"
+      wording, because §T3.4's verify list says those rows pass at T3.4,
+      before T3.5 writes the wording. The wording stays asserted by the
+      other rows. No assertion about behaviour was loosened.
+- [x] T3.4 **One loader, and the top-up's effect** (§2a, §2b, §2e). In
       `PhotoManager`:
       - **`useMinWidth(1024)`**, a new file
         `src/components/manage/useMinWidth.ts`:
@@ -489,7 +524,30 @@ that survives its breakage is not accepted.** The rows go in
       - every existing row is still green, including the desktop
         `drained`, `unknowncount`, `tvempty` and `tvfail` scenarios,
         which now top up.
-- [ ] T3.5 **What the section shows** (§2c, §3). Render the desktop block
+      **Done 2026-12-03.** `src/components/manage/useMinWidth.ts` and
+      `PhotoManager.tsx`. Staged check: after this task and before T3.5's
+      markup, the loading rows passed (drained by this person, by a bulk
+      action, by others over realtime, arrivals into an empty grid, the P2
+      row, exactly one list read) and the rows about wording still failed,
+      as the task says. Notes on the build:
+      - The effect has **no dependency array**, on purpose (a comment says
+        so): §2a says "after every render", and the condition mixes state
+        with the in-flight ref, which must be read inside the effect.
+      - **A defect found by the repeat runs, and fixed.** With the flag
+        released as soon as the response landed, 2 of ~130 runs made a
+        second list read: a passive effect left over from an earlier
+        render (grid still empty in its closure) ran between the flag's
+        release and the commit showing the loaded cards. The flag is now
+        released by an effect keyed on a `loadEpoch` state that the
+        loader bumps when it has applied its outcome, so it is released in
+        the commit that shows the outcome. 10 repeats of `topup.spec.ts`
+        afterwards: 330 passed, none flaky.
+      - A load that lands rows into a grid that was **empty when it
+        started** by the top-up clears the selection and starts the settle
+        interval (T3.6); the person's click is not treated as a top-up, as
+        the task is written (see the report: the spec does not say what a
+        click on "Try again" into an empty grid is).
+- [x] T3.5 **What the section shows** (§2c, §3). Render the desktop block
       from `needsReviewView`.
       - **The bar moves out of the non-empty branch.** It shows
         whenever more photos are waiting than are held, including with
@@ -509,7 +567,13 @@ that survives its breakage is not accepted.** The rows go in
       - "Nothing waiting on you." never shows on an empty grid while
         photos wait or the count is unknown;
       - every existing row is still green.
-- [ ] T3.6 **Selection and the settle interval** (§2d; P2, P3).
+      **Done 2026-12-03.** The desktop block renders from
+      `needsReviewView`; the phone block and its 52 px reserve are
+      untouched. The loading, failed, checking, unknown-count and
+      failed-"Load more" rows now pass at 1024 and 1280. The bar, for a
+      held grid, shows "Couldn't load more. Try again." in place of
+      "Showing 1–H of N pending" while its button stays "Load 8 more".
+- [x] T3.6 **Selection and the settle interval** (§2d; P2, P3).
       - When a top-up lands, clear the raw selection set in the same
         update.
       - Record the landed ids, and `performance.now()` read in the
@@ -524,6 +588,18 @@ that survives its breakage is not accepted.** The rows go in
         and Approve ignored at about 100 ms but taken at about 500 ms,
         with exactly one PATCH;
       - the whole `test:layout` suite is green.
+      **Done 2026-12-03.** The three behaviours were each broken on
+      purpose and the matching row seen failing, then restored (the rows
+      were red before only because there was no top-up at all):
+      - no dwell gate (`cardReady` always true): the P3 row failed with
+        "nothing is decided 100 ms into a topped-up card's life", one PATCH
+        received;
+      - selection not cleared on landing: the P2 row failed, `.pick.on`
+        expected 0, received 2;
+      - no `dropDecidedDuring`: the decided-during row failed (Guest 2
+        was shown).
+      Full `npm run test:layout` after T3.6: 538 passed, 197 skipped
+      (735 rows), no existing row changed.
 
 ## Phase 4 — Feature 010's three follow-ups (US-58; design §5)
 

@@ -113,6 +113,7 @@ export class Net {
   private scriptGate: Promise<void> | null = null;
   private readGate: Promise<void> | null = null;
   private listGate: Promise<void> | null = null;
+  private countGate: Promise<void> | null = null;
   private failListsOn = false;
   private failImagesOn = false;
   /** Makes the next `events` updates fail with a 500. */
@@ -158,6 +159,21 @@ export class Net {
     return () => {
       release();
       this.listGate = null;
+    };
+  }
+
+  /**
+   * Count reads of `photos` (the HEAD requests of the section counts) are held
+   * until the returned function is called. List reads go through, so a test can
+   * let a page load and keep the count it triggers from arriving (Feature 012
+   * T3.3, the empty grid's "Checking what's waiting…").
+   */
+  holdCountReads(): () => void {
+    let release!: () => void;
+    this.countGate = new Promise<void>((res) => (release = res));
+    return () => {
+      release();
+      this.countGate = null;
     };
   }
 
@@ -255,6 +271,7 @@ export class Net {
       const prefer = req.headers()["prefer"] ?? "";
       if (method === "GET" || method === "HEAD") {
         if (this.readGate) await this.readGate;
+        if (method === "HEAD" && this.countGate) await this.countGate;
         if (url.searchParams.has("limit")) {
           if (this.listGate) await this.listGate;
           if (this.failListsOn) {
