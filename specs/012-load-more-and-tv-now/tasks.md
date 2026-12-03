@@ -296,7 +296,7 @@ restores the code. `git diff -- src` must be empty afterwards. **A row
 that survives its breakage is not accepted.** The rows go in
 `test/layout/concurrency.spec.ts`.
 
-- [ ] T2.1 **Bulk decisions refused in part** (Feature 009 T1.3,
+- [x] T2.1 **Bulk decisions refused in part** (Feature 009 T1.3,
       US-36). On desktop-1024 and desktop-1280, scenario `busy`:
       1. Select three cards.
       2. Make one of them `approved` in `net.scenario.db`. The page is
@@ -314,7 +314,16 @@ that survives its breakage is not accepted.** The rows go in
       approved; all 3 had already been decided by someone else."
       **Breakage:** in `bulkPatch`, report the selection size
       (`plan.ids.length`) instead of `r.applied.length`.
-- [ ] T2.2 **"Load more" skips nothing** (Feature 009 T1.6, US-37). On
+
+      **Done 2026-12-03.** Rows in `test/layout/concurrency.spec.ts`
+      ("bulk decisions refused in part (F009 T1.3)"), desktop-1024 and
+      desktop-1280. **Breakage seen failing:** `describeBulk(plan.verb,
+      plan.ids.length, r.alreadyDecided)`. Both rows failed on all four
+      runs, on `expect(getByRole('alert').filter({ hasText: ... })).toBeVisible()`:
+      "Approved 2; 1 had already been decided by someone else." and
+      "Nothing was approved; all 3 had already been decided by someone
+      else." were not found (the notice read "Approved 3; ..."). Restored.
+- [x] T2.2 **"Load more" skips nothing** (Feature 009 T1.6, US-37). On
       desktop, `busy` (8 of 14 held):
       1. Make five held cards `approved` in the db, without telling the
          page.
@@ -325,7 +334,17 @@ that survives its breakage is not accepted.** The rows go in
       **Breakage:** read the next page by offset
       (`.range(needsReview.items.length, …)` over `status = pending`)
       instead of `loadMorePending`.
-- [ ] T2.3 **The session's horizon** (Feature 009 T1.7, US-37).
+
+      **Done 2026-12-03.** Row: "five held cards decided elsewhere
+      without the page knowing: every remaining waiting photo appears",
+      desktop-1024 and desktop-1280. It checks Guest 8-13 are each shown
+      and that 14 cards are held (the five stale ones stay: the page was
+      not told). **Breakage seen failing:** `.range(items.length,
+      items.length + 7)` over `status = pending`, ordered `(created_at,
+      id)`. Both projects failed at `getByAltText('Guest 8')`: expected 1,
+      received 0 (offset 8 over the nine photos still pending skips the
+      first five of the six). Restored.
+- [x] T2.3 **The session's horizon** (Feature 009 T1.7, US-37).
       - **New review scenario `horizon`** in `src/test/layoutFixtures.ts`:
         - 15 photos waiting up to the horizon, with the first ten given
           as `initialPhotos`;
@@ -340,7 +359,19 @@ that survives its breakage is not accepted.** The rows go in
 
       **Breakage:** pass `horizon: null` in `ReviewQueue`'s next-page
       fetch.
-- [ ] T2.4 **The end screen** (Feature 009 T1.9, US-37). Rows on the
+
+      **Done 2026-12-03.** New scenario `horizon` in
+      `src/test/layoutFixtures.ts` (16 photos in the db; 0-14 waiting at
+      the horizon, the first ten given; 15 after it). Row in
+      `concurrency.spec.ts` ("the review session's horizon (F009 T1.7)"),
+      phone-390 and desktop-1280. Photos 11 and 13 (ids `p00011`,
+      `p00013`) are approved in the db right after the page opens; the
+      row decides, in order, 0-9, 10, 12, 14 and expects the end screen
+      and "1 new photo has arrived since you started." **Breakage seen
+      failing:** `horizon: null` in the `fetchPendingPage` call. Both
+      projects failed at `getByRole('heading', { name: "You're all caught
+      up" })` not found: after photo 14 the queue showed photo 15. Restored.
+- [x] T2.4 **The end screen** (Feature 009 T1.9, US-37). Rows on the
       review fixture, at phone-390 and desktop-1280:
       - the reviewer's own tally;
       - "Other reviewers may have decided some of it.";
@@ -351,10 +382,29 @@ that survives its breakage is not accepted.** The rows go in
 
       **Breakage:** make the end screen pass 0 to `arrivalsText`
       whatever the count.
-- [ ] T2.5 **Record in Feature 009's tasks**, under T1.3, T1.6, T1.7 and
+
+      **Done 2026-12-03.** Four rows in `concurrency.spec.ts` ("the end
+      screen (F009 T1.9)"), phone-390 and desktop-1280: own tally plus
+      "Other reviewers may have decided some of it."; arrivals for 0
+      (`single`, no "Review the N new photos"); arrivals for N (`end`:
+      "2 new photos have arrived since you started." and "Review the 2 new
+      photos"); skipped photos offered ("Go through the 2 you skipped"),
+      shown again in order, decided, then "You're all caught up" with the
+      tally 1 / 1 / 0 and two PATCHes. **Breakage seen failing:**
+      `arrivalsText(0)` in the end screen. The N row failed on both
+      projects at `getByText('2 new photos have arrived since you
+      started.')` not found; the other six rows still passed (the button
+      uses its own count, so the sentence is the thing the row guards).
+      Restored.
+- [x] T2.5 **Record in Feature 009's tasks**, under T1.3, T1.6, T1.7 and
       T1.9, the row names, each breakage and its recorded failure. Tick
       those four Feature 009 tasks only after T5.2 returns Go, and say
       so there.
+
+      **Done 2026-12-03:** the records are in Feature 009's tasks.md
+      under each of the four, which stay unticked, each saying so. After
+      each breakage `git diff -- src` held only `layoutFixtures.ts` (the
+      new `horizon` scenario).
 
 ## Phase 3 — Top-up and "Load more" (US-54, US-55; design §2, §3)
 

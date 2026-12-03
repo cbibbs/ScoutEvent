@@ -61,7 +61,10 @@ export type ReviewScenarioName =
   | "single"
   // A refused decision empties the queue while more photos wait on the
   // server, so the notice meets "Loading…" and "Couldn't load" (item 5).
-  | "noticeload";
+  | "noticeload"
+  // Fifteen photos waiting up to the horizon (the first ten given), and one
+  // more uploaded after it, in the db only (Feature 012 T2.3).
+  | "horizon";
 
 export const REVIEW_SCENARIOS: ReviewScenarioName[] = [
   "deciding",
@@ -75,6 +78,7 @@ export const REVIEW_SCENARIOS: ReviewScenarioName[] = [
   "loadfail",
   "single",
   "noticeload",
+  "horizon",
 ];
 
 export type ReviewScenario = {
@@ -161,6 +165,15 @@ export function reviewScenario(name: string): ReviewScenario {
       db[9] = { ...db[9], status: "approved", in_slideshow: true };
       return {
         props: { initialPhotos: stale, horizon: cursorOf(db[10]), batchTotal: 11 },
+        db,
+      };
+    }
+    // Photos 0-14 are waiting at the horizon (the newest of them, 14); photo
+    // 15 arrived after it. The page was given the first ten.
+    case "horizon": {
+      const db = Array.from({ length: 16 }, (_, i) => fixturePhoto(i));
+      return {
+        props: { initialPhotos: db.slice(0, 10), horizon: cursorOf(db[14]), batchTotal: 15 },
         db,
       };
     }

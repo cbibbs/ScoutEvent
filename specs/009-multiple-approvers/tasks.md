@@ -141,6 +141,13 @@ Deployable on its own. Nothing here depends on Phases 2-5.
       desktop grid, each shown failing against a named breakage. Ticked
       after Feature 012 T5.2 returns Go, with the rows and breakages
       recorded there (Feature 012 T2.5).
+      **Rows written 2026-12-03, not yet ticked** (waits for Feature
+      012 T5.2's Go): `test/layout/concurrency.spec.ts`, "bulk decisions
+      refused in part (F009 T1.3)", two rows on desktop-1024 and
+      desktop-1280. **Breakage** (`bulkPatch` reports `plan.ids.length`
+      instead of `r.applied.length`) failed both rows on all four runs:
+      "Approved 2; 1 had already been decided by someone else." and
+      "Nothing was approved; all 3 had ..." were not found. Restored.
 - [x] T1.4 **Review queue tells the reviewer and moves on**: on a
       refused write, show "already decided by someone else" (with what
       it was decided as, read back from the row) before advancing, and
@@ -153,6 +160,13 @@ Deployable on its own. Nothing here depends on Phases 2-5.
       (`PhotoManager.tsx:272`) — same defect, same fix. Design §7a.
       **Closed by Feature 012 T2.2**, ticked as T1.3 above. The code is
       already live (`loadMorePending`); the row is what was missing.
+      **Row written 2026-12-03, not yet ticked** (waits for Feature 012
+      T5.2's Go): `concurrency.spec.ts`, "five held cards decided
+      elsewhere without the page knowing: every remaining waiting photo
+      appears", desktop-1024 and desktop-1280. **Breakage** (offset
+      paging, `.range(items.length, …)` over `status = pending`) failed
+      both at `getByAltText('Guest 8')`: expected 1, received 0.
+      Restored.
 - [ ] T1.7 **Session horizon replaces `sessionTotal`**: capture the
       `(created_at, id)` of the newest pending photo when the session
       opens and bound the walk at or before it; drop the
@@ -160,6 +174,12 @@ Deployable on its own. Nothing here depends on Phases 2-5.
       design §4** — make that amendment in the same change, not after.
       **Closed by Feature 012 T2.3** (a new review scenario, `horizon`),
       ticked as T1.3 above.
+      **Row written 2026-12-03, not yet ticked** (waits for Feature 012
+      T5.2's Go): `concurrency.spec.ts`, "the review session's horizon
+      (F009 T1.7)", phone-390 and desktop-1280. **Breakage** (`horizon:
+      null` in `ReviewQueue`'s next-page fetch) failed both at the end
+      screen's heading: photo 15, uploaded after the horizon, was shown
+      instead. Restored.
 - [x] T1.8 **Two figures in the progress indicator**: the reviewer's
       own session tally (local) and the number of the batch still
       waiting (server count, refreshed on the existing poll/realtime,
@@ -171,6 +191,12 @@ Deployable on its own. Nothing here depends on Phases 2-5.
       a path back through the ones this reviewer skipped. Design §7c.
       **Closed by Feature 012 T2.4**, which also covers Feature 010
       P13's "Review the N new photos". Ticked as T1.3 above.
+      **Rows written 2026-12-03, not yet ticked** (waits for Feature
+      012 T5.2's Go): `concurrency.spec.ts`, "the end screen (F009
+      T1.9)", four rows on phone-390 and desktop-1280. **Breakage** (the
+      end screen passes 0 to `arrivalsText`) failed the "arrivals, N" row
+      on both: "2 new photos have arrived since you started." not found.
+      Restored.
 - [x] T1.10 **`ReviewQueue` subscribes to realtime** on
       `event_id=eq.<id>`, dropping decided rows from the batch and
       handling the displayed photo being decided elsewhere. The
