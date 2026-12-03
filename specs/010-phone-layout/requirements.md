@@ -256,6 +256,20 @@ below.)*
   screen rather than putting one on it. No undo is offered (decision
   4).
 
+  **Amended by Feature 012 (US-56 to US-58), 2026-12-03, from the
+  organizer's decision that day ("show what's on the TV now").**
+  - **A new row at the top of the section.** It shows the photo the TV
+    is showing now and the two before it, reported by the owner's
+    signed-in TV, each taken off with the same one tap. The criteria
+    above still hold for the list below it, which stays the newest 18.
+  - **"Show more" was rejected** by the organizer, so "where the rest
+    can be reached" stays a computer.
+  - **Two criteria above are tightened by Feature 012 US-58:**
+    - after a refresh replaces the list, a tap acts only once the list
+      has been on screen briefly (the interval of US-43);
+    - an empty list never says nothing is on the TV while the count
+      says otherwise.
+
 ### US-47: Co-approvers inherit the phone layout
 
 As an owner handing staff a reviewer link, I want their phones to show
@@ -321,16 +335,24 @@ status). *(P15)*
   reaches photos on the TV beyond the newest it shows. US-46 only
   requires the phone to say where the rest are. Design §9 hands both to
   C25.
+  *Settled by C25 (Feature 012), 2026-12-03:* phones get no "Show more"
+  (the organizer's decision), and no Needs review list (P9 stands).
+  What a phone gains instead is the "On the TV now" row (Feature 012
+  US-56).
 - **The drained-grid gap** (Feature 009 tasks.md, Phase 1, "Known
   gaps"): a Needs review list emptied by other reviewers reads "Nothing
   waiting on you." while photos are pending. That is C25's. US-45's
   second criterion means it can no longer take away a phone's way into
   review, which is the one part of it this feature touches.
+  *Designed in Feature 012 (US-54, US-55), 2026-12-03:* the desktop
+  grid tops up when it empties.
 - **Library management on phones.** Feature 004 US-16 keeps it
   read-only.
 - **Undo** of any decision (decision 4).
 - **Knowing which photo the TV is showing at this moment.** The TV does
   not report its position to anything (design §6).
+  *Designed in Feature 012 (US-56, US-57), 2026-12-03:* the owner's
+  signed-in TV reports it over a private channel, to members only.
 - **Desktop layout changes**, except: the leave-review control's label
   and size, the decision buttons' order (US-42), the decision rule
   (US-43), the review screen losing the site header (US-41), and the

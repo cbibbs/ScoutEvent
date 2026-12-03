@@ -508,6 +508,18 @@ design §8). If T0.1 overturns one, change the spec before the code.
          - design §4c: the fixed status line;
          - Feature 004 §6's amendment: P9 and P11 are confirmed, no
            longer provisional.
+
+      > **Moved to Feature 012 (C25), 2026-12-03.**
+      > - **Items 2, 3 and 4** are Feature 012 US-58, built test-first
+      >   as its T4.1, T4.3 and T4.2, in its Merge A. Item 2 is
+      >   Feature 012's P11 (planner's call: yes, 400 ms). Item 4
+      >   changes one existing row's assertion, signed off in Feature
+      >   012 design §5.
+      > - **Item 5 is done**, in the same spec pass: design §4b and §4c
+      >   here, and Feature 004 requirements US-16 and design §6.
+      >
+      > This box stays open until Feature 012 T4.1-T4.3 are ticked.
+      > Nothing else here is Feature 010's to do.
 - [x] T5.3 **Deploy, then the owner's five-minute phone check** (P15,
       design §7d). Push to `main`, confirm a Production deployment
       reached a terminal state (`PROJECT.md`, deploy order), then the
@@ -544,7 +556,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
       that scrolled sideways, hid a button or was hard to tap, with the
       phone model. A message, not code.
 
-- [ ] T5.6 **Settings' Save shows whether there is anything to save**
+- [x] T5.6 **Settings' Save shows whether there is anything to save**
       (organizer feedback, 2026-12-03, from the live check on a phone).
       **The problem:** "Save settings" is a plain outline button, enabled
       at all times, so nothing says whether changes are waiting.
@@ -592,7 +604,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
         - "Saved" and disabled after a save;
         - "Unsaved" in the collapsed header on phones.
 
-- [ ] T5.6a **Follow-ups from T5.6's cold review** (Go, 2026-12-03).
+- [x] T5.6a **Follow-ups from T5.6's cold review** (Go, 2026-12-03).
       Decided by the planner role, and fixed before merging because they
       touch exactly what the organizer asked to be clear.
       **Recorded:** T5.6's build moved `PhoneDisclosure` into
@@ -626,14 +638,52 @@ design §8). If T0.1 overturns one, change the spec before the code.
          take the event name from the fixture rather than hard-coding
          it.
 
+      **Live 2026-12-03 (T5.6 and T5.6a together).** T5.6a's cold review
+      returned **Go**, and `main` was fast-forwarded to exactly the
+      reviewed commit, `377859f`, which keeps Feature 012's spec drafts
+      off `main`. The Production deployment reached `success`, and the
+      live site loads. `npm test`, `npm run test:layout`, lint and build
+      all passed before the push.
+
+- [ ] T5.6b **Non-blocking findings from T5.6a's cold review** (Go,
+      2026-12-03). None changes what the organizer sees; carry them in
+      the next push that already touches these files (Feature 012's
+      Merge A touches `test/layout/net.ts` and the manage fixture).
+      1. **`edited()` clears the error only when no save is in flight.**
+         Only its `setStatus` call is guarded. If a save fails and a
+         keystroke is handled before React re-renders, that keystroke
+         still sees "saving" and wipes the new error: the organizer sees
+         "Unsaved changes" and an enabled button but no error text. Rare
+         and mild; move `setError(null)` inside the same guard.
+      2. **A row proving Save targets this event.** The fake now
+         requires the `id` filter; add a row where the fixture holds two
+         events and only the edited one changes.
+      3. **A stale comment** (it predates T5.6). The comment in
+         `handleSubmit` says `min={1}` alone does not stop an emptied
+         limit field from submitting. In practice React writes "0" back
+         and the browser's `min={1}` check stops the submit with its own
+         bubble. Keep the client check as a backstop and its validation
+         row (the only test reaching it), and correct the comment.
+      4. **An assertion that checks nothing** in
+         `test/layout/manage.spec.ts`'s desktop-shift row: the Save
+         width is only required to be greater than 0. The width may
+         change with the label, so drop it; the height and the Needs
+         review y carry the row.
+
 ## Handed on, not done here
 
 - **C25** (design §9): phone paging of Needs review if P9 is overturned;
   "Show more" for On the TV beyond 18; the drained grid; component tests
   closing Feature 009 T1.3, T1.6, T1.7 and T1.9 (including P13's
   controls); its own scenarios in the layout check.
+  **Specced 2026-12-03 as `specs/012-load-more-and-tv-now/`.** No phone
+  paging, because P9 stood. No "Show more": the organizer chose "show
+  what's on the TV now" instead. The drained grid tops up. The four
+  Feature 009 tasks close through this feature's harness, not jsdom.
+  Design §9's box records each item.
 - **Feature 009 Phases 3-5** (design §5): the approver and claim-page
   scenarios, the reviewer-link panel's place, role-aware omissions, and
   the approver's sign-out text, all recorded in Feature 009's tasks.
 - **Capacity**: Feature 008 §15g does not count C24 or C25 (design
-  §12). For the coordinator.
+  §12). For the coordinator. *Counted since: §15g was amended on
+  2026-12-01 (Feature 011) and 2026-12-03 (Feature 012).*

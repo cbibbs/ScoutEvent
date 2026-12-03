@@ -510,6 +510,23 @@ and the QR are untouched.
 - Comments that describe `tick` and "append" are rewritten to describe
   this.
 
+> **Amended by Feature 012 (design §4c, §4i), 2026-12-03.** "Nothing
+> else changes" holds for this feature. **After T2.2**, Feature 012
+> adds, as its own change:
+> - a `report: boolean` prop on `Slideshow`, with its own effects:
+>   - a private channel;
+>   - a send whenever the photo on screen changes;
+>   - a 10-second heartbeat timer that only sends;
+> - an owner check in `page.tsx`, which passes `report` only to the
+>   owner's signed-in browser.
+>
+> The reporter reads only the id of the photo on screen
+> (`currentPhoto(rotation)?.id`), never the rotation's state. It sends
+> only while joined and swallows its own failures. The rules above, the
+> single interval (Feature 005 §2) and the channels are untouched. If
+> this feature is not merged by Mon 2027-01-11, Feature 012 builds the
+> reporter on today's component and this feature rebases onto it.
+
 **React Compiler rules** (`PROJECT.md`, framework specifics): the
 reducer is pure (no `Date.now()`, no randomness); every dispatch is in
 an interval, live-update or promise callback, never in an effect body
@@ -618,6 +635,12 @@ path delivered each removal, and that settles §1c. *Alternative:*
 automated checks only, with §1c left to the dry run, where a wrong
 reading would leave one week to fix it. Provisional because it asks
 for the organizer's time.
+
+> **Amended 2026-12-03 (Feature 012 §4i, §7g).** Feature 010's T5.3 ran
+> on 2026-12-02, before this feature was built, so the shared sitting
+> above cannot happen. T4.3 now shares a sitting with **Feature 012's
+> T9.4** instead. That check also needs the signed-in TV and the
+> owner's phone, so it adds about five minutes, not another sitting.
 
 ### 9d. What is not verified before the staff weekend
 
@@ -770,3 +793,5 @@ US-15:** true as it stands under P1's default (§3b).
   an `onError` that advances would be the fix.
 - **Fades and transitions** (§4a).
 - **The TV reporting which photo it is showing** (Feature 010 §6).
+  *Designed in Feature 012 (US-57, §4c), 2026-12-03,* and built after
+  T2.2 (§8b, amended).

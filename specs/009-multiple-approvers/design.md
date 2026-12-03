@@ -1043,6 +1043,27 @@ The 30s poll fallback stays as it is. Feature 008 §2b-i's warning about
 unbounded polled queries applies: the batch count query is
 `head: true` with `count: exact` and transfers no rows.
 
+> **Amended by Feature 012 (design §4a, §4b), 2026-12-03: one new
+> channel.** "No new mechanism" is no longer the whole story.
+> - **What the channel is.** One **private** Broadcast channel per
+>   event, `tv-now:<event id>`, carries the TV's report of which
+>   photograph it is showing, to the "On the TV now" row on members'
+>   phones. Nothing is stored.
+> - **Who may receive.** Membership, `can_moderate_event()`. That
+>   includes co-approvers, who already hold the power the row exercises
+>   (US-34).
+> - **Who may send.** The owner's identity, not membership, as with
+>   deletion. So only the owner's signed-in TV reports.
+> - **Both policies are `to authenticated`**, on the provider's
+>   `realtime.messages`. An anonymous session without a place, and the
+>   `anon` role, get neither.
+> - **One consequence for §9's rotation.** The check runs when a phone
+>   joins the channel. A revoked co-approver loses the photographs at
+>   once, but may go on **receiving reports** until their phone
+>   reconnects or its token refreshes, within about an hour. That was
+>   accepted: a report names an approved photograph on the room's own
+>   screen and grants nothing (Feature 012 §4b item 2).
+
 ## 9. Places, rotation, and the owner's panel (US-38)
 
 A card on the manage page, next to "Share with guests" and owner-only:

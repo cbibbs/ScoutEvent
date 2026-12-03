@@ -581,6 +581,18 @@ in front of them.
         never a private window or another browser. Signed in, a
         photograph pulled from the TV leaves it at once; signed out,
         it can stay up to 30 s (Feature 011 §4b).
+        **Added 2026-12-03 (Feature 012 US-56, US-57; P7, P8, P9):**
+        - **It is also what makes phones show "On the TV now".** Only a
+          slideshow in the owner's signed-in browser reports its
+          photograph.
+        - **"The TV isn't reporting"** on a phone means the TV is
+          closed, asleep, offline, or opened signed out. Then pull
+          photographs from the list below the row, or from the laptop,
+          and check the TV's browser.
+        - **Run the slideshow signed in on one screen only.** If the
+          owner also opens it signed in on a phone, the row follows the
+          screen that has been reporting longest, and says "1 of 2
+          screens".
       - **The gap** (design §12a-i). Who checks the project on which
         dates, and how to restore it.
       - **Retention and downgrade.** Retrieve, verify, then delete
@@ -923,6 +935,16 @@ verified by the organizer**, not when it is merged. IDs match §15f.
       01-15, cutoff 01-20. Needs T5.10 first.
 - [ ] K3 **[Free] Not built: Pro decided 2026-11-30.** Keep-alive (new small spec; F001 §7's deferred item).
       Live 12-18 if decided by 12-04, else 01-15.
+- [ ] C25 "Load more" design review (F012, added 2026-12-03):
+      - the laptop's Needs review grid tops up when it empties, and
+        "Load more" shows whenever more photographs are waiting;
+      - the tests that close F009 T1.3, T1.6, T1.7 and T1.9;
+      - Feature 010's three phone follow-ups;
+      - members' phones show what's on the TV now.
+
+      **[both] Specced 2026-12-03; answers by 12-11; live 01-15; before
+      the staff weekend whatever Q8 decides.** Two merges. Ticked when
+      F012 T9.4 is done, not when Merge A alone ships.
 - [ ] C26 Slideshow steady advance (F011): the TV holds the photograph
       on screen instead of jumping when photographs are approved,
       removed or refreshed. **[both] Specced 2026-12-01; live 01-15

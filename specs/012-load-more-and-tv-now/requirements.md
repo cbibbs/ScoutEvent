@@ -178,8 +178,9 @@ tap without hunting for it.
   same photo is also in the list below, THE SYSTEM SHALL show the same
   state in both.
 - WHILE the phone has not yet heard from the TV since the page opened,
-  THE SYSTEM SHALL say it is waiting for the TV. IF it hears nothing
-  within a short time (design §4e), or the TV stops reporting, THE
+  or since it last came back into view, THE SYSTEM SHALL say it is
+  waiting for the TV. IF it hears nothing
+  within a short time (design §4d), or the TV stops reporting, THE
   SYSTEM SHALL say that the TV isn't reporting, SHALL point to the list
   below, and SHALL NOT show any photo as being on the TV. *(P7)*
 - WHEN the TV reports that it is showing nothing, THE SYSTEM SHALL say

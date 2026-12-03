@@ -1,0 +1,775 @@
+# Tasks: "Load More" Design Review: Top-Up, and What's on the TV Now
+
+Ordered. Each task names the requirement and design section it
+implements and says how it is verified. A box is ticked `[x]` only when
+the work is done **and exercised**, per `specs/CONSTITUTION.md`. A task
+that is built but unverified says so in its own text instead.
+
+**Schedule (design §9; Feature 008 §15f, C25).** Specced 2026-12-03 (due
+12-18). The organizer's answers (T0.1) are due before Phase 3 starts,
+and by Fri 12-11 at the latest. The fix is live by **Fri 2027-01-15**,
+and in any case **before the staff weekend**, whatever Q8 decides. It
+ships as two merges, each with its own cold review:
+
+- **Merge A, top-up and tests:** Phases 0-5. It depends on nothing in
+  flight, so it can start whenever a lane frees, in December if one
+  does.
+- **Merge B, what's on the TV now:** Phases 6-9.
+  - Phases 6-7 can start any time after T0.2 and T0.3.
+  - Phase 8 follows Feature 011's T2.2. If Feature 011 is not merged by
+    **Mon 2027-01-11**, build Phase 8 on today's `Slideshow.tsx`
+    instead (design §4i).
+  - Most likely built 01-04 to 01-15.
+
+**How verification works here** (design §7):
+
+- **Test-first throughout.** Pure modules get Vitest unit tests
+  (`npm test`), written first and seen failing on "not implemented".
+- **Screens** get rows in the Playwright fixture harness
+  (`npm run test:layout`, Feature 010 §7). They are written first and
+  seen failing against today's code.
+- **Behaviour that already exists** (Feature 009's four paths) cannot
+  fail first. Its rows are seen failing against a **named, deliberate
+  breakage** instead, which is then restored (§7c).
+- **Policies** get `npm run test:db` cases against a local stub of the
+  provider's `realtime` schema (§7f).
+- **The provider's own enforcement** is checked once on the live
+  project (T9.4, P14).
+- **A row or case that cannot pass is a spec problem.** Stop and come
+  back to the planner. Never loosen an assertion to fit the code. The
+  one existing assertion this feature changes is signed off in design
+  §5 (T4.2).
+
+**Before writing code**, read:
+
+- the relevant guide in `node_modules/next/dist/docs/` (`AGENTS.md`);
+- `PROJECT.md`: "Framework specifics" (the React Compiler rules),
+  "Realtime", "Organizer screens on phones" and "Automated checks".
+
+**Files shared with recent work.** Feature 010 T5.5-T5.6a last changed
+`PhotoManager.tsx`, `test/layout/net.ts` and
+`test/layout/manage.spec.ts`. Keep T5.6a's rule in the fake: an
+`events` PATCH without an `id` filter is a 400. Keep every existing row
+green. `Slideshow.tsx` is Feature 011's until its T2.2 (design §4i).
+
+**Provisional defaults.** Tasks that implement one name it (P1-P14,
+design §8). Other specs cite them as "Feature 012 Pn". If T0.1
+overturns one, change the spec before the code:
+
+- P1 and P4 block Merge A: settle them before T3.1.
+- P5, P6 and P7 block Phase 7: settle them before T7.1.
+- P14 decides what T9.4 is.
+
+## Phase 0 — Before code
+
+- [ ] T0.1 **Put design §8's seven questions to the organizer**: the
+      "Confirm" rows P1, P4, P5, P6, P7 and P14, plus §9's cost
+      (question 7). Record each answer, with the date, in §8's Status
+      column, and the cost answer in §9. Then leave each
+      requirements.md criterion that names a default in brackets as
+      decided, or rewrite it. If an answer overturns a default:
+      - **P1** (before T3.1): only a drained grid tops up.
+        - §2a gains a sixth condition: the grid has held a card since
+          the page loaded, or its first page failed.
+        - US-54's third criterion is rewritten.
+        - §2c gains a row for an empty grid that has never held a card
+          while photos wait: the body says "New photos are waiting.",
+          and the bar reads "N waiting" with **Load 8 more**.
+        - T3.3's arrivals row then expects no list read until the
+          click.
+      - **P4** (before T3.3): put the organizer's wording into §2c and
+        US-54's fourth criterion. The rows assert it.
+      - **P5** (before T7.1): one "Now" slot, which is §9's cut 2.
+        `NOW_SLOTS` becomes 1, and the TV's report keeps its shape.
+        Rewrite US-56's first and fifth criteria, §4e's slot rule and
+        §4f's sketch. The replace-the-oldest cases leave §7d and §7e.
+      - **P6** (before T7.1): a snapshot.
+        - Rewrite US-56's third and sixth criteria.
+        - §4e's reducer keeps following reports, but the row shows the
+          followed screen's report only as taken at page load, Refresh
+          and return to view.
+        - §4g's settle rule is dropped, and its rows with it.
+      - **P7** (before T7.1): keep the last photos, greyed, with "last
+        reported N s ago". Rewrite US-56's P7 criterion, §4d's
+        not-reporting bullet and §4f's states. The planner decides
+        whether a greyed slot takes a tap.
+      - **P14** (before T9.4): T9.4 shrinks to deploying. §7g's steps
+        1-4 then run at the dry run, before staff use the row (§9,
+        "Never cut"), and T9.5's message says so.
+      - **Question 7, the smallest form:** apply §9's cuts 1 and 2. That
+        drops the TV-side layout rows in T8.2 (keep the unit tests and
+        the live check) and makes P5's alternative the design, as
+        above.
+
+      Not code.
+- [ ] T0.2 **Provider documentation for the private channel** (design
+      §4b items 1-5). Merge B only, and required before any Phase 6
+      code.
+      1. Read the provider's Realtime Authorization and Broadcast
+         documentation.
+      2. Against each of §4b's items 1-5, record the page, the sentence
+         relied on and the date, in §4b itself.
+      3. From the installed libraries (`@supabase/realtime-js` 2.116.0
+         and `@supabase/supabase-js`), record two more things in §4b:
+         - how the browser client puts the signed-in user's access
+           token on a private channel's join (`setAuth`, `accessToken`);
+         - whether a join with presence switched off needs presence
+           read access ("Broadcast only").
+
+      **Stop condition** (§4b): if item 1, 3 or 4 is false, Phase 6
+      onward stops. Return to the planner, who tells the organizer.
+      Not code.
+- [ ] T0.3 **Live, read-only: what the migration will meet** (design
+      §4b item 6, §7f).
+      - The organizer runs the query below in the SQL editor. It reads
+        catalogue rows and nothing else.
+      - Also read **Realtime → Settings → "Allow public access"** in
+        the dashboard. Expected: on (§4b item 4).
+      - Record the results here. T6.1 copies rows 1-3 and 5 into the
+        stub.
+
+      ```sql
+      select '1 column ' || lpad(a.attnum::text, 2, '0') || ' ' || a.attname as item,
+             format_type(a.atttypid, a.atttypmod)
+               || case when a.attnotnull then ' not null' else '' end
+               || coalesce(' default ' || pg_get_expr(d.adbin, d.adrelid), '') as result,
+             '(record)' as expected
+        from pg_attribute a
+        left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
+       where a.attrelid = 'realtime.messages'::regclass and a.attnum > 0 and not a.attisdropped
+      union all
+      select '2 rls on, and relkind', c.relrowsecurity::text || ', ' || c.relkind::text, 'true, r or p'
+        from pg_class c where c.oid = 'realtime.messages'::regclass
+      union all
+      select '3 grant to ' || g.grantee, string_agg(g.privilege_type, ',' order by g.privilege_type), '(record)'
+        from information_schema.role_table_grants g
+       where g.table_schema = 'realtime' and g.table_name = 'messages'
+         and g.grantee in ('anon', 'authenticated', 'service_role', 'postgres')
+       group by g.grantee
+      union all
+      select '4 existing policy ' || p.policyname, p.cmd || ' to ' || array_to_string(p.roles, ','), '(none expected)'
+        from pg_policies p where p.schemaname = 'realtime' and p.tablename = 'messages'
+      union all
+      select '5 realtime.topic()',
+             coalesce((select pg_get_functiondef(f.oid) from pg_proc f
+                        where f.pronamespace = 'realtime'::regnamespace and f.proname = 'topic'), 'MISSING'),
+             '(record verbatim)'
+      union all
+      select '6 may ' || r.rolname || ' create policies on it',
+             pg_has_role(r.oid, c.relowner, 'member')::text || ' (owner ' || pg_get_userbyid(c.relowner) || ')',
+             'true for the role in row 7'
+        from pg_class c cross join pg_roles r
+       where c.oid = 'realtime.messages'::regclass and r.rolname in ('postgres', 'supabase_admin')
+      union all
+      select '7 Feature 009 was applied as', pg_get_userbyid(p.proowner), 'postgres'
+        from pg_proc p where p.oid = 'public.can_moderate_event(uuid)'::regprocedure
+      order by 1;
+      ```
+
+      What each answer means:
+      - **Row 4 shows a policy:** record it. The new policies must not
+        widen it, so tell the planner before T6.3.
+      - **Row 5 `MISSING`:** §4b item 1 is false, so the stop condition
+        above applies.
+      - **Row 6 `false` for row 7's role** (§4b item 6): Phase 6 stops
+        and returns to the planner.
+- [ ] T0.4 **Record the Phase 0 outcome here** before Phase 3 (Merge A)
+      or Phase 6 (Merge B) starts. Say which defaults stand and which
+      branches of T0.1 were applied. Say whether T0.2 and T0.3 cleared
+      the stop conditions. Not code.
+
+## Phase 1 — The realtime fake (US-59; design §7b)
+
+- [ ] T1.1 **Joins and Postgres Changes.**
+      - **Read the wire format from the installed library, not from
+        memory**:
+        - `node_modules/@supabase/realtime-js/dist/main/lib/serializer.js`;
+        - the `phoenix/` adapters;
+        - `RealtimeChannel.js`'s join reply and Postgres Changes
+          handling (`_updatePostgresBindings`, the payload's `ids`,
+          `columns` and records);
+        - any message the client waits for after a Postgres Changes
+          join (`DEFAULT_POSTGRES_CHANGES_WAIT_TIMEOUT` in
+          `lib/constants.js`).
+      - **Write `test/layout/realtime.ts`**, reached as `net.realtime`.
+        Its header names the library version it was read from (2.116.0).
+      - **Silent by default**, exactly as today. `answer()` switches
+        on, before the page opens, the following behaviour:
+        - it answers `phx_join` (echoing each requested Postgres
+          Changes binding with an id), heartbeats and `phx_leave`;
+        - it records every join, with its topic and whether it is
+          private;
+        - `refuse(topic)` answers that topic's joins with an error;
+        - `pushChange(type, record, old?)` sends a `photos` change to
+          every joined channel whose bindings match.
+      - The API takes the channel name the app uses (e.g. `tv-now:<id>`).
+        The fake adds the client's `realtime:` prefix itself.
+
+      **Verify:**
+      - a new `test/layout/realtime.spec.ts` row: with `answer()`, on
+        desktop-1280 `busy`, a pushed UPDATE turning a held Needs review
+        card `approved` removes that card;
+      - a row: a refused join is recorded as refused;
+      - the **whole** `npm run test:layout` suite passes with no
+        existing row changed (silence by default).
+
+      Record the counts here.
+- [ ] T1.2 **Broadcasts both ways, and the REST trap.**
+      - A fixture-only page, `src/app/fixtures/realtime/page.fixture.tsx`.
+        It joins the channel named by `?topic=`, privately if
+        `?private=1`, and shows the last broadcast payload it received.
+        It has two buttons:
+        - "Send", enabled only once the channel is `SUBSCRIBED`;
+        - "Send unguarded", always enabled.
+      - The fake gains `pushBroadcast(topic, event, payload)`. It also
+        records every broadcast the page sends, decoding the binary
+        user-broadcast frames realtime-js uses.
+
+      **Verify, as rows:**
+      - a pushed broadcast is shown on the page;
+      - "Send" decodes to its payload, and its join was private;
+      - "Send unguarded" pressed before the join is answered sends a
+        request to `/realtime/v1/api/broadcast`. The fake does not
+        recognise it, so the row asserts the violation with
+        `net.expectViolations()`. This is the trap §1e item 4 describes
+        and §4c forbids.
+      - A normal `npm run build` lists no `/fixtures/realtime` route.
+
+## Phase 2 — Feature 009's four paths, closed by tests (US-59; design §7c, §7e)
+
+Each row is written against today's code and passes. Then the
+implementer makes the named breakage in the working tree, runs the row,
+records the failure (the row's name and the assertion that failed), and
+restores the code. `git diff -- src` must be empty afterwards. **A row
+that survives its breakage is not accepted.** The rows go in
+`test/layout/concurrency.spec.ts`.
+
+- [ ] T2.1 **Bulk decisions refused in part** (Feature 009 T1.3,
+      US-36). On desktop-1024 and desktop-1280, scenario `busy`:
+      1. Select three cards.
+      2. Make one of them `approved` in `net.scenario.db`. The page is
+         not told.
+      3. Press "Approve selected".
+      4. Expect:
+         - the PATCH carries the expected status (`status=eq.pending`)
+           and the three ids;
+         - the notice reads "Approved 2; 1 had already been decided by
+           someone else.";
+         - the three cards leave the grid;
+         - no bulk bar remains.
+
+      A second row decides all three elsewhere and expects "Nothing was
+      approved; all 3 had already been decided by someone else."
+      **Breakage:** in `bulkPatch`, report the selection size
+      (`plan.ids.length`) instead of `r.applied.length`.
+- [ ] T2.2 **"Load more" skips nothing** (Feature 009 T1.6, US-37). On
+      desktop, `busy` (8 of 14 held):
+      1. Make five held cards `approved` in the db, without telling the
+         page.
+      2. Press "Load 8 more".
+      3. Expect every remaining waiting photo, the six not yet held, to
+         appear, and none skipped.
+
+      **Breakage:** read the next page by offset
+      (`.range(needsReview.items.length, …)` over `status = pending`)
+      instead of `loadMorePending`.
+- [ ] T2.3 **The session's horizon** (Feature 009 T1.7, US-37).
+      - **New review scenario `horizon`** in `src/test/layoutFixtures.ts`:
+        - 15 photos waiting up to the horizon, with the first ten given
+          as `initialPhotos`;
+        - one more photo uploaded after the horizon, in the db only.
+      - **Row** (phone-390 and desktop-1280): right after the page
+        opens, before its second page loads, make two of photos 11-15
+        `approved` in the db. Then decide the photos in turn. Expect:
+        - every remaining photo up to the horizon is shown, and the two
+          decided ones are passed over;
+        - the photo after the horizon never appears;
+        - the session ends on the end screen.
+
+      **Breakage:** pass `horizon: null` in `ReviewQueue`'s next-page
+      fetch.
+- [ ] T2.4 **The end screen** (Feature 009 T1.9, US-37). Rows on the
+      review fixture, at phone-390 and desktop-1280:
+      - the reviewer's own tally;
+      - "Other reviewers may have decided some of it.";
+      - the arrivals sentence, for 0 (`single`) and for N (`end`);
+      - "Review the N new photos" shown only when photos have arrived;
+      - photos skipped are offered ("Go through the N you skipped"),
+        shown again, decided, and the session then ends.
+
+      **Breakage:** make the end screen pass 0 to `arrivalsText`
+      whatever the count.
+- [ ] T2.5 **Record in Feature 009's tasks**, under T1.3, T1.6, T1.7 and
+      T1.9, the row names, each breakage and its recorded failure. Tick
+      those four Feature 009 tasks only after T5.2 returns Go, and say
+      so there.
+
+## Phase 3 — Top-up and "Load more" (US-54, US-55; design §2, §3)
+
+- [ ] T3.1 **Skeleton and the whole test file.**
+      - `src/lib/review/topUp.ts` exports design §2f's types and
+        functions, every body throwing "not implemented".
+      - `src/lib/review/topUp.test.ts` has every case in §7d's first
+        bullet:
+        - `shouldTopUp` over every combination of §2a's five conditions,
+          with `desktop` and `inFlight`;
+        - `needsReviewView` for every row of §2c, the unknown-count
+          wording, the bar's `loading` and `failed` flags, and an empty
+          grid's `loading` taking precedence over a recorded outcome;
+        - `dropDecidedDuring`: nothing to drop; some dropped, in order;
+          all dropped.
+
+      **Verify:**
+      - `npm test` runs, and every new case fails on "not implemented",
+        not on a type or import error;
+      - every existing test passes.
+
+      Record both counts.
+- [ ] T3.2 **Implement `topUp.ts`** (§2a-§2c, §2f, P4's wording).
+      **Verify:** `npm test` all green and `npm run lint` clean.
+- [ ] T3.3 **Layout rows, written red** (§7e, "Top-up and 'Load more'").
+      - Put them in `test/layout/topup.spec.ts`, on desktop-1024 and
+        desktop-1280.
+      - Add the phone and landscape row: the `drained` scenario makes
+        **no** list read, and Feature 010's T5.5 item 1 rows still
+        pass.
+      - Use the existing `holdListReads`, `failListReads` and
+        `page.clock`, and `net.realtime` from Phase 1.
+      - Run them against today's code and **record which fail**.
+        - Expected to fail: every top-up row and the failed-"Load more"
+          row.
+        - Expected to pass already: the phone row, which is a
+          non-regression baseline.
+- [ ] T3.4 **One loader, and the top-up's effect** (§2a, §2b, §2e). In
+      `PhotoManager`:
+      - **`useMinWidth(1024)`**, a new file
+        `src/components/manage/useMinWidth.ts`:
+        `useSyncExternalStore` over `matchMedia("(min-width: 1024px)")`,
+        with a server snapshot of `false`.
+      - **One function loads a Needs review page for both triggers.**
+        - A ref marks a load in flight. A second start returns at once.
+        - The person's click sets `loading` in state in its handler.
+          The top-up sets no state before its first `await`.
+        - With nothing held, it reads the first page (`loadMorePending`
+          with `[]`). With cards held, it reads after the last one.
+      - **The decided-during set.** Open a set of ids when a load
+        starts.
+        - `reconcileAfterPatch` adds every row that is no longer
+          pending. `reconcileAfterDelete` adds every deleted id. Both
+          do so whether the row is held or not.
+        - When the response lands, close the set, drop the rows it
+          names (`dropDecidedDuring`), then `mergeLoaded`.
+      - **Outcomes** (§2b):
+        - a failure records `{ failed, gen }`;
+        - zero rows from the server records `{ empty, gen }` and calls
+          `refreshCounts()` at once;
+        - rows that were all dropped record nothing;
+        - any rows clear the outcome.
+
+        Record outcomes with the generation current **when the response
+        lands**. Keep it in a ref beside the state, written in
+        `refreshCounts` when a pending count arrives.
+      - **The effect.** A `useEffect` starts the top-up when
+        `shouldTopUp` holds. It reads the in-flight ref, never sets
+        state synchronously, and depends only on stable callbacks
+        (`PROJECT.md`, framework specifics).
+
+      **Verify:**
+      - lint and build pass;
+      - T3.3's rows about **loading** now pass:
+        - the grid refills when drained by others, by this person's own
+          decisions, and by a bulk action;
+        - arrivals into an empty grid (P1);
+        - a photo decided during the load is not shown;
+        - exactly one list read.
+
+        Rows about what an empty grid **says** pass only after T3.5;
+      - every existing row is still green, including the desktop
+        `drained`, `unknowncount`, `tvempty` and `tvfail` scenarios,
+        which now top up.
+- [ ] T3.5 **What the section shows** (§2c, §3). Render the desktop block
+      from `needsReviewView`.
+      - **The bar moves out of the non-empty branch.** It shows
+        whenever more photos are waiting than are held, including with
+        none held.
+      - A failed click shows "Couldn't load more. Try again." in the
+        bar.
+      - The heading, the "Review one at a time" chip and the phone
+        block (and its 52 px reserve) are unchanged.
+
+      **Verify:**
+      - T3.3's rows now pass for:
+        - the loading, failed and checking states;
+        - "Try again", and the retry at the next poll;
+        - "Drained: … never says 'Nothing waiting on you.'";
+        - an unknown count with nothing held;
+        - a failed "Load more" keeping the selection;
+      - "Nothing waiting on you." never shows on an empty grid while
+        photos wait or the count is unknown;
+      - every existing row is still green.
+- [ ] T3.6 **Selection and the settle interval** (§2d; P2, P3).
+      - When a top-up lands, clear the raw selection set in the same
+        update.
+      - Record the landed ids, and `performance.now()` read in the
+        load's continuation, in a ref.
+      - The cards' Approve and Reject handlers return without acting on
+        a landed card for `DECISION_DWELL_MS`, with no visual change.
+      - Selection boxes and the bulk bar are not gated. A page loaded
+        by "Load more" is not gated.
+
+      **Verify:**
+      - T3.3's rows pass: unselected cards after a top-up, no bulk bar,
+        and Approve ignored at about 100 ms but taken at about 500 ms,
+        with exactly one PATCH;
+      - the whole `test:layout` suite is green.
+
+## Phase 4 — Feature 010's three follow-ups (US-58; design §5)
+
+Each row is written first and seen failing against today's code.
+
+- [ ] T4.1 **Tiles ignore taps for 400 ms after a refresh replaces the
+      list** (Feature 010 T5.5 item 2; P11).
+      - `canAct(tiles, id, refreshing, msSinceReplace)` returns false
+        below `DECISION_DWELL_MS`.
+      - `PhotoManager` keeps a ref of when the list was last replaced,
+        read with `performance.now()` in `refreshTv`'s continuation
+        when the fetch succeeded. The first load is not a replace.
+      - `takeOffTv` passes the time elapsed since then.
+
+      **Verify:**
+      - `tvList.test.ts`: 399 ms refused, 400 ms allowed, and never
+        replaced allowed;
+      - a phone row: after a refresh lands, a tap at about 100 ms sends
+        no PATCH, and a tap at about 500 ms sends one.
+- [ ] T4.2 **The empty list follows the count** (Feature 010 T5.5 item
+      4).
+      - When the list is empty and did not fail, show "Nothing is on
+        the TV yet." only when the count is 0. Otherwise show "Tap
+        Refresh to see them."
+      - **The existing row changes, as design §5 signs off.** "A list
+        that loaded empty says 'Nothing is on the TV yet.'" moves from
+        `tvempty` to `empty`.
+      - `tvempty` gets a new row expecting "Tap Refresh to see them."
+
+      **Verify:** both rows pass on phone and landscape. The new
+      `tvempty` row was red first.
+- [ ] T4.3 **The signed-out header's sign-in link is 44 px** (Feature
+      010 T5.5 item 3).
+      - The header fixture gains a signed-out variant
+        (`/fixtures/header?s=signedout` renders
+        `<HeaderView signedIn={false} />`).
+      - "Organizer sign in" gets `max-lg:inline-flex max-lg:min-h-11
+        max-lg:items-center max-lg:px-3`, as "Dashboard" has.
+
+      **Verify:** a row in `header.spec.ts`, red first: the link is at
+      least 44 × 44 on phone and landscape.
+
+## Phase 5 — Merge A: verify, review, ship
+
+- [ ] T5.1 **Everything green:** `npm run lint`, `npm run build` (no
+      `/fixtures` route), `npm test`, `npm run test:db`, and
+      `npm run test:layout` on all five projects. Record the counts, and
+      every breakage recorded in Phase 2.
+- [ ] T5.2 **Cold review** by the `reviewer` agent of Merge A's diff,
+      against US-54, US-55, US-58 and US-59's first two bullets and
+      design §2, §3, §5 and §7a-§7e. Brief it with the spec and the
+      diff, **not** the implementer's account (`CLAUDE.md`). Ask it to
+      re-run the Phase 2 breakages itself. Record each round's findings
+      and fixes here.
+- [ ] T5.3 **Deploy Merge A.**
+      - Push to `main`, confirm a Production deployment reached a
+        terminal state, and confirm the live site serves it (`PROJECT.md`,
+        deploy order). There is no migration.
+      - No owner check: Merge A is verified by its rows (US-59), as the
+        organizer asked.
+      - Record the live commit here. Feature 009's four boxes were
+        already ticked at T2.5, after T5.2's Go, because the code they
+        cover was live before this feature.
+
+## Phase 6 — Who may send and who may receive (US-57; design §4b, §7f)
+
+Merge B. Starts only after T0.2 and T0.3 cleared their stop conditions.
+
+- [ ] T6.1 **The `realtime` stub.** `test/db/stubs.sql` gains a
+      `realtime` schema mirroring T0.3 exactly:
+      - `realtime.messages` with row 1's columns and row 3's grants,
+        and row-level security on;
+      - `realtime.topic()` as row 5 defines it.
+
+      It says it is a stub, as the rest of the file does.
+      **Verify:** `npm run test:db` passes exactly as before (115 or
+      the current count). Record it.
+- [ ] T6.2 **The cases, written red** (§7f), in `test/db/cases.sql` or a
+      new file `run.mjs` picks up. Each case sets `realtime.topic` as
+      the provider does. The cases:
+      - the owner of A sends and receives on `tv-now:<A>`, and neither
+        on `tv-now:<B>`;
+      - a co-approver on A receives and cannot send, and does neither
+        on B;
+      - an anonymous session holding no place, and `anon`, do neither;
+      - the owner cannot send a `presence` message;
+      - malformed topics and a missing event are refused without an
+        error;
+      - both policies are `to authenticated`.
+
+      **Verify:** run before the migration exists, and record which
+      fail. Expected: every "can" case fails, because there is no
+      policy.
+- [ ] T6.3 **The migration** `supabase/migrations/<ts>_tv_now_showing.sql`:
+      design §4b's two policies, each preceded by `drop policy if
+      exists`. Push it in its own commit within Merge B.
+      **Verify:** `npm run test:db` all green, including `run.mjs`'s
+      second application of every migration.
+
+## Phase 7 — The phone: what's on the TV now (US-56; design §4d-§4g, §4j)
+
+- [ ] T7.1 **Skeletons and the whole test files.** These three modules
+      export §4j's interfaces and §4e's constants, with every body
+      throwing "not implemented":
+      - `src/lib/slideshow/nowShowing.ts`;
+      - `src/components/manage/nowOnTv.ts`;
+      - `src/lib/review/photosById.ts`.
+
+      Their test files hold every case in §7d's `nowShowing`, `nowOnTv`
+      and `photosById` bullets. The ids are made-up UUIDs, and there
+      are no photographs.
+      **Verify:** every new case fails on "not implemented", and every
+      existing test passes. Record both counts.
+- [ ] T7.2 **Implement `nowShowing.ts` and `photosById.ts`.**
+      `fetchPhotosByIds` reads this event's photos only, through the
+      existing `photos` policy, and makes no request for no ids.
+      **Verify:** their cases pass, and lint is clean.
+- [ ] T7.3 **Implement `nowOnTv.ts`** (§4d, §4e, §4g; P5-P8):
+      - **the reducer:** `shown`, `report`, `tick` and `joinFailed`.
+        Slots keep their photo, and a new one replaces the oldest. A
+        tick that changes nothing returns the same object;
+      - `nowView`;
+      - `tapTarget`, with the pointerdown record's `since`.
+
+      **Verify:** every `nowOnTv` case passes, including the identity
+      checks (`toBe`, not `toEqual`).
+- [ ] T7.4 **The now row's layout rows, written red** (§7e, "The now
+      row"), in `test/layout/nowrow.spec.ts`.
+      - They use `net.realtime.answer()` and
+        `pushBroadcast("tv-now:<fixture event id>", "showing", …)`.
+      - Include a photo outside the newest 18 (a TV photo numbered
+        below 1040).
+
+      Run them against today's code and record which fail. Expected:
+      all of them.
+- [ ] T7.5 **`NowOnTv.tsx`: the channel, the state and the row** (§4d-§4f,
+      §4j).
+      - **`PhotoManager`'s side.**
+        - It keeps a `knownRows` map in state. The map is filled from
+          the TV tiles and the desktop slideshow list, and patched by
+          the existing realtime handler and by every write's result.
+        - It passes `knownRows`, `ensureRows`, `busyIds`, `takeOff` and
+          `publicUrlFor` to `NowOnTv`.
+        - `ensureRows` fetches missing ids with `fetchPhotosByIds`, only
+          while the page is visible.
+      - **`NowOnTv`.**
+        - It runs only when `useMinWidth(1024)` is false.
+        - It joins `nowTopic(eventId)` as a **private** channel and
+          dispatches `report` for each valid payload (`parseReport`).
+        - It dispatches `joinFailed` on a channel error, but not on a
+          timeout.
+        - It dispatches `shown` when the row first appears and on
+          `visibilitychange` to visible.
+        - It ticks once a second. `now` is `performance.now()`, read in
+          callbacks.
+      - **The row.**
+        - The label line is one line, truncated, `aria-live="polite"`,
+          and fixed in height.
+        - Three square slots sit in the tiles' own `grid-cols-3`, with
+          the "Now" badge, "Off the TV" and "Not available".
+        - Accessible names follow §4f.
+
+      **Verify:** T7.4's rows pass for:
+      - the private join, and desktop not joining;
+      - the fill, the oldest slot replaced, and the other two images
+        unchanged;
+      - the row's and the first six tiles' boxes identical across
+        waiting, showing, a new report, not reporting, and nothing on
+        the TV;
+      - off and not available;
+      - not reporting after 12 s and after 25 s;
+      - two screens;
+      - 44 × 44 slots.
+- [ ] T7.6 **The tap** (§4g; P6).
+      - On `pointerdown`, record the slot, its photo id, its `since`
+        and the time.
+      - On `click`, act on `tapTarget(...)`'s id. Only if that row is
+        still approved and in the slideshow, and not busy, call
+        `takeOff` (the existing guarded `removeFromSlideshow`).
+      - A keyboard activation uses the slot and the click time.
+      - The slot shows busy while its write is in flight, then "Off the
+        TV", or live again with the existing notice if the write
+        failed.
+
+      **Verify:** T7.4's rows pass for:
+      - a tap 1 s after a slot filled sends one guarded PATCH, and both
+        that slot and the same photo's tile read "Off the TV";
+      - a tap about 300 ms after a slot changed sends nothing.
+
+      The whole `test:layout` suite is green.
+
+## Phase 8 — The TV: the reporter (US-57; design §4c, §4i)
+
+Starts after Feature 011's T2.2, or on Mon 2027-01-11 on today's
+component if Feature 011 is not merged by then (§4i).
+
+- [ ] T8.1 **The slideshow fixture, and the fake's count route.**
+      - If Feature 011's T5.1 has not created
+        `src/app/fixtures/slideshow/page.fixture.tsx` yet, create it
+        here, as Feature 011 T5.1 describes, with a `?report=1` switch.
+        If it exists, add the switch.
+      - The fake answers `POST /rest/v1/rpc/event_photo_count` from the
+        scenario's rows.
+
+      **Verify:** the fixture renders the first photo at desktop-1280.
+      A normal build lists no `/fixtures` route. Every existing row
+      stays green.
+- [ ] T8.2 **The TV's rows, written red** (§7e, "The TV"), in
+      `test/layout/tv.spec.ts`, driven by `page.clock`. Run them against
+      today's code and record which fail. Expected: every row with
+      `report` on. The `report`-off and join-refused rows pass already,
+      as baselines.
+- [ ] T8.3 **The reporter in `Slideshow.tsx`** (§4c, §4j).
+      - **The prop.** `report: boolean`, false by default.
+      - **The channel.** When `report` is true, one effect opens
+        `nowTopic(eventId)` privately and makes the `screen` id with
+        `crypto.randomUUID()` inside that effect.
+      - **When it sends.**
+        - Only while the channel is `SUBSCRIBED`.
+        - The current report at once on every (re)join.
+        - Whenever the id on screen changes, keeping history with
+          `pushShown`.
+        - From a second timer, whenever `heartbeatDue` says so.
+      - **Failures.** Every send is wrapped, and a failure is ignored.
+      - **Untouched:** the rotation, the interval, the poll, the event
+        channel and the QR.
+
+      **Verify:**
+      - T8.2's rows pass;
+      - lint (React Compiler rules) and build pass;
+      - in the diff, the existing interval effect and channels are
+        unchanged, and no `send` runs outside the `SUBSCRIBED` check.
+
+      Record each.
+- [ ] T8.4 **The slideshow page's owner check** (§4c; P9).
+      - `src/app/e/[slug]/slideshow/page.tsx` calls `getUser()` and
+        passes `report={user?.id === event.organizer_id}`.
+      - An error counts as false.
+      - A guest's request, which has no session, makes no extra network
+        call.
+
+      **Verify:** lint and build. The fixture cannot reach this, because
+      it reads a real session on the server. The cold reviewer checks it
+      (T9.2), and T9.4 step 1 exercises it.
+
+## Phase 9 — Merge B: verify, review, ship, the live check
+
+- [ ] T9.1 **Everything green**, as T5.1, with the new `test:db` cases.
+      Record the counts.
+- [ ] T9.2 **Cold review** of Merge B's diff against US-56, US-57 and
+      US-59's last two bullets, and design §4 and §7f-§7g, briefed as
+      T5.2. Ask it specifically to check three things:
+      - the policies against §4b;
+      - that no send can fall back to REST;
+      - the owner check.
+
+      The step-4 script (T9.3) is part of the diff. Record each round
+      here.
+- [ ] T9.3 **The negative-check script** for §7g step 4, added to the
+      diff before T9.2: `test/live/tv-now-negative.mjs`.
+      - It runs only by hand, with the site's public Supabase URL, its
+        public key and an event id given on the command line.
+      - It does two things, from a machine where nobody is signed in:
+        (a) a private join of `tv-now:<id>`, which must be refused; and
+        (b) a public join of the same name that sends one `showing`
+        report naming a photo id the caller passes.
+      - It reads nothing else and writes nothing else.
+      - Its header says it touches production on purpose (§7g). Nothing
+        runs it automatically.
+- [ ] T9.4 **Deploy, then the owner's five-minute check** (P14; design
+      §7g).
+      - Push to `main`. Confirm a Production deployment reached a
+        terminal state.
+      - Confirm the migration applied **by its effect**. The organizer
+        runs `select policyname, cmd, roles from pg_policies where
+        schemaname = 'realtime' and tablename = 'messages';` and
+        expects the two `tv-now` policies.
+      - Then run §7g's steps 1-4, **in the same sitting as Feature
+        011's T4.3**, on an event with at least 25 photos in the
+        slideshow, at 5 seconds a photo. The TV is opened with "Open TV
+        view" in the owner's signed-in browser, and the owner's phone
+        is on the event page. Step 4 uses T9.3's script.
+
+      Record the devices, the browsers and each step's result.
+      - **If step 4 fails, the now row is unsafe.** Revert Merge B's
+        phone half, tell the organizer, and return to the planner.
+      - Any other failure goes back to the spec, not to a quiet fix.
+
+      Then tick Feature 008's C25.
+      Target: live by **2027-01-15**, before the staff weekend.
+- [ ] T9.5 **Hand to the dry run** (Feature 008 §12c, D4 and D6; T6.8).
+      Message the coordinator with three requests:
+      - open the TV with "Open TV view" from the owner's signed-in
+        browser;
+      - have approvers note whether the phone's "On the TV now" row
+        showed the photo someone pointed at, and any "The TV isn't
+        reporting";
+      - note whether the laptop's Needs review ever showed "Nothing
+        waiting on you." while photos were waiting.
+
+      If T0.1 declined P14, the message also says that §7g's steps 1-4
+      run there before staff use the row. A message, not code.
+
+## Records
+
+- [x] **Amendments, made while writing this feature** (design §10),
+      listed so they can be checked rather than as work outstanding:
+      - Feature 004: requirements US-12, US-15 and US-16; design §1, §3
+        and §6.
+      - Feature 008: design §4, §5b, §12c (D4, D6 and "if something is
+        not ready"), §15e, §15f and §15g; tasks T6.4 and the build-items
+        list.
+      - Feature 009: design §8; tasks Phase 1 notes, T1.3, T1.6, T1.7,
+        T1.9, T1.13 and T5.3.
+      - Feature 010: requirements US-46 and "Out of scope"; design §4b,
+        §4c, §5, §6, §9 and §11; tasks T5.5 and "Handed on".
+      - Feature 011: requirements "Out of scope"; design §8b, §9c and
+        §13; tasks schedule, T4.3 and T5.1.
+      - `specs/PROJECT.md`: Stack, Access control, Realtime, Organizer
+        screens on phones, and Automated checks.
+- [x] **Corrections to this feature's own draft**, made 2026-12-03 when
+      this file was written, and marked in place:
+      - design §2b, §2c and §2f: the bar's loading and failed states had
+        no source, a successful load did not clear the outcome, and an
+        all-dropped page was undefined;
+      - §4b gained item 6, and the live reads moved to T0.3;
+      - §4d now defines `shown`, `joinFailed` and why there is no poll;
+      - §4g and §4j: the pointerdown record carries `since`;
+      - §8 P14's alternative, and §9's "never cut", no longer require a
+        check before the deploy it checks;
+      - §9 puts Merge B's cost to the organizer at T0.1 (§8 question 7),
+        and no longer dates Feature 009 Phases 1-2 "live by 12-01";
+      - §4h and the constitution note rest on the Free plan's verified
+        2 million messages, not an unverified Pro figure;
+      - requirements US-56's waiting criterion covers a return to view,
+        and its cross-reference is §4d.
+
+## Handed on, not done here
+
+- **Cards closing up in the grid** when a photo in the middle is decided
+  elsewhere (design §11). Raise it with the organizer after the dry
+  run.
+- **Keyset paging for Slideshow and Library** (Feature 009 T1.13; P12).
+  Feature 008 K4's spec must either move those sections to keyset
+  paging or record why not (design §6).
+- **Faster removal on signed-out screens** (Feature 011 §13), and a
+  **record of what was on the TV** (ruled out, US-57).
+- **Capacity.** At 1.4 lane-weeks, C25 puts the January plan 1.7-1.9
+  lane-weeks over (Feature 008 §15g, amended). It is for the 01-08
+  checkpoint, with this feature's question: if the build is behind, is
+  the now row worth more than select-all (K4)?

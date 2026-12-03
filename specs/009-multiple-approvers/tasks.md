@@ -137,6 +137,10 @@ Deployable on its own. Nothing here depends on Phases 2-5.
       2 had already been decided by someone else" — from the row count
       returned by the filtered update, not from the size of the
       selection. Design §6 (US-36, third clause).
+      **Closed by Feature 012 T2.1 (2026-12-03):** layout rows on the
+      desktop grid, each shown failing against a named breakage. Ticked
+      after Feature 012 T5.2 returns Go, with the rows and breakages
+      recorded there (Feature 012 T2.5).
 - [x] T1.4 **Review queue tells the reviewer and moves on**: on a
       refused write, show "already decided by someone else" (with what
       it was decided as, read back from the row) before advancing, and
@@ -147,11 +151,15 @@ Deployable on its own. Nothing here depends on Phases 2-5.
       clause).
 - [ ] T1.6 **Keyset paging for Needs Review's "Load more"**
       (`PhotoManager.tsx:272`) — same defect, same fix. Design §7a.
+      **Closed by Feature 012 T2.2**, ticked as T1.3 above. The code is
+      already live (`loadMorePending`); the row is what was missing.
 - [ ] T1.7 **Session horizon replaces `sessionTotal`**: capture the
       `(created_at, id)` of the newest pending photo when the session
       opens and bound the walk at or before it; drop the
       "stop after N steps" rule. Design §7b. **Amends Feature 004
       design §4** — make that amendment in the same change, not after.
+      **Closed by Feature 012 T2.3** (a new review scenario, `horizon`),
+      ticked as T1.3 above.
 - [x] T1.8 **Two figures in the progress indicator**: the reviewer's
       own session tally (local) and the number of the batch still
       waiting (server count, refreshed on the existing poll/realtime,
@@ -161,6 +169,8 @@ Deployable on its own. Nothing here depends on Phases 2-5.
       own tally, a plain statement that others may have decided some of
       it, the count of photos that have arrived since the horizon, and
       a path back through the ones this reviewer skipped. Design §7c.
+      **Closed by Feature 012 T2.4**, which also covers Feature 010
+      P13's "Review the N new photos". Ticked as T1.3 above.
 - [x] T1.10 **`ReviewQueue` subscribes to realtime** on
       `event_id=eq.<id>`, dropping decided rows from the batch and
       handling the displayed photo being decided elsewhere. The
@@ -230,6 +240,19 @@ from the 12-18 items (F008 C5, C7). Also rejected: Playwright end-to-end,
 which needs an owner sign-in and a non-production database, and this
 project has neither.
 
+> **Amended by Feature 012 (design §7a, P13), 2026-12-03: the fixture
+> harness, not jsdom.** Nothing provides a DOM to Vitest here, so jsdom
+> would have been a second harness. It would also need mocks for the
+> router, the Supabase client and realtime, and could not see layout or
+> real timing. Instead, the four tasks close through rows in Feature
+> 010's Playwright fixture harness. That harness renders the real
+> components against synthetic data and a network fake, needs no
+> sign-in, and cannot reach the live project. So it is **not** the
+> end-to-end option rejected above. The "fake realtime channel that can
+> withhold an event" is a fake on the socket itself: silent by default,
+> pushing changes on demand (Feature 012 §7b). The decision's
+> substance stands: automated, test-first, and no manual run 2.
+
 Design reviews requested by the organizer after run 1, in this order.
 They are scheduled as F008 C24 and C25: reviews specced by 12-18, fixes
 live by 01-15, and **both before the in-person staff weekend**, whatever
@@ -245,6 +268,15 @@ date it turns out to be (F008 §15e):
    no database, and cannot reach the live project (Feature 010 §7).
 2. **"Load more" in Needs review**: no "Load more" on phones, and the
    drained-grid gap below.
+   **Specced 2026-12-03 as `specs/012-load-more-and-tv-now/`**, from
+   the organizer's two decisions that day:
+   - **"Top up when it empties."** The laptop's grid loads the next
+     page by itself once drained, and "Load more" shows whenever more
+     are waiting.
+   - **"Show what's on the TV now."** The owner's signed-in TV reports
+     its photo, and members' phones show it with one-tap removal.
+
+   Phones have no grid to page (Feature 010 P9, confirmed).
 
 Known gaps, accepted for now and none blocking:
 - The **component wiring is untested**: the logic is tested, but four
@@ -265,6 +297,10 @@ Known gaps, accepted for now and none blocking:
   disappears with the cards because it sits inside the non-empty
   branch. Only a reload recovers. Rare with one reviewer, likely with
   several. This goes to the "Load more" design review, not a quiet fix.
+  **Designed in Feature 012 (US-54, US-55, §2), 2026-12-03.** The grid
+  tops up when it empties. Photos decided while a page is in flight are
+  dropped from it, which closes a related gap: a photo not yet held,
+  decided mid-request, could come back as a waiting card.
 
 - [ ] T1.13 **Slideshow and Library "Load more" still page with
       `.range()`**, so they have the same skipped-row defect as Needs
@@ -273,6 +309,13 @@ Known gaps, accepted for now and none blocking:
       covers these too. Move both onto `fetchPendingPage`-style keyset
       paging. Follow-up, not on the session 1 critical path: these
       sections are browsed, not worked through as a queue.
+      **Deferred by Feature 012 (design §6, P12), 2026-12-03,** to
+      Feature 008 K4 (select-all), which changes these queries anyway,
+      or to after the course if K4 does not touch them. K4's spec must
+      either do it or record why not. The failure is narrower than
+      Needs Review's: it needs a removal this page's realtime missed,
+      and costs one photo missing from a browsed list. Feature 004
+      design §1's claim that these sets only grow is corrected there.
 
 ## Phase 2 — The migration (the ten predicates)
 
@@ -616,6 +659,13 @@ reviews, and their presence live is confirmed. Rounds so far:
       approver scenario to Feature 010's layout check and run it at
       phone and desktop widths: no Stop/Resume, Settings or approver
       panel; the read-only row present; Share present and collapsed.
+      **Amended by Feature 012 (US-56; design §4b, §4e), 2026-12-03:**
+      the approver scenario also has the "On the TV now" row on phones.
+      A co-approver may receive the TV's report, but not send it.
+      - **Layout row:** with `net.realtime.answer()` and a pushed
+        report, the row fills on a phone, exactly as for the owner.
+      - **No `test:db` case is needed here:** Feature 012 T6.2 already
+        covers who may send and who may receive.
 - [ ] T5.4 Confirm the refusals are real, not cosmetic: as a
       co-approver, attempt from the browser console an `events` update,
       an approver-link read, a `photos` **delete**, and a

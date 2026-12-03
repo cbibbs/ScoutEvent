@@ -36,8 +36,9 @@ place, dated, in the spec it changes.
   failures, and its one server-side check (is this the owner?) fails
   to "don't report", never to an error page (§4c).
 - **Principle 4 (cost).** No new service and no new bill. The
-  provider's realtime messages stay well inside both plans' allowances
-  (§4h).
+  provider's realtime messages stay well inside the Free plan's
+  verified allowance (§4h), which the course's plan does not need to
+  exceed.
 - **Principle 5.** Nothing to operate. One migration, adding two
   policies.
 - **Deploy order** (`PROJECT.md`). The migration adds policies only.
@@ -194,6 +195,16 @@ count could not.
   count and a page that disagree there is at most one automatic load
   per count refresh. A failed top-up is retried at the next count
   refresh (within 30 seconds), and at once by "Try again".
+  *Settled 2026-12-03, when tasks.md was written:* a load that brings
+  back rows **clears** the recorded outcome. A load whose rows were
+  **all** dropped as decided during it records nothing, so a top-up
+  reads again at once. Each repeat needs a fresh decision during its
+  own read, so it cannot loop.
+- **What the bar can show while loading.** A load the person asked for
+  is also held in state, set in the click handler as `loadingMore` is
+  today, so the bar can say "Loading…" and, if it fails, "Couldn't load
+  more. Try again." A top-up's loading is not held in state (next
+  bullet); it is derived.
 - **Why an effect.** Emptiness is only known after state settles, and
   the six ways of emptying (§2a) all reach the same rendered state. So
   a `useEffect` keyed on the five conditions starts the load. It sets
@@ -227,7 +238,9 @@ its 52 px reservation, which Feature 010's T5.5 item 1 rows guard.
 - While any Needs review load is in flight, the bar's button is
   **Loading…**, disabled. A load the person asked for that fails shows
   "Couldn't load more. Try again." in the bar, with the button enabled
-  (US-55).
+  (US-55). With an empty grid, a load the person asked for shows the
+  "Loading the next photos…" row whatever outcome was recorded before
+  it (§2b, "What the bar can show while loading").
 - The heading ("Needs review · N") and the "Review one at a time" chip
   are unchanged, and the chip stays visible in every state.
 
@@ -274,14 +287,15 @@ export type NeedsReviewInput = {
   held: number;              // cards in the grid
   count: number | null;      // server count of waiting photos; null = unknown
   gen: number;               // count generation (§2a, item 5)
-  last: LoadOutcome;         // last load's outcome, if it failed or was empty
+  last: LoadOutcome;         // last load's outcome, if it failed or was empty; cleared by a load that brings rows
+  loading: boolean;          // a load the person asked for is in flight (state, §2b); a top-up's is derived
 };
 
-/** §2a: should the page start a top-up now? */
+/** §2a: should the page start a top-up now? `inFlight` is the ref of §2b (either trigger). */
 export function shouldTopUp(i: NeedsReviewInput & { desktop: boolean; inFlight: boolean }): boolean;
 
 export type NeedsReviewView =
-  | { body: "grid"; bar: null | { held: number; count: number } }
+  | { body: "grid"; bar: null | { held: number; count: number; loading: boolean; failed: boolean } }
   | { body: "nothing" }
   | { body: "loading" | "failed" | "checking"; waiting: number | null };
 
@@ -292,9 +306,18 @@ export function needsReviewView(i: NeedsReviewInput): NeedsReviewView;
 export function dropDecidedDuring(rows: Photo[], decided: ReadonlySet<string>): Photo[];
 ```
 
-`PhotoManager` keeps `last` and `gen` in state, the in-flight flag and
-the decided-during set in refs, and `refreshCounts` increments `gen`
-when the pending count arrives.
+`PhotoManager` keeps `last`, `gen` and `loading` in state, the in-flight
+flag and the decided-during set in refs, and `refreshCounts` increments
+`gen` when the pending count arrives.
+
+*Added 2026-12-03, when tasks.md was written:* `loading` and the bar's
+`loading` and `failed` flags were missing from the draft, which left
+§2c's bar states for a held grid without a source. With an empty grid,
+the body is `loading` when `loading` is true, or when no outcome is
+recorded at `gen`. With cards held, `bar.loading` is `loading`, and
+`bar.failed` is a recorded `failed` outcome while nothing is loading.
+Top-ups happen only with an empty grid, so with cards held a failure
+can only be the person's.
 
 ### 2g. Rejected
 
@@ -398,14 +421,24 @@ each and records the source and date here** before any Phase 6 code:
    the project's "allow public access" setting left on. The guest
    slideshows' Postgres Changes channels are public and must stay so.
 5. Broadcasts sent by clients are not stored.
+6. *(Added 2026-12-03, when tasks.md was written. Read live at T0.3,
+   not from documentation.)* The role that applies migrations on push
+   may create policies on `realtime.messages`. `create policy` needs
+   the table's owner, or a member of its owner's role, and the provider
+   owns its own schemas. Nothing in the draft checked this. If it is
+   false, the migration fails on push.
 
 **Stop condition.** If T0.2 finds item 1, 3 or 4 false, the now row is
 not built. Phase 6 onward stops and returns to the planner, and the
-organizer is told. It is never built on a public channel (§4a).
+organizer is told. It is never built on a public channel (§4a). If
+T0.3 finds item 6 false, Phase 6 stops and returns to the planner
+before the migration is written. The policies might still be applied
+another way, but that is a deploy-order decision for the spec, not for
+the implementer.
 
 **Verified without the live project** (§7f): the two policies' logic,
 against a local stub of `realtime.messages` and `realtime.topic()` that
-mirrors the live definitions T0.2 reads. **Verified once on the live
+mirrors the live definitions T0.3 reads. **Verified once on the live
 project** (§7g, P14): items 1 and 3, positively and negatively.
 
 **Deploy order.** The migration adds policies only. Without it, the
@@ -483,6 +516,23 @@ applied by its effect (`PROJECT.md`, "Migrations and deploy order").
   rows and images only while the page is visible. On coming back into
   view with no fresh report, it shows "Waiting for the TV…" again,
   timed from that moment.
+  *Made exact 2026-12-03, when tasks.md was written:* on coming back
+  into view (`shown`), the phone **forgets every screen and empties the
+  slots**, then waits for the next report. A report's age cannot be
+  trusted across a hidden period, because a sleeping phone may suspend
+  its socket and its clock. The cost is up to one display time, or one
+  heartbeat, of "Waiting for the TV…" after unlocking. The first report
+  then fills the row left to right (§4e).
+- **A refused join** (the channel reports an error, not a timeout)
+  dispatches `joinFailed`, which shows "The TV isn't reporting" at
+  once. A join that times out is retried by the client, and the
+  12-second rule covers it. *(Added 2026-12-03, as above.)*
+- **No polling fallback, and why that is allowed.** `PROJECT.md`
+  (Realtime) pairs every subscription with a poll. Here there is
+  nothing stored to poll, because decision 2 asked for nothing to be
+  kept. So the fallback is the warning and the list below it, which
+  keeps its own refresh. *(Added 2026-12-03, as above;
+  `PROJECT.md` amended to say so.)*
 
 ### 4e. The phone's state (US-56)
 
@@ -569,8 +619,10 @@ photo the person did not mean.
 
 - **A tap acts on the photo that was in the slot when the finger came
   down.** On `pointerdown` the component records the slot, its photo
-  id and the time. On `click` it acts on that recorded id, even if the
-  slot has changed since.
+  id, when that photo arrived in the slot (`since`) and the time. On
+  `click` it acts on that recorded id, even if the slot has changed
+  since. *(`since` added to the record 2026-12-03: without it, the
+  settle rule below cannot be judged once the slot has changed.)*
 - **Only if that photo had been in that slot for `NOW_SETTLE_MS`**
   (1 second) when the finger came down. Otherwise nothing happens, with
   no visual change, as with the review screen's rule (Feature 010 §3g).
@@ -607,8 +659,11 @@ is on the TV now", which is what the organizer asked for.
   5-8 seconds a photo, each delivered to every member's phone that has
   the event page open, say up to five. Over the course's two sessions
   and the dry run, about 90 hours of TV, that is at most ~0.4 million
-  messages, against 5 million a month on Pro (2 million on Free).
-  Feature 008 §4's existing ~0.3 million is unchanged.
+  messages. With Feature 008 §4's existing ~0.3 million, about 0.7
+  million fits inside the **Free** plan's verified 2 million a month
+  (Feature 008 §0). *Corrected 2026-12-03:* the draft also cited "5
+  million on Pro". Feature 008 §0 records Pro's realtime figures as
+  unverified and not load-bearing, and this estimate does not need them.
 - **Connections.** None new: one more channel on sockets the TV and
   phones already hold.
 - **Egress.** A phone with the page visible loads each new photo's
@@ -679,13 +734,23 @@ export function heartbeatDue(lastSentAt: number | null, now: number): boolean;
 other screens), and
 
 ```ts
-/** §4g: the id a tap acts on, or null. `down` is the pointerdown record, absent for a keyboard activation. */
+/**
+ * §4g: the id a tap acts on, or null. `slot` is the slot as it is now.
+ * `down` is the pointerdown record (that slot's photo, when it arrived
+ * there, and when the finger came down), absent for a keyboard activation.
+ * With `down`: down.id, if down.at - down.since >= NOW_SETTLE_MS.
+ * Without: slot.id, if now - slot.since >= NOW_SETTLE_MS.
+ */
 export function tapTarget(
   slot: { id: string | null; since: number },
-  down: { id: string | null; at: number } | null,
+  down: { id: string | null; since: number; at: number } | null,
   now: number,
 ): string | null;
 ```
+
+`tapTarget` only chooses the id. Before writing, the component checks
+that the row is still approved and in the slideshow and that no write
+for it is in flight. *(Signature corrected 2026-12-03, §4g.)*
 
 **`src/lib/review/photosById.ts`** (new): `fetchPhotosByIds(supabase,
 eventId, ids)`, `{ ok, rows }` like `fetchPendingPage`; no request
@@ -831,7 +896,9 @@ the test as an unrecognized request.
 ### 7d. Unit tests (`npm test`)
 
 - `topUp.test.ts`: `shouldTopUp` over every combination of §2a's five
-  conditions; `needsReviewView` for every row of §2c; `dropDecidedDuring`.
+  conditions; `needsReviewView` for every row of §2c, the bar's
+  `loading` and `failed` flags, and an empty grid's `loading` taking
+  precedence over a recorded outcome; `dropDecidedDuring`.
 - `nowShowing.test.ts`: `nowTopic`; `pushShown` (distinct, at most
   three, the same id twice changes nothing, `null` empties);
   `parseReport` (valid; extra fields ignored; another version; four
@@ -844,8 +911,11 @@ the test as an unrecognized request.
   recovery after stale; two screens (following the earlier, switching
   when it stales, counting others); a malformed report ignored; the
   same report twice returning the same state object; a tick changing
-  nothing returning the same object; `tapTarget` at the settle bound,
-  with a pointerdown record whose id differs from the slot's, and
+  nothing returning the same object; `shown` forgetting every screen
+  and emptying the slots; `joinFailed` showing not-reporting at once;
+  `tapTarget` at the settle bound (999 and 1,000 ms), with a pointerdown
+  record, with a record whose photo has since left the slot (it still
+  acts on the recorded photo, judged by the record's `since`), and
   without one.
 - `photosById.test.ts`, against `src/test/modelSupabase.ts`: only this
   event's rows; only the ids asked for; nothing asked, no query.
@@ -912,8 +982,10 @@ and otherwise real waits with the margins Feature 010's T5.2a rows use
 `test/db/stubs.sql` gains a `realtime` schema: `realtime.messages` with
 the live table's columns, row-level security on, the live table's
 grants, and `realtime.topic()` defined as the live project defines it.
-All three are read from the live project at T0.2, read-only, and
-mirrored exactly. The stub says it is a stub, as the others do.
+All three are read from the live project at T0.3, read-only, by the
+organizer in the SQL editor, and mirrored exactly. If the live table is
+partitioned, the stub need not be. The stub says it is a stub, as the
+others do.
 
 Cases, each with `realtime.topic` set as the provider sets it:
 
@@ -981,7 +1053,7 @@ time. "Planner's call" rows are recorded and need no answer.
 | P11 | The phone's TV list ignores taps for 400 ms after a refresh replaces it (Feature 010 T5.5 item 2) | No delay | Feature 010 recommended it | Planner's call |
 | P12 | Feature 009 T1.13 (keyset for Slideshow and Library) deferred to K4 or after the course | Fold it in (about half a day) | A narrow failure, and K4 is about to change those queries (§6) | Planner's call |
 | P13 | The component tests use the Playwright fixture harness, not jsdom | jsdom under Vitest | No second harness; real layout, images, clock and realtime client (§7a) | Planner's call |
-| P14 | **One five-minute owner check after deploy**, with Feature 011's T4.3, including the negative check | Automated checks only; the provider's behaviour first seen at the dry run | The only check of the provider's enforcement, which the now row's safety rests on | **Confirm** |
+| P14 | **One five-minute owner check after deploy**, with Feature 011's T4.3, including the negative check | Automated checks only. The provider's behaviour is first seen at the dry run, where §7g runs before staff use the row. Until then, about a week, the row is live with its safety resting on the documentation (§4b item 3) and the local cases (§7f) | The only check of the provider's enforcement, which the now row's safety rests on | **Confirm** |
 
 **Put to the organizer in plain words:**
 
@@ -998,6 +1070,10 @@ time. "Planner's call" rows are recorded and need no answer.
    or keep the last photos greyed out? (P7)
 6. After this ships, can you spend five minutes with the TV and your
    phone, in the same sitting as the slideshow check? (P14)
+7. *Not a default, a cost (§9):* "what's on the TV now" comes to about
+   three days of work, not the one to two you accepted. Still want it
+   as designed, or in its smallest form, about two and a half days,
+   with one "Now" photo instead of three?
 
 ## 9. Plan placement, cost and capacity
 
@@ -1009,9 +1085,9 @@ decides, in two merges, each with its own cold review:
 - **Merge A, top-up and tests:** Phases 0-5. Depends on nothing in
   flight; it can start whenever a lane frees, in December if one does.
 - **Merge B, what's on the TV now:** Phases 6-9. The policies and the
-  phone half can start any time after T0.2. The TV half follows
-  Feature 011's T2.2 (§4i). Most likely built 01-04 to 01-15, after
-  C26, which itself should start on 01-04 rather than by 01-08.
+  phone half can start any time after T0.2 and T0.3. The TV half
+  follows Feature 011's T2.2 (§4i). Most likely built 01-04 to 01-15,
+  after C26, which itself should start on 01-04 rather than by 01-08.
 
 **Cost**, under Feature 008 *assumption A2*:
 
@@ -1037,7 +1113,9 @@ lane-week before it was specced. Merge A, the original C25, is 0.8, in
 that range. Merge B, the organizer's decision 2, is 0.6 lane-week
 (three days) against the 1-2 days accepted: **1-2 days more than the
 organizer accepted**. Its smallest honest form is about 2.5 days (cut
-items 1 and 2 below).
+items 1 and 2 below). This is put to the organizer at T0.1 with §8's
+questions, not left for the checkpoint, because it is their acceptance
+that it exceeds.
 
 **What it displaces.** Feature 008 §15g, as amended 2026-12-01, was
 already over capacity by 0.8-1.5 lane-weeks with C25 at 0.5-1, and the
@@ -1056,8 +1134,10 @@ and the laptop running the TV has the full list, as today.
 **An observation for the checkpoint, not a change to A2.** Feature 010
 (C24) was counted at 1.3 lane-weeks and went from spec (11-30) to live
 (12-02) in three days. Feature 009 Phases 1 and 2, half of C4-C5's
-counted work, were live by 12-01. If the 01-08 checkpoint counts
-actuals rather than these estimates, the overrun may be much smaller.
+counted work, were live ahead of their 12-11 and 12-18 dates. If the
+01-08 checkpoint counts actuals rather than these estimates, the
+overrun may be much smaller. *(Reworded 2026-12-03: the draft said
+"live by 12-01", which Feature 009's tasks do not date.)*
 
 **If time runs short, cut in this order** (each returns its estimate):
 1. The TV-side layout rows (keep the unit tests and the live check),
@@ -1070,7 +1150,15 @@ actuals rather than these estimates, the overrun may be much smaller.
 **Never cut:** the top-up and the "Load more" control, the drained
 grid's message, §2b's single loader and decided-during set, the tests
 closing Feature 009's four tasks, and §4b's authorization. The now row
-is never shipped on a public channel or without step 4 of §7g.
+is never built on a public channel. It **never stays live past the dry
+run's start without step 4 of §7g having passed**, and a failed step 4
+reverts its phone half (§7g).
+
+*Corrected 2026-12-03, when tasks.md was written.* The draft said "never
+shipped without step 4". Step 4 can only run against the deployed code,
+so that could not be met. It also contradicted P14's alternative. Under
+P14 as recommended, step 4 runs in the sitting straight after deploy.
+Under its alternative, it runs at the dry run, before staff use the row.
 
 ## 10. Amendments this feature makes
 
@@ -1087,7 +1175,7 @@ feature (`CONSTITUTION.md`).
 | `specs/004` design §6 | P9 and P11 confirmed; the now row |
 | `specs/008` design §4 | The report's message volume |
 | `specs/008` design §5b | Working the grid a page at a time needs no "Load more" clicks after top-up |
-| `specs/008` design §12c | D6 watches the now row; what happens if C25 is not live |
+| `specs/008` design §12c | D4 sees the laptop's grid refill; D6 watches the now row; what happens if C25 is not live |
 | `specs/008` design §15e, §15f, §15g | Calendar rows; C25's row; the capacity arithmetic (§9) |
 | `specs/008` tasks | Build items: C25's line; T6.4: what "the TV isn't reporting" means |
 | `specs/009` design §8 | One private Broadcast channel per event, received by members |
@@ -1095,7 +1183,7 @@ feature (`CONSTITUTION.md`).
 | `specs/010` requirements, US-46 and "Out of scope" | The now row; "Show more" rejected; which photo the TV is showing is now designed |
 | `specs/010` design §4b, §4c, §5, §6, §9, §11 | The unknown-count state and the fixed status line (T5.5 item 5); the now row; the overturned rejection of a TV that reports; §9's five items settled |
 | `specs/010` tasks T5.5, "Handed on" | Items 2-4 moved here; item 5 done; C25 specced |
-| `specs/011` requirements, "Out of scope"; design §8b, §13; tasks | The reporter follows T2.2; the `report` prop and the page's owner check; one live sitting; the shared fixture page |
+| `specs/011` requirements, "Out of scope"; design §8b, §9c, §13; tasks | The reporter follows T2.2; the `report` prop and the page's owner check; one live sitting (T4.3's "same sitting as Feature 010's T5.3" is stale: that check ran on 12-02 without it); the shared fixture page |
 | `specs/PROJECT.md` | Stack (Realtime); Access control (the private channel's policies); Realtime (Broadcast for state that is not stored); Organizer screens on phones (live slots and refills); Automated checks (the realtime fake; the `realtime` stub) |
 
 Deliberately **not** amended: **`CONSTITUTION.md`**, because no reach

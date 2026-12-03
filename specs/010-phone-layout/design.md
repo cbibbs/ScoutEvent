@@ -495,6 +495,16 @@ you." and no button.
 >   without zooming the page could grow the button past 52 px. T5.3's
 >   owner phone check covers it.
 
+> **Amended 2026-12-03 (T5.5 item 5), recorded by Feature 012.**
+> - **A third state, built by T5.2a item 4.** When the server's pending
+>   count is unknown (its query failed), the button reads **"Review
+>   waiting photos"**, with no number, until the poll supplies one. It
+>   never says "Nothing waiting on you." while the count is unknown.
+>   "When the count is 0" above means a **known** 0.
+> - **The drained-grid gap on desktop**, which the first bullet below
+>   leaves to C25, is designed in Feature 012 §2: the desktop grid tops
+>   up when it empties. The phone block here is unchanged by it.
+
 - **The button is driven by the server count, not by loaded cards.**
   It renders whenever `needsReview.count > 0`, outside the branch that
   checks `needsReview.items` (§1b). The count is the one already
@@ -610,6 +620,28 @@ photos at the top (the grid would shift under a finger whose tap removes
 a photo); a confirmation per tap (doubles the remedy's cost, and the
 remedy's own mistake is the safe one).
 
+> **Amended 2026-12-03 (T5.5 item 5), recorded by Feature 012.** What
+> §4c now is, beyond the text above:
+> - **The status line** (built by T5.2a item 2). "Refreshing…" and
+>   "Couldn't refresh…" sit in a line that is always present and one
+>   line high, truncated, with `aria-live`. Its text changing never
+>   moves the tiles.
+> - **The empty list's message follows the count** (Feature 012 US-58,
+>   from T5.5 item 4). With the list empty and its fetch not failed,
+>   "Nothing is on the TV yet." shows only when the count is 0.
+>   Otherwise the message is "Tap Refresh to see them." A failed fetch
+>   says "Couldn't load the list. Tap Refresh to try again." The
+>   footer's "When the count is 0" sentence above means exactly this.
+> - **Tiles ignore taps for 400 ms after a refresh replaces the list**
+>   (Feature 012 US-58, P11, from T5.5 item 2). The first load is not a
+>   replace.
+> - **"On the TV now"** (Feature 012 US-56, §4f) sits at the top of the
+>   section, under the heading and above the caption. It is a fixed row
+>   of three slots that follows the TV. The list below it is unchanged.
+> - **"Show more" was rejected** by the organizer on 2026-12-03. The
+>   footer keeps sending people to a computer, so "C25 may replace the
+>   second sentence" above does not happen.
+
 ### 4d. The upload-status row (US-45)
 
 Position 4. Unchanged content. Below `lg`: the status and count on the
@@ -719,6 +751,12 @@ this layout rather than designing one. By role, below `lg`:
 - **Sign out** for an approver session reads as leaving review (§4h;
   Feature 009 T5.1a).
 
+> **Amended by Feature 012 (US-56; design §4b), 2026-12-03.** Position
+> 3 gains the "On the TV now" row for **both roles**. Co-approvers may
+> receive the TV's report, because removing from the slideshow is
+> already their power. Only the owner's signed-in TV may send it.
+> Feature 009 T5.3's approver scenario includes the row.
+
 What Feature 009 must do, recorded there as amendments (§10): T4.1
 places the reviewer-link panel in position 6 inside `PhoneDisclosure`;
 T5.3 adds a `role` to `ManageEventView`, applies the table above, and
@@ -755,6 +793,10 @@ scenario.
   means "in the rotation", not "this frame". (Feature 004 design §1's
   claim that the desktop panel "matches what's coming up next on the
   TV" has the same limit: it shows playing order, not position.)
+  *Amended 2026-12-03 (Feature 012 US-57):* the owner's signed-in TV
+  now **reports** which photo is on screen, though it still records
+  nothing. The list below stays "in the rotation". The "On the TV now"
+  row above it is the frame.
 
 > **Amended by Feature 011 (plan item C26), 2026-12-01.** The third
 > bullet's jumping is fixed there: the TV holds the photo on screen by
@@ -814,7 +856,7 @@ photo on the TV, which is C25's paging question by another name.
 |---|---|
 | Playing order on the phone (today) | Shows the oldest; the urgent photo is at the far end |
 | Order by when each photo was approved: a new `decided_at` column set by a trigger | Exact, and not attribution (Feature 009 US-39 forbids *who*, not *when*). But it is a migration and a trigger landing in the same weeks as Feature 009 Phase 2's migration, for a gain the upload-order proxy mostly already delivers. Revisit if the dry run shows the newest 18 missing the photo people need |
-| The TV broadcasts its position so the phone can show "on screen now" | New realtime traffic from an unauthenticated screen, a slideshow change outside this feature, and it only helps while the photo is on screen |
+| The TV broadcasts its position so the phone can show "on screen now" | New realtime traffic from an unauthenticated screen, a slideshow change outside this feature, and it only helps while the photo is on screen. **Overturned 2026-12-03 by the organizer's decision ("show what's on the TV now"), and built in Feature 012.** Each objection is met there. Only the owner's **signed-in** TV reports, on a private channel only members receive (Feature 012 §4b). It is Feature 012's change, built after Feature 011's. The row also shows the two photos shown before, so it helps after the photo has left the screen (P5, provisional) |
 
 ## 7. Verification: an automated layout check (US-49) — P15
 
@@ -1019,6 +1061,19 @@ C25 runs after this feature and changes the same code.
 5. **The layout check.** C25 adds its own scenarios to §7's check rather
    than a manual pass.
 
+> **Settled by C25 (Feature 012), 2026-12-03.** Item by item:
+> 1. **P9 stood** (confirmed 2026-12-01), so phones have nothing to page.
+> 2. **No "Show more"**, by the organizer's decision of 2026-12-03.
+>    Instead, the owner's signed-in TV reports what it is showing, and
+>    the phone shows it at the top of On the TV (Feature 012 US-56).
+> 3. **The drained grid tops up** on desktop (Feature 012 §2).
+> 4. **The component tests use this feature's §7 harness, not jsdom**
+>    (Feature 012 §7a, P13). They close Feature 009 T1.3, T1.6, T1.7
+>    and T1.9, and P13's end-screen controls are in T1.9's rows.
+> 5. **Feature 012 adds its scenarios here**, together with a realtime
+>    fake on the socket, which is silent by default so no existing row
+>    changes.
+
 ## 10. Amendments this feature makes
 
 Per `CONSTITUTION.md`, each is made in the spec it changes, in that
@@ -1049,8 +1104,9 @@ Deliberately **not** amended:
 
 ## 11. Deliberately not designed here
 
-- "Load more" anywhere (C25, §9).
-- Which photo the TV is showing now (§6).
+- "Load more" anywhere (C25, §9). *Designed in Feature 012, 2026-12-03.*
+- Which photo the TV is showing now (§6). *Designed in Feature 012
+  (US-56, US-57), 2026-12-03.*
 - A `decided_at` column (§6).
 - Undo (decision 4).
 - Thumbnails (Feature 004 §5), and preloading (Feature 008 K6, which

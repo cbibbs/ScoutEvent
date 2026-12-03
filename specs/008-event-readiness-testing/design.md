@@ -364,6 +364,19 @@ by roughly 6×, even allowing that the projector subscribes to
 pending insert and every rejection. No test; confirm only *how the
 provider counts a message* (T0.3) and move on.
 
+> **Added by Feature 012 (design §4h), 2026-12-03.** The TV now sends a
+> short report on a private Broadcast channel each time its photograph
+> changes, and every 10 s when nothing changes (Feature 012 §4c). It is
+> delivered to each member's phone that has the event page open. At 5-8
+> s a photograph and up to five phones, that is at most **~0.4 million
+> messages** over the dry run and both sessions (~90 hours of TV). With
+> the ~0.3 million above, that is ~0.7 million, still inside the free
+> plan's 2 M/month, so the Pro figure (unverified, §0) is not needed.
+> **No new connection:** it is one more channel on sockets the TV and
+> the phones already hold, so the concurrency question below is
+> unchanged apart from that channel. On the TV, the reporting channel
+> is open only in the owner's signed-in browser.
+
 **Concurrency is not clear, and the ambiguity matters.** Each slideshow
 client opens **two** channels — `photos-${eventId}` and
 `event-${eventId}` (`Slideshow.tsx:110` and `:160`) — multiplexed over
@@ -471,6 +484,13 @@ deletion, and ~560 MB of moderation egress (1500 × 0.4 MB full copies
 versus 1500 × ~25 KB thumbnails). That is an unusually good ratio and
 it is the first mitigation to reach for if §11's gate goes against the
 free plan. It is not designed here.
+
+> **Amended by Feature 012 (design §2), 2026-12-03.** The "188 'Load
+> more' clicks" above become none. A grid emptied by its own bulk
+> action, or by other reviewers, now loads the next page by itself.
+> The page size, the 188 pages and the lack of select-all are
+> unchanged, so working the grid at this volume is still 188 rounds of
+> select-and-approve. K4 remains the fix (§15f).
 
 Crucially, a grid of 48 thumbnails that a human scans, deselects the
 bad ones from, and approves the rest **preserves the safety property**
@@ -1382,9 +1402,9 @@ real phones, the real network and real people at once before S1.
 | D1 | **The participant path works on people's own phones over this network.** Scan the QR on the TV, upload, see "done", and see the photograph reach review. Covers a spread of phone makes and browsers, not the organizer's | Nothing new. It is today's path |
 | D2 | **Originals are captured, and at what rate.** For every test upload: did an original arrive, how large is it, and what format did each phone actually hand the browser? (*Assumption A10*: an iPhone may give the page a full-resolution JPEG rather than its HEIC.) Also how long it takes after "done", and what happens when someone closes the page early. **This is US-30's capture-rate figure, and the only chance to get it before S1** | Originals capture: the store-agnostic part and the private Supabase bucket (Pro, decided, §15c). **The plan upgraded on 01-22, with the budget raised to the course figure.** If the free-plan pre-test (§15k) has run, D2 is the path's **second** production test. Otherwise it is the first (§15j, the accepted risk) |
 | D3 | **Several people uploading at once** over the venue's actual network: success rate, time to "done" for the display copy, and time to the original attaching. Includes a deliberate burst (everyone uploads three photos within a minute), because that is what follows each course activity | As D1 and D2 |
-| D4 | **Several people reviewing at once.** Approvers open the reviewer link on their own phones, take places and review together. **Feature 009 T6.3, the four-reviewer concurrency test, is run here**, with at least 50 pending photographs from D3. Record seconds per photograph for T4.1, so the corrected §5a figure becomes a measured one | **Feature 009 Phases 1-5**, with the anonymous sign-in setting on |
+| D4 | **Several people reviewing at once.** Approvers open the reviewer link on their own phones, take places and review together. **Feature 009 T6.3, the four-reviewer concurrency test, is run here**, with at least 50 pending photographs from D3. Record seconds per photograph for T4.1, so the corrected §5a figure becomes a measured one. **Added 2026-12-03 (C25, Feature 012):** while approvers decide on their phones, the laptop's Needs review grid refills by itself when they drain it, and never says "Nothing waiting on you." while photographs wait | **Feature 009 Phases 1-5**, with the anonymous sign-in setting on. **C25's Merge A** for the grid |
 | D5 | **The join QR scans on a real screen at a real distance.** Each tester records the farthest distance at which their phone scanned it, their phone model, and the TV's diagonal. Feature 005 requires the code to scan "from a few steps from the screen", **not** from the back of a room. The October text here said "back of the room", and that is a stronger requirement than any spec makes. Record the distance. If the organizer wants back-of-room scanning, that is a Feature 005 amendment (a bigger card covering more of each photo), not a dry-run failure. A TV is physically smaller than the course projector, so the measured distance **understates** the course's. *Assumption A14: scan distance scales roughly with the code's physical width* | Nothing new |
-| D6 | **The screen survives a weekend.** The laptop and TV run the slideshow for a sustained period. Watch for stalls or blanks between slides (Feature 006 T5.5's observation, on a real network), for photographs appearing after approval, and for the laptop sleeping, dimming or throttling a background tab. **Added 2026-12-01 (C26, Feature 011):** the TV opened from the owner's signed-in browser (Feature 011 P2); no jump when photographs are approved or removed; a photograph pulled from a phone leaves the TV at once, and a signed-out phone within ~30 s. Note how long new photographs take to come up (Feature 011 US-52) | Nothing new for the stalls. Laptop power settings go in the run book. **C26** for the rest |
+| D6 | **The screen survives a weekend.** The laptop and TV run the slideshow for a sustained period. Watch for stalls or blanks between slides (Feature 006 T5.5's observation, on a real network), for photographs appearing after approval, and for the laptop sleeping, dimming or throttling a background tab. **Added 2026-12-01 (C26, Feature 011):** the TV opened from the owner's signed-in browser (Feature 011 P2); no jump when photographs are approved or removed; a photograph pulled from a phone leaves the TV at once, and a signed-out phone within ~30 s. Note how long new photographs take to come up (Feature 011 US-52). **Added 2026-12-03 (C25, Feature 012):** the owner's and approvers' phones show "On the TV now", following the TV. Note whether it showed the photograph someone pointed at, whether a photograph pulled from it left the TV, and any "The TV isn't reporting". If the owner's live check (Feature 012 T9.4, P14) was not done before, its steps run here before staff use the row | Nothing new for the stalls. Laptop power settings go in the run book. **C26** for the rest. **C25's Merge B** for the "On the TV now" row |
 | D7 | **The owner's controls work under real conditions.** Stop, then Resume, from the owner's phone: does the QR vanish and return on the TV without a reload? Raise the photo limit. Delete a junk photograph and **confirm its original is gone as well** | Deletion covering originals (§15c) |
 | D8 | **The owner's session holds.** The owner signed in on the laptop the day before (§12b). It is still signed in on Sunday | Nothing new |
 | D9 | **The announcement works.** Staff given only the announcement text, as participants will be, can scan, upload and keep the page open long enough for the original to finish, without help. Note every point where someone asked a question | The hand-out (T6.8) |
@@ -1426,6 +1446,18 @@ still photographs of identifiable people (principle 2).
   screen also moves off a photograph that leaves (Feature 011 §1e).
   S1 then runs on today's behaviour unless the fix lands in the week
   after the dry run.
+- **C25, "Load more" (Feature 012), not live** (added 2026-12-03). It
+  ships as two merges, and each can miss on its own.
+  - **Merge A missing.** A laptop grid drained by approvers on phones
+    says "Nothing waiting on you." with a non-zero count, and only a
+    reload brings the next page. Brief the laptop's reviewer to reload,
+    or to use "Review one at a time", which is unaffected. Feature
+    009's T1.3, T1.6, T1.7 and T1.9 stay open, though their code is
+    live.
+  - **Merge B missing.** Phones show the newest 18 on the TV, and an
+    older photograph is pulled from the laptop, as today.
+  - **Neither is a safety loss.** Pulling a photograph works either
+    way.
 
 **If the staff weekend is earlier than assumed**, the cutoff moves to
 its Wednesday and less is ready. Using §15g's lanes:
@@ -1763,13 +1795,16 @@ staff weekend's date (A12, Q8).*
 |---|---|
 | Mon 2026-11-30 | **Decided:** Pro from 01-22. Q1-Q7 answered (§15i) |
 | Tue 2026-12-01 | **C26 specced** (Feature 011, the slideshow's jumps), at the organizer's request the same day |
-| Fri 2026-12-04 | Select-all spec, Feature 006's store amendment detailed, small specs (poll, preload). **Feature 011's P1-P3 answered (C26)** |
-| Fri 2026-12-11 | Feature 009 Phase 1 live. Payment details on file. **Storage baseline B and orphan cleanup** (now a prerequisite of §15k) |
-| Fri 2026-12-18 | Feature 009 Phase 2 live, then anonymous sign-ins on (after the guard). Originals' store-agnostic part live (target). **Both design reviews specced: the phone layout, then "Load more" (C24, C25)** |
+| Thu 2026-12-03 | **C25 specced** (Feature 012), after the organizer's two decisions that day: "top up when it empties" and "show what's on the TV now". Its seven questions (Feature 012 §8) go to the organizer with it. *Added 2026-12-03* |
+| Fri 2026-12-04 | Select-all spec, Feature 006's store amendment detailed, small specs (poll, preload). **Feature 011's P1-P3 answered (C26)** *Done early: answered 2026-12-01* |
+| Fri 2026-12-11 | Feature 009 Phase 1 live. Payment details on file. **Storage baseline B and orphan cleanup** (now a prerequisite of §15k). **Feature 012's answers (its T0.1) at the latest** |
+| Fri 2026-12-18 | Feature 009 Phase 2 live, then anonymous sign-ins on (after the guard). Originals' store-agnostic part live (target). **Both design reviews specced: the phone layout, then "Load more" (C24, C25)**. *Done early (2026-12-03): C24 specced 11-30 and live 12-02; C25 specced 12-03. C25's Merge A can be built in December if a lane frees* |
 | 12-19 → 01-03 | Holidays (*A1*) |
 | Mon 2027-01-04 | Check the project is awake, and restore it if not, **before** the first push (§12a-i) |
 | from the originals store going live (target ≤ Fri 01-15) | **Free-plan originals pre-test with a small budget** (§15k, T6.9) |
-| Fri 2027-01-15 | Feature 009 Phases 3-5, the originals store, Comfortable items live (target). **The design reviews' fixes live (C24, C25). The slideshow fix live (C26)**, built 01-04 to 01-15 and started by 01-08. Hand-out content fixed |
+| Fri 2027-01-08 | **Capacity checkpoint** (§15g, decided 2026-12-01). If the build is behind, the cut order is put to the organizer, not applied: K6, then K5, then K4. **Added 2026-12-03 (Feature 012 §9):** plus one question. Is the "On the TV now" row (C25's Merge B) worth more than select-all (K4)? |
+| Mon 2027-01-11 | If Feature 011 (C26) is not merged by today, C25's TV reporter is built on today's slideshow and C26 rebases (Feature 012 §4i). *Added 2026-12-03* |
+| Fri 2027-01-15 | Feature 009 Phases 3-5, the originals store, Comfortable items live (target). **The design reviews' fixes live (C24, C25). The slideshow fix live (C26)**, built 01-04 to 01-15 and started by 01-08. Hand-out content fixed. *Amended 2026-12-03:* C26 should start on 01-04 rather than by 01-08, because C25's TV half follows it. C25's owner check runs in the same sitting as C26's (Feature 012 T9.4, Feature 011 T4.3) |
 | Wed 2027-01-20 | **Build cutoff**: every S1 "Cannot run without" item verified live. Pre-test photographs deleted and the **budget closed** again. Run book and hand-out final |
 | Fri 2027-01-22 | **Pro upgrade** (decided date). Budget raised to the course figure. Owner's timed sign-in on the course laptop |
 | Sat-Sun 01-23/24 | **Dry run: the staff weekend** (*A12*, Q8 open). §12c. C24, C25 and C26 must be live before it. **If Q8 puts it earlier**: before 01-15, the C24/C25/C26 fixes move ahead of Phases 3-5 and the originals store; before 12-18, the reviews themselves do too, and the timing goes back to the organizer |
@@ -1822,9 +1857,9 @@ staff weekend's date (A12, Q8).*
 | C21 | S1 review, then S1 fixes, then the S2 freeze | ✓ | ✓ | 02-12 / 02-26 / 03-01 | T6b.1, T6b.5 |
 | C22 | Event 2 created and configured, its reviewer link made. S2−7, S2−1 and morning checks | ✓ | ✓ | 02-26, 03-04, 03-05 | §12a-i, §15b |
 | C23 | Event 2's photo limit recomputed from event 1's actual use | — | ✓ | 03-04 | §3a |
-| C24 | **Design review: the phone layout** of review and manage, starting with the review queue's back-to-grid control, which the organizer found "hard to navigate" in F009 run 1. Then its fixes. Staff test on their own phones at the dry run, and co-approvers will mostly review on phones. Needs about 10 minutes of organizer input | ✓ | ✓ | review specced 12-18; fixes live 01-15. **Must be live before the staff weekend, whatever Q8's date** | F009 tasks.md, Phase 1 notes |
-| C25 | **Design review: Needs review "Load more"**: absent below 1024px, and a grid drained by other reviewers shows "Nothing waiting on you." with a non-zero count. Then its fix, with the component tests that close F009 T1.3, T1.6, T1.7 and T1.9. Runs after C24, because both touch the phone layout | ✓ | ✓ | review specced 12-18; fix live 01-15. **Must be live before the staff weekend, whatever Q8's date** | F009 tasks.md, Phase 1 notes |
-| C26 | **Slideshow steady advance** (added 2026-12-01, at the organizer's request). The TV jumps to an unrelated photograph whenever one is approved, removed or refreshed, because it shows `photos[tick % photos.length]`; with uploads and approvals all session in front of 50-80 people, the room would see it constantly. The fix holds the photograph on screen by identity; a photograph pulled from the TV still leaves it at once and can no longer be brought back by a stale refresh. Staff should see the TV behave under real uploads at the dry run (D6). ~0.5 lane-week (§15g). Needs about 10 minutes of organizer input (Feature 011 P1-P3) | ✓ | ✓ | specced 12-01; P1-P3 answered 12-04; live 01-15 (target), cutoff 01-20. **Must be live before the staff weekend, whatever Q8's date.** Missed: S1 runs on today's jumping screen, which is not a safety loss (pulling a photograph works either way) | F011 |
+| C24 | **Design review: the phone layout** of review and manage, starting with the review queue's back-to-grid control, which the organizer found "hard to navigate" in F009 run 1. Then its fixes. Staff test on their own phones at the dry run, and co-approvers will mostly review on phones. Needs about 10 minutes of organizer input | ✓ | ✓ | ~~review specced 12-18; fixes live 01-15~~ **Done: specced 11-30, live 12-02** (Feature 010; corrected 2026-12-03). **Must be live before the staff weekend, whatever Q8's date** | F009 tasks.md, Phase 1 notes |
+| C25 | **Design review: Needs review "Load more"**: absent below 1024px, and a grid drained by other reviewers shows "Nothing waiting on you." with a non-zero count. Then its fix, with the component tests that close F009 T1.3, T1.6, T1.7 and T1.9. Runs after C24, because both touch the phone layout. **Specced 2026-12-03 as Feature 012**, shaped by the organizer's two decisions that day. (1) The laptop's grid **tops up when it empties**, and "Load more" shows whenever more photographs are waiting. (2) Members' phones show **what's on the TV now**, reported by the owner's signed-in TV over a private channel, with one-tap removal. "Absent below 1024px" was settled by C24: phones review on the review screen (Feature 010 P9). It ships as two merges: A (top-up, the F009 tests, Feature 010's three follow-ups) and B (the "On the TV now" row). ~1.4 lane-weeks (§15g). Needs ~10 minutes of organizer input, plus a five-minute owner check in C26's sitting | ✓ | ✓ | specced 12-03; answers by 12-11; live 01-15. **Must be live before the staff weekend, whatever Q8's date.** Missed: without Merge A, the laptop needs a reload when drained; without Merge B, phones show the newest 18, as today. Neither is a safety loss (§12c) | **F012** (was: F009 tasks.md, Phase 1 notes) |
+| C26 | **Slideshow steady advance** (added 2026-12-01, at the organizer's request). The TV jumps to an unrelated photograph whenever one is approved, removed or refreshed, because it shows `photos[tick % photos.length]`; with uploads and approvals all session in front of 50-80 people, the room would see it constantly. The fix holds the photograph on screen by identity; a photograph pulled from the TV still leaves it at once and can no longer be brought back by a stale refresh. Staff should see the TV behave under real uploads at the dry run (D6). ~0.5 lane-week (§15g). Needs about 10 minutes of organizer input (Feature 011 P1-P3) | ✓ | ✓ | specced 12-01; P1-P3 answered 12-01 (target was 12-04); live 01-15 (target), cutoff 01-20. **Must be live before the staff weekend, whatever Q8's date.** Missed: S1 runs on today's jumping screen, which is not a safety loss (pulling a photograph works either way) | F011 |
 
 **Comfortable.** Materially reduces risk or workload. Listed in the
 order they yield (§15g).
@@ -1958,6 +1993,42 @@ possible if the slip is visible by ~01-08.
 > as a decision, K6 first. It is not applied silently. Whatever happens,
 > "Cannot run without" items, C7 and C8 above all, take precedence over
 > K4-K6 for the build lane.
+
+> **Amended 2026-12-03, by Feature 012 (design §9), when C25 was
+> specced.** C25 is no longer "taken as 0.5-1":
+>
+> | Item | Pro |
+> |---|---|
+> | Slack before the cutoff, from the table above | ~1.5 |
+> | C24, the phone layout (Feature 010 §12) | −1.3 |
+> | C25, "Load more" (Feature 012 §9): Merge A 0.8, Merge B 0.6 | −1.4 |
+> | C26, the slideshow fix (Feature 011 §11; +0.2 if its P1 alternative is chosen) | −0.5 to −0.7 |
+> | **Remaining** | **−1.7 to −1.9** |
+>
+> - **Against what was assumed.** Merge A, the original C25, is 0.8,
+>   inside the 0.5-1 that was assumed. Merge B is the organizer's
+>   decision 2 of 2026-12-03, accepted at "about 1-2 extra days".
+>   Feature 012 estimates it at about 3 days, or 2.5 in its smallest
+>   form. **That overrun goes to the organizer now**, with Feature
+>   012's questions (its T0.1), not at the checkpoint.
+> - **Nothing moves now.** The organizer's decision of 2026-12-01
+>   stands: K4-K6 are kept for S1, the risk is accepted, and the
+>   checkpoint is Fri 01-08.
+>   - 1.7-1.9 is still below K4-K6's 2 lane-weeks. So **no "Cannot run
+>     without" item has to give way, but only just**: at the top of the
+>     range, all three Comfortable items would be needed to cover it.
+>   - At the checkpoint the order above is put to the organizer, not
+>     applied: K6, then K5, then K4.
+> - **The checkpoint gains one question**, because Merge B is the
+>   organizer's own addition, not a safety item: if the build is
+>   behind, is the "On the TV now" row worth more than select-all (K4)?
+>   Without it, phones show the newest 18, and the laptop running the
+>   TV has the full list, as today.
+> - **For the checkpoint, not a change to A2.** C24 was counted at 1.3
+>   lane-weeks and went from spec (11-30) to live (12-02) in three days.
+>   Feature 009 Phases 1 and 2 were live ahead of their 12-11 and 12-18
+>   dates. If the checkpoint counts actuals rather than these estimates,
+>   the overrun may be much smaller.
 
 ### 15h. What is infeasible in the time available
 

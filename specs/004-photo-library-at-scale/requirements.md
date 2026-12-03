@@ -48,6 +48,16 @@ size.
   live. A brand-new upload SHALL NOT be silently inserted into an
   already-loaded, position-sensitive page — see design.md §3 for why and
   how the count still updates live.
+- **Added by Feature 012 (US-54, US-55), 2026-12-03, from the
+  organizer's decision that day.** WHEN the Needs Review grid in the
+  desktop layout holds no photos while photos are waiting, THE SYSTEM
+  SHALL load the next page into it by itself, oldest first. THE SYSTEM
+  SHALL offer to load more whenever more photos are waiting than the
+  grid holds, including when it holds none, and SHALL NOT say that
+  nothing is waiting while photos are. A page loaded into an empty grid
+  is a first page, not an insertion, so the criterion above still
+  holds: nothing is added to a grid that holds photos except a page the
+  organizer asks for, at the end.
 
 ### US-13: Find and act on photos in bulk
 
@@ -131,6 +141,12 @@ photo ever approved.
   pulling a photo that has just gone up, and playing order puts the
   newest at the far end. A removed photo is marked in place rather than
   dropped from the list, so nothing moves under a finger.
+  **Amended by Feature 012 (US-56, US-57), 2026-12-03.** In the phone
+  layout the section now starts with what the TV is showing now and the
+  two photos it showed before (*Feature 012 P5, provisional*), reported
+  by the TV itself, each taken off in one tap. The newest-first list
+  below it is unchanged. Neither is playing order; the desktop layout's
+  section still is.
 - THE SYSTEM SHALL let the organizer select photos in this section and
   remove them from the slideshow in bulk, using the same selection
   mechanism as US-13.
@@ -164,6 +180,9 @@ filters, bulk actions) stay desktop-first.
   is overturned, the inline cards return in Feature 010 §4b's form.
   Per-photo removal from the slideshow stays, as Feature 010 US-46
   describes it.
+  **Confirmed 2026-12-01** by the organizer (Feature 010 T0.1, P9:
+  "big button only"). The amendment above is no longer provisional.
+  *Recorded 2026-12-03 by Feature 012, per Feature 010 T5.5 item 5.*
 - THE SYSTEM SHALL show Library as a read-only summary on that viewport
   (recent photos, total count) rather than its full
   search/filter/sort/bulk toolset.
@@ -174,6 +193,9 @@ filters, bulk actions) stay desktop-first.
   computer for the full library"), not a dismissible banner at the top
   of the page. The banner returned on every visit and sat above the
   review button the organizer asked to be first.
+  **Confirmed 2026-12-01** by the organizer (Feature 010 T0.1, P11).
+  No longer provisional. *Recorded 2026-12-03 by Feature 012, per
+  Feature 010 T5.5 item 5.*
 - THE SYSTEM SHALL NOT require a separate app, route, or link for this —
   the same Manage Event page adapts to viewport width.
 

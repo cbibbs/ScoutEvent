@@ -77,6 +77,25 @@ if (search.trim()) q = q.ilike("uploader_name", `%${search.trim()}%`);
 > mode there is an occasional repeat rather than an omission, which is
 > the right way round.
 
+> **Corrected by Feature 012 (design §1e item 1, §6), 2026-12-03.** The
+> last sentence above is wrong. Those sets do shrink:
+> - **Slideshow** shrinks whenever a photo is taken off the TV, and
+>   day-3 curation does that in bulk.
+> - **Library** shrinks under a status or slideshow filter whenever a
+>   photo changes state.
+>
+> So offset paging there can **omit** a photo, not only repeat one. It
+> needs a removal this page's realtime missed. Removals the page does
+> see are reconciled locally, which keeps the offsets aligned. The
+> result is one photo missing from a list someone is browsing, not a
+> photo nobody reviews: Needs Review, where it would be that, is
+> already keyset.
+>
+> Moving both sections to keyset paging (Feature 009 T1.13) is
+> **deferred** to Feature 008 K4, which changes these queries anyway, or
+> to after the course (Feature 012 P12). K4's spec must either do it or
+> record why not.
+
 `NEEDS_REVIEW_PAGE_SIZE`/`SLIDESHOW_PAGE_SIZE`/`LIBRARY_PAGE_SIZE` (start
 at 8/16/24 — matches the canvas mockup's "Showing 1-8 of 47" / "Showing
 1-16 of 58" / "Showing 1-24 of 220") are tuning constants, not protocol.
@@ -195,6 +214,29 @@ this feature removes. Revised behavior:
   Feature 003's full re-fetch, so a dropped realtime connection still
   self-heals the *counts* without re-pulling every row; a stale loaded
   page resolves itself next time the organizer pages or refreshes.
+
+> **Amended by Feature 012 (design §2, §3), 2026-12-03, from the
+> organizer's decision that day.** In the desktop layout, a Needs Review
+> grid that holds **no** cards while photos are waiting now loads the
+> next page by itself, oldest first ("top-up"). That also covers new
+> arrivals into a grid that was empty because nothing was waiting
+> (*Feature 012 P1, provisional*). Three rules keep this section's
+> rules intact:
+>
+> - **A first page into an empty grid is not an insertion.** The INSERT
+>   rule above guards a loaded page's bounds, and an empty grid has
+>   none. A grid that holds any card gains photos only from a page the
+>   organizer asks for, at the end.
+> - **Photos decided while a page is in flight are dropped from it**
+>   when it lands, whether or not they were held. A decided photo can no
+>   longer come back as a waiting card when its realtime update beats
+>   the response.
+> - **The counts above drive it.** The top-up fires on the server's
+>   count, at most once per count refresh while the count and the page
+>   disagree.
+>
+> "Load more" now shows whenever more photos are waiting than the grid
+> holds, including when it holds none, and says so when it fails.
 
 ## 4. "Review one at a time"
 
@@ -338,6 +380,18 @@ both** (Feature 006 design §1a/§1b/§6):
 >   below applies to it too.
 >
 > The bullets below are the original design, kept for the record.
+
+> **Amended by Feature 012, 2026-12-03.**
+> 1. **Confirmed.** P9 and P11 in the box above were confirmed by the
+>    organizer on 2026-12-01 (Feature 010 T0.1) and are no longer
+>    provisional. That is Feature 010 T5.5 item 5.
+> 2. **"On the TV" now starts with what the TV is showing now.** The
+>    owner's signed-in TV reports its photo over a private channel, and
+>    the phone shows that photo and the two before it, each taken off in
+>    one tap (Feature 012 US-56, §4). The newest-18 list below is
+>    unchanged. The organizer rejected "Show more" for it on 2026-12-03.
+> 3. **The desktop Needs Review grid refills itself when it empties**
+>    (Feature 012 §2; §3 above, amended).
 
 Manage Event is desktop-first — search, filters, sort, and bulk
 multi-select are built for a mouse/keyboard and a wide grid, and stay

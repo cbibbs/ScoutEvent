@@ -12,6 +12,11 @@ Q8 decides. Most likely built 01-04 to 01-15; start by Fri 01-08. It
 can start earlier if a lane frees: nothing else in flight touches
 `Slideshow.tsx`. **K5 (bounded refresh) must come after this**, not
 before (design §5c).
+*Amended 2026-12-03 (Feature 012 §4i):* **start on Mon 01-04 rather
+than by 01-08.** Feature 012's TV reporter (C25's Merge B) follows T2.2
+and changes the same file. If this is not merged by **Mon 01-11**,
+Feature 012 builds the reporter on today's `Slideshow.tsx`, and this
+change rebases onto it.
 
 **How verification works here.** Phase 1 is test-first: the reducer's
 tests are written before its behaviour and seen failing, as Feature 009
@@ -141,7 +146,13 @@ changes before T1.1.
 - [ ] T4.3 **Deploy, then the owner's five-minute check** (P3; design
       §9c). Push to `main`; confirm a Production deployment reached a
       terminal state and the live site serves it (`PROJECT.md`, deploy
-      order). Then, in the same sitting as Feature 010's T5.3, on an
+      order).
+      *Amended 2026-12-03 (design §9c):* "the same sitting as Feature
+      010's T5.3" below is stale, because that check ran on 12-02. This
+      shares a sitting with **Feature 012's T9.4** instead, which needs
+      at least 25 photos in the slideshow, so use an event that meets
+      both.
+      Then, in the same sitting as Feature 010's T5.3, on an
       event with moderation on and at least six photos in the
       slideshow, interval 5 s:
       - **TV:** the laptop, owner signed in, the TV view opened with
@@ -187,6 +198,13 @@ changes before T1.1.
       **Verify:** the scenario fails against the pre-C26 component and
       passes against the new one under `npm run test:layout`. Record
       both.
+      *Amended 2026-12-03 (Feature 012 §4i, its T8.1):* the fixture page
+      and the fake's `rpc/event_photo_count` route are shared with
+      Feature 012. Whichever change lands first creates them, and the
+      other uses them. Feature 012 adds a `?report=1` switch. Its
+      realtime fake (Feature 012 T1.1) can also push live changes, so
+      the signed-in path that "cannot be seen" in design §9b can be
+      driven here if wanted.
 
 ## Conditional — only if T0.1 overturns P1
 

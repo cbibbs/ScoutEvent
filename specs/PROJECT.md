@@ -25,7 +25,7 @@ wins.
 | Database | Supabase Postgres | RLS is the access control layer; the browser talks to it directly |
 | Display photos | Supabase Storage | 1600px/2560px copies — every screen reads these. **Public-read today; decided to become a private bucket read through signed URLs** (Feature 006 design §6, `CONSTITUTION.md` decision 1). Not yet built |
 | Original photos | Cloudflare R2, private bucket — **or, on a paid Supabase plan, a private Supabase bucket** | Specced in Feature 006. **Pro's database half (`20261201000000`) is merged, applied and verified live (2026-12-01, Feature 006 T3P.19). Its client half, and a second migration it needs (`20261202000000`), are specced (Feature 006 §3c) and not built.** R2 is not built, and is gated on an unanswered billing question (T0.1). Chosen for free egress, not capacity, and only for originals — see that design's §1a for why display copies did not follow. **Amended 2026-11-30:** the same rule gives a plan-dependent answer. On Pro, originals belong in a private Supabase bucket, owner-only, failing closed whenever the project is not on a paid plan. R2 stays the only free-plan route. **The Wood Badge course builds the private Supabase bucket**: Pro was decided 2026-11-30 (`CONSTITUTION.md` row 7; Feature 006 §1a, "on a paid plan"; Feature 008 §15c, §15j) |
-| Realtime | Supabase Realtime (postgres_changes) | Always paired with a polling fallback; see "Realtime" below |
+| Realtime | Supabase Realtime (postgres_changes); **Broadcast on one private channel per event** for the TV's "now showing" report (Feature 012, specced 2026-12-03, not built) | Postgres Changes are always paired with a polling fallback. The Broadcast report stores nothing, so it has none and warns instead; see "Realtime" below |
 | QR codes | `qrcode.react` | Renders locally, no API call, no rate limit |
 | Fonts | Fraunces and Work Sans, **bundled woff2** via `next/font/local` (from DEPLOY-1) | No build-time download. `next/font/google` is banned by lint; see "Builds must not depend on the network" |
 | Image compression | `browser-image-compression` | Runs in the guest's browser before upload |
@@ -270,6 +270,27 @@ across every feature and should keep holding:
    live project and record that you did. Feature 007 §3 asserted one
    that never worked for anybody, and nothing caught it because nothing
    tried it.
+5. **A realtime channel that members act on is private, and its
+   policies follow rules 2 and 4's split.** *Added 2026-12-03 (Feature
+   012 §4b; specced, not built).* The TV's "now showing" report travels
+   on `tv-now:<event id>`, a **private** Broadcast channel. The provider
+   checks a join against policies on its `realtime.messages` table:
+   - **Receive** is membership, `can_moderate_event()`, as for reading
+     photographs.
+   - **Send** is an identity match on the owner
+     (`organizer_id = auth.uid()`), as for deletion. Only the owner's
+     signed-in TV may tell members' phones what is on screen.
+   - Both policies are `to authenticated`, so the `anon` role gets
+     nothing, and an anonymous session without a place matches neither.
+   - **Never put anything a member acts on over a public channel.**
+     Anyone with the public key and an event id, both public, can send
+     on one. A forged "on the TV now" would make the organizer pull the
+     wrong photograph, which is a moderation failure (`CONSTITUTION.md`
+     principle 1).
+   - **The check runs at join**, so revoking a co-approver stops their
+     reports only when their phone reconnects (within about an hour).
+   - As rule 4 says, the policies' effect is checked on the live project
+     (Feature 012 T9.4), not assumed from the SQL.
 
 ## Reach changes made outside a feature
 
@@ -668,6 +689,22 @@ provider's documentation:
   poll made cheaper must still be able to report that a row has gone
   (Feature 008 §2b-i). Feature 011 T4.3 observes this; correct this
   paragraph from what it finds.
+- **Broadcast for state that is not stored.** *Added 2026-12-03 (Feature
+  012 §4a-§4d; specced, not built).* The TV's "now showing" report is a
+  Broadcast message on a private channel. It writes no row, so **there
+  is nothing to poll, and it is the one subscription without a polling
+  fallback**. In place of the poll:
+  - **The sender re-sends** on every (re)join, and every 10 s when
+    nothing changes.
+  - **The receiver treats silence as an answer.** When nothing arrives
+    for a set time, or the join is refused, it says the TV isn't
+    reporting and points to the stored list, which keeps its own
+    refresh.
+  - **A receiver coming back into view forgets what it had**, because a
+    sleeping phone's socket and clock cannot be trusted.
+  - **Send only once the channel is joined.** realtime-js falls back to
+    a REST endpoint for a `send()` on an unjoined channel, so an
+    unguarded send becomes an HTTP request nobody designed for.
 
 ## Organizer screens on phones
 
@@ -693,6 +730,18 @@ and the organizer's laptop is busy running the TV.
   person refreshes (Feature 010 US-46; P10 confirmed 2026-12-01). That
   includes status lines: a "Refreshing…" or "Couldn't refresh" message
   must never push the list down.
+  *Extended 2026-12-03 (Feature 012; specced, not built).* There are now
+  three ways content can change under a tap, each with its own rule:
+  - **Content that changes by itself** (the "On the TV now" row) keeps
+    each item in its own place while it is shown, and is the same size
+    in every state. A tap acts only on the item that was under the
+    finger when it came down, and only if that item had been in place
+    for a settle time (1 s).
+  - **A list a refresh has just replaced** ignores taps for the
+    decision rule's 400 ms.
+  - **A grid that refills itself** does so only when it is empty, so
+    nothing already shown moves. The new cards ignore decisions for
+    400 ms.
 - Keyboard hints only at `lg` with a fine pointer.
 - **Hide on a plain wrapper, never on a component class.** `.chip`,
   `.select-chip`, `.btn` and `.section-label` are unlayered CSS that set
@@ -715,3 +764,22 @@ sign in.
 A new check that needs real data should follow the same rule:
 synthetic data, a store of its own, and no path to the live project.
 Never point a check at production to save setting one up.
+
+*Added 2026-12-03 (Feature 012 §7; specced, not built).* Two things
+reach further without breaking that rule.
+- **`test:layout` gains a realtime fake** on the socket itself
+  (`test/layout/realtime.ts`). It is **silent by default**, so no
+  existing row changes. A row that needs it switches it on to answer
+  joins, push `photos` changes and broadcasts, and record what the page
+  sends. Its wire format is read from the installed realtime-js, and
+  its header names the version. A REST broadcast is not answered, so
+  an unguarded send fails the row.
+- **`test:db` gains a stub of the provider's `realtime` schema**: the
+  messages table, its grants, and `realtime.topic()`. They are copied
+  from a read-only query of the live project, made by the organizer in
+  the SQL editor, so that channel policies can be tested locally.
+  Like the other stubs, it says it is not the provider's schema.
+- **Who sends and who receives on the channel is checked once on the
+  live project** (Feature 012 T9.4), because no local check can see the
+  provider's enforcement. That check uses a one-off script run by hand,
+  never by a command in this table.

@@ -177,3 +177,7 @@ done by hand (Feature 009 tasks.md, Phase 1 status).
   constrains its shape (design §5c) and does not change it.
 - **Knowing which photo the TV is showing at this moment** (Feature 010
   design §6).
+  *Amended 2026-12-03:* Feature 012 (US-57) designs this. It is built
+  after this feature's T2.2, as its own change. The owner's signed-in
+  TV sends a report beside the rotation, and the report changes nothing
+  that US-50 to US-53 require: what the screen shows, and when.
