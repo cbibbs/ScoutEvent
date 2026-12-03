@@ -202,7 +202,7 @@ overturns one, change the spec before the code:
 
 ## Phase 1 — The realtime fake (US-59; design §7b)
 
-- [ ] T1.1 **Joins and Postgres Changes.**
+- [x] T1.1 **Joins and Postgres Changes.**
       - **Read the wire format from the installed library, not from
         memory**:
         - `node_modules/@supabase/realtime-js/dist/main/lib/serializer.js`;
@@ -236,7 +236,27 @@ overturns one, change the spec before the code:
         existing row changed (silence by default).
 
       Record the counts here.
-- [ ] T1.2 **Broadcasts both ways, and the REST trap.**
+
+      **Done 2026-12-03.** Files: `test/layout/realtime.ts` (the fake; header
+      names realtime-js 2.116.0 and the frames read from it),
+      `test/layout/net.ts` (`net.realtime`, attached in the existing
+      websocket route; silent unless `answer()`), `test/layout/realtime.spec.ts`.
+      Wire format read from `serializer.js`, `RealtimeChannel.js`
+      (`subscribe`, `_updatePostgresBindings`, `_updateFilterMessage`,
+      `_updateFilterTransform`) and `phoenix/channelAdapter.js`; no
+      post-join message is awaited for Postgres Changes except the bindings
+      in the join reply (`DEFAULT_POSTGRES_CHANGES_WAIT_TIMEOUT` applies
+      only with `postgres_changes_options.wait`, which the app does not set).
+      **Red first:** with the fake a skeleton whose methods threw "not
+      implemented", the six rows that need it failed ("Error: not
+      implemented"), and three passed (silent-baseline rows). A spec
+      referencing a missing `net.realtime` fails the build's type check, so
+      the skeleton had to exist first. **Counts:** `npm run test:layout`
+      before Phase 1 (this branch's baseline): 452 passed, 118 skipped (570).
+      After T1.1 and T1.2: **489 passed, 126 skipped (615)**, no existing
+      row changed. One flake was fixed on the way (a click before
+      hydration in the probe page's rows: they now wait for `hydrated`).
+- [x] T1.2 **Broadcasts both ways, and the REST trap.**
       - A fixture-only page, `src/app/fixtures/realtime/page.fixture.tsx`.
         It joins the channel named by `?topic=`, privately if
         `?private=1`, and shows the last broadcast payload it received.
@@ -256,6 +276,16 @@ overturns one, change the spec before the code:
         `net.expectViolations()`. This is the trap §1e item 4 describes
         and §4c forbids.
       - A normal `npm run build` lists no `/fixtures/realtime` route.
+
+      **Done 2026-12-03.** Files: `src/app/fixtures/realtime/page.fixture.tsx`
+      and `RealtimeProbe.tsx` (the client component, an ordinary file that
+      no normal route imports), `test/layout/realtime.spec.ts` (five rows:
+      pushed broadcast shown; "Send" decodes to `{n:1,text:"héllo"}` with a
+      private join; a public join recorded as not private; "Send" disabled
+      until the join is answered; "Send unguarded" with the join never
+      answered makes a request to `/realtime/v1/api/broadcast`, recorded
+      by `net.expectViolations()`). Normal `npm run build`: the route list
+      holds no `/fixtures/...` entry. Lint clean.
 
 ## Phase 2 — Feature 009's four paths, closed by tests (US-59; design §7c, §7e)
 

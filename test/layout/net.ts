@@ -5,6 +5,7 @@ import {
   type ImageShape,
 } from "../../src/test/layoutFixtures";
 import type { Photo } from "../../src/lib/supabase/types";
+import { RealtimeFake } from "./realtime";
 
 // The layout check's network (Feature 010 design §7a, §7b).
 //
@@ -105,6 +106,8 @@ export class Net {
   /** Violations a test has said it expects (the guard's own tests). */
   expected: string[] = [];
   requests: RecordedRequest[] = [];
+  /** The realtime fake: silent until a test calls `realtime.answer()` (Feature 012 §7b). */
+  realtime = new RealtimeFake();
   scenario: Scenario = { db: [] };
   private imageGate: Promise<void> | null = null;
   private scriptGate: Promise<void> | null = null;
@@ -191,7 +194,8 @@ export class Net {
     await page.routeWebSocket(/.*/, (ws) => {
       const u = new URL(ws.url());
       if (u.host === FIXTURE_SUPABASE_HOST && u.pathname.startsWith("/realtime/v1/websocket")) {
-        return; // accepted, kept silent
+        this.realtime.attach(ws); // accepted; silent unless a test called answer()
+        return;
       }
       this.violations.push(`websocket to ${ws.url()}`);
       void ws.close();
