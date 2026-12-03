@@ -667,10 +667,42 @@ Each row is written first and seen failing against today's code.
 
 ## Phase 5 — Merge A: verify, review, ship
 
-- [ ] T5.1 **Everything green:** `npm run lint`, `npm run build` (no
+- [x] T5.1 **Everything green:** `npm run lint`, `npm run build` (no
       `/fixtures` route), `npm test`, `npm run test:db`, and
       `npm run test:layout` on all five projects. Record the counts, and
       every breakage recorded in Phase 2.
+
+      **Done 2026-12-03, at the Merge A tip (before T5.2's review).**
+      - `npm run lint`: clean.
+      - `npm run build`: succeeds, and its route list holds no
+        `/fixtures` route (nor `/fixtures/realtime`).
+      - `npm test`: **306 passed**, 19 files (270 at the start of the
+        branch, plus 33 for `topUp.ts` and 3 for `canAct`).
+      - `npm run test:db`: **115 passed**, 0 failed (unchanged; Merge A
+        touches no migration or policy).
+      - `npm run test:layout`: **555 passed, 205 skipped, 0 failed, 0
+        flaky** (760 rows), twice in a row. By project, passed / skipped:
+        phone-360 123 / 29, phone-390 128 / 24, landscape 123 / 29,
+        desktop-1024 86 / 66, desktop-1280 95 / 57. The branch started at
+        452 passed, 118 skipped (570). Rows added: realtime 9 x 5
+        projects, concurrency 8 rows (40), topup 16 rows (80), US-58 and
+        T5.6b 6 rows across projects.
+      - Every existing row is unchanged, except the one signed off in
+        design §5 (moved from `tvempty` to `empty`, same assertion), and
+        the Save-width assertion dropped by Feature 010 T5.6b item 4.
+      - **Phase 2's breakages**, each seen failing and restored (the
+        records are under T2.1-T2.4 and in Feature 009's tasks):
+        1. `bulkPatch` reporting `plan.ids.length`: both T2.1 rows failed
+           (notice read "Approved 3; ...").
+        2. Offset paging in `loadMoreNeedsReview`: the T2.2 row failed at
+           `Guest 8` (expected 1, received 0).
+        3. `horizon: null` in `ReviewQueue`'s next-page fetch: the T2.3
+           row failed at the end screen's heading (photo 15 was shown).
+        4. `arrivalsText(0)` on the end screen: the "arrivals, N" row
+           failed ("2 new photos have arrived since you started." not
+           found).
+      - **Phase 3's own breakages** (T3.6), and T5.6b item 2's, are
+        recorded under their tasks.
 - [ ] T5.2 **Cold review** by the `reviewer` agent of Merge A's diff,
       against US-54, US-55, US-58 and US-59's first two bullets and
       design §2, §3, §5 and §7a-§7e. Brief it with the spec and the
