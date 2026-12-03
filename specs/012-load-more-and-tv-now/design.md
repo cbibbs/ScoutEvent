@@ -319,6 +319,42 @@ recorded at `gen`. With cards held, `bar.loading` is `loading`, and
 Top-ups happen only with an empty grid, so with cards held a failure
 can only be the person's.
 
+> **Settled 2026-12-03, after Merge A's build (planner role; T3.7).**
+> The implementer raised three cases the sections above left open.
+>
+> 1. **A page landing in an empty grid is a top-up landing, whatever
+>    started it.**
+>    - §2d's P2 (clear the raw selection in the same update) and P3
+>      (the 400 ms settle) apply when a person's **Try again** or
+>      **Load 8 more** fills an empty grid, too.
+>    - The reason: with the grid empty, the bar and body sit where the
+>      cards will land. A second click on "Try again" would otherwise
+>      land on a fresh card's Approve.
+>    - "Load more keeps the selection" still holds wherever a page is
+>      *appended* to cards already held.
+> 2. **A load that lands rows while the count is unknown asks for a
+>    fresh count at once.** This is the same request §2b makes for an
+>    empty first page. The heading then never reads "· 0" beside cards
+>    for up to a poll's 30 seconds. It adds one count read, only when
+>    the count is unknown.
+> 3. **Any load that completes without error clears a recorded
+>    `failed` outcome,** whether it brought rows, none, or only rows
+>    dropped as decided during it.
+>    - It then records `empty` only if it was a first page that came
+>      back with nothing.
+>    - A load onto a held grid that comes back with **no rows at all**
+>      (none dropped) asks for a fresh count. Otherwise "Showing 1–H of
+>      N pending" with **Load 8 more** would stay wrong until the poll.
+>    - This replaces "a load that brings back rows clears the recorded
+>      outcome" in §2b and the `last` comment in the interface above,
+>      for `failed`. An all-dropped load still records nothing, so the
+>      loop argument in §2b is unchanged.
+>
+> Also recorded, as built and accepted:
+> - With cards held, a failed load the person asked for shows "Couldn't
+>   load more. Try again." in place of "Showing 1–H of N pending", and
+>   the button stays **Load 8 more** and does the retry.
+
 ### 2g. Rejected
 
 | Alternative | Why not |
@@ -427,6 +463,102 @@ each and records the source and date here** before any Phase 6 code:
    the table's owner, or a member of its owner's role, and the provider
    owns its own schemas. Nothing in the draft checked this. If it is
    false, the migration fails on push.
+
+> **T0.2 record, 2026-12-03 (planner role).** Read the provider's
+> documentation, then the Realtime server's source, because the
+> documentation was ambiguous on item 4 and silent on item 3.
+>
+> Sources:
+> - **Documentation:** `supabase.com/docs/guides/realtime/authorization`,
+>   `…/broadcast`, `…/settings` and `…/limits`, read 2026-12-03. The pages
+>   carry no date.
+> - **Server source:** `github.com/supabase/realtime` at `8ccb3f2`
+>   (main, 2026-12-03). It is open source, but the hosted service may
+>   run another version, so §7g step 4 remains the check of record.
+>
+> 1. **Holds.**
+>    - *Authorization:* "adding Row Level Security policies to the
+>      `realtime.messages` table"; `realtime.topic()` "returns the Channel
+>      topic the user is attempting to connect to"; "For Broadcast
+>      messages, the value of `realtime.messages.extension` is
+>      `broadcast`."
+>    - *Source:* `realtime_channel.ex` runs `maybe_assign_policies`
+>      whenever the join is private (`private?: true`). It admits the
+>      join only if broadcast or presence **read** is granted.
+>    - So the sender must also pass the receive policy. The owner does,
+>      as a member.
+> 2. **Holds, with the window stated.**
+>    - *Authorization:* "Client access policies are cached for the
+>      duration of the connection." They are refreshed when "A new JWT
+>      is sent to Realtime from a client via the `access_token` message".
+>      A revoked user keeps receiving "until their JWT expires or a new
+>      one is sent".
+>    - *Source:* on `access_token` the channel re-evaluates its policies,
+>      and leaves if read was revoked (`check_read_permissions_revoked`).
+>    - supabase-js sends a new token on every refresh (step 3 below). So
+>      a revoked co-approver stops receiving at their next token refresh,
+>      within the token's lifetime (an hour by default), as this section
+>      assumed.
+> 3. **Holds, by source.**
+>    - The documentation states it only for database broadcasts: "A
+>      public broadcast only reaches public channels and a private
+>      broadcast only reaches private channels".
+>    - *Source:* `Tenants.tenant_topic/3` names a public join's PubSub
+>      topic `<tenant>:<topic>` and a private one's
+>      `<tenant>-private:<topic>`.
+>    - So a public `tv-now:<id>` is a different channel. Its broadcasts
+>      run no write check and never reach private subscribers.
+> 4. **Holds, by source. The documentation reads otherwise; the source
+>    decides it.**
+>    - *Authorization* says: "To enforce private channels you need to
+>      disable the 'Allow public access' setting". *Settings* says that
+>      while enabled, "no policy check runs, but anyone holding your
+>      project's anon key can subscribe to and broadcast on any public
+>      channel".
+>    - *Source:* the setting is the tenant's `private_only` flag, and its
+>      only effect is `only_private?/2`, which rejects **non-private**
+>      joins. A private join runs the policies either way.
+>    - So the documentation's "enforce" means *forcing every channel to
+>      be private*, which this design does not need. Item 3 keeps a
+>      public join of the same name apart.
+>    - The guest slideshows' public Postgres Changes channels need the
+>      setting **left on**, and turning it off would break them.
+>    - *Plan:* the documentation names no plan limit, and the source has
+>      no plan gate.
+>    - Because the documentation reads otherwise, §7g step 4 gains (c),
+>      and T0.3 reads the setting.
+> 5. **Holds.**
+>    - *Authorization:* "Realtime does not store any messages in your
+>      `realtime.messages` table." Only database broadcasts are stored,
+>      for 3 days.
+>    - *Source:* clients can now ask, per message, for a broadcast to be
+>      persisted. That needs a separate `persistence` write policy
+>      (`extensions_to_probe`).
+>    - The send policy here admits `extension = 'broadcast'` only, so no
+>      report is ever stored. **Never widen it to other extensions.**
+>
+> **Presence (Broadcast only): no presence policy is needed.**
+> - The client sends `presence.enabled: false` when no presence listener
+>   is bound (`RealtimeChannel.js`, realtime-js 2.116.0).
+> - The server admits a join on broadcast read alone.
+>
+> **How the browser client sends the token** (realtime-js and
+> supabase-js 2.116.0):
+> - supabase-js's `_handleTokenChanged` calls `realtime.setAuth(token)`
+>   on `INITIAL_SESSION`, `SIGNED_IN` and `TOKEN_REFRESHED`, and clears
+>   it on `SIGNED_OUT`.
+> - realtime-js puts `access_token` in the join payload and pushes an
+>   `access_token` message to channels that have already joined
+>   (`RealtimeClient._performAuth`).
+> - **For the build (T7, T8):** call `await supabase.realtime.setAuth()`
+>   before subscribing to the private channel, as the documentation's
+>   own example does ("Needed for Realtime Authorization").
+> - That way a join on page load cannot go out before the session's
+>   token is set, which would make the server refuse it as the anon
+>   role.
+>
+> **Stop condition: not met.** Items 1, 3 and 4 hold. Phase 6 may start
+> once T0.3's live reads are recorded.
 
 **Stop condition.** If T0.2 finds item 1, 3 or 4 false, the now row is
 not built. Phase 6 onward stops and returns to the planner, and the
@@ -1023,6 +1155,8 @@ signed-in browser, and the owner's phone on the event page:
    private channel is refused; (b) joining the same name as a public
    channel and sending a report naming a photo in the slideshow
    changes nothing on the owner's phone.
+   *(c), added 2026-12-03 (T0.2):* joining the same name as a public
+   channel while the TV runs receives no report within 30 seconds.
 
 This deliberately touches production, as Feature 009's T0.1 and T2.7
 did, because it checks production's enforcement. It reads nothing and

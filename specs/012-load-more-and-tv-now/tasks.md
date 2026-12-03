@@ -111,7 +111,7 @@ overturns one, change the spec before the code:
       sitting), and question 7 (as designed, about three days). No
       branch above applies. Recorded in design §8 and §9 and in
       requirements.md.
-- [ ] T0.2 **Provider documentation for the private channel** (design
+- [x] T0.2 **Provider documentation for the private channel** (design
       §4b items 1-5). Merge B only, and required before any Phase 6
       code.
       1. Read the provider's Realtime Authorization and Broadcast
@@ -128,6 +128,22 @@ overturns one, change the spec before the code:
       **Stop condition** (§4b): if item 1, 3 or 4 is false, Phase 6
       onward stops. Return to the planner, who tells the organizer.
       Not code.
+
+      **Done 2026-12-03 (planner role): the stop condition is not met.**
+      Recorded in §4b's "T0.2 record".
+      - Items 1, 2 and 5 hold on the documentation.
+      - Item 3 holds on the Realtime server's source; the documentation
+        is silent for client broadcasts.
+      - Item 4 holds on the source. The documentation's "To enforce
+        private channels you need to disable the 'Allow public access'
+        setting" means forcing every channel to be private. The
+        setting stays **on** for the guests' public channels.
+      - Broadcast-only needs no presence policy.
+      - The browser client sends the user's token on join and on every
+        refresh. Call `await supabase.realtime.setAuth()` before
+        subscribing.
+      - §7g step 4 gained (c): a public listener of the same name hears
+        nothing.
 - [ ] T0.3 **Live, read-only: what the migration will meet** (design
       §4b item 6, §7f).
       - The organizer runs the query below in the SQL editor. It reads
@@ -600,6 +616,26 @@ that survives its breakage is not accepted.** The rows go in
         was shown).
       Full `npm run test:layout` after T3.6: 538 passed, 197 skipped
       (735 rows), no existing row changed.
+- [ ] T3.7 **The three cases settled after the build** (design §2f's
+      "Settled 2026-12-03, after Merge A's build" box). Test-first: for
+      each, a row (or a unit case, where it lives in `topUp.ts`) seen
+      failing against the current code, then the change.
+      1. **A person's click that fills an empty grid** (from "failed"
+         via **Try again**, and from "checking" via **Load 8 more**)
+         clears the raw selection, and its cards ignore Approve and
+         Reject for 400 ms. Rows: the P2 and P3 assertions, reached by
+         a click rather than the automatic top-up. Appending to a held
+         grid still keeps the selection (the existing row stays green).
+      2. **Rows landing with the count unknown** trigger one count
+         read. Row: in `unknowncount`, after the top-up lands, the
+         heading shows the fake's count without waiting for a poll.
+      3. **A completed load clears `failed`.**
+         - Unit cases in `topUp.test.ts` if the rule lives there.
+         - Rows: (a) a held grid's failed **Load 8 more**, then a retry
+           that brings no rows, no longer shows "Couldn't load more";
+           (b) that empty retry triggers one count read.
+         - The existing rows for an all-dropped top-up stay green.
+      Then re-run T5.1 in full and update its counts.
 
 ## Phase 4 — Feature 010's three follow-ups (US-58; design §5)
 
