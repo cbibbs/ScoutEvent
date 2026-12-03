@@ -16,10 +16,13 @@ export function PhoneDisclosure({
   title,
   children,
   className = "",
+  badge,
 }: {
   title: string;
   children: ReactNode;
   className?: string;
+  /** Shown in the phone header beside the title, e.g. "Unsaved" (T5.6). */
+  badge?: string;
 }) {
   const [open, setOpen] = useState(false);
   const bodyId = useId();
@@ -37,6 +40,11 @@ export function PhoneDisclosure({
         className="flex min-h-12 w-full items-center justify-between gap-3 px-4 text-left lg:hidden"
       >
         <span className="section-label">{title}</span>
+        {badge && (
+          <span className="ml-auto text-[13px] font-semibold text-warn">
+            {badge}
+          </span>
+        )}
         <svg
           aria-hidden="true"
           width="16"

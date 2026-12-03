@@ -1,6 +1,12 @@
 "use client";
 
 import { Fragment, useState } from "react";
+import { PhoneDisclosure } from "@/components/manage/PhoneDisclosure";
+import {
+  settingsDirty,
+  settingsPatch,
+  type SettingsValues,
+} from "@/lib/settingsDirty";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -8,7 +14,6 @@ import type { Event, PhotoQuality } from "@/lib/supabase/types";
 import {
   QUALITY_OPTIONS,
   qualityKnown,
-  qualityPatch,
   readQuality,
 } from "@/lib/originals/quality";
 
@@ -56,6 +61,24 @@ export function EventSettingsForm({ event }: { event: Event }) {
   );
   const [error, setError] = useState<string | null>(null);
 
+  // The values as the form holds them now, and as they were last saved.
+  // "Is there anything to save" is computed from these in render, so there is
+  // no effect or ref to drift (T5.6). The same state feeds the Settings
+  // disclosure's header below, which is why this component renders it.
+  const current: SettingsValues = {
+    name,
+    eventDate,
+    uploadStartsAt,
+    uploadEndsAt,
+    moderationEnabled,
+    slideshowInterval,
+    photoLimit: photoLimitKnown ? photoLimit : undefined,
+    photoQuality: photoQualityKnown ? photoQuality : undefined,
+  };
+  const [baseline, setBaseline] = useState<SettingsValues>(current);
+  const dirty = settingsDirty(baseline, current);
+  const saving = status === "saving";
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setStatus("saving");
@@ -83,23 +106,7 @@ export function EventSettingsForm({ event }: { event: Event }) {
     const supabase = createClient();
     const { error } = await supabase
       .from("events")
-      .update({
-        name,
-        event_date: eventDate || null,
-        upload_starts_at: uploadStartsAt
-          ? new Date(uploadStartsAt).toISOString()
-          : null,
-        upload_ends_at: uploadEndsAt
-          ? new Date(uploadEndsAt).toISOString()
-          : null,
-        moderation_enabled: moderationEnabled,
-        slideshow_interval_seconds: slideshowInterval,
-        // Omitted entirely (not sent as `undefined`) when the column
-        // isn't known to exist yet — writing a key Postgres doesn't have
-        // would fail the whole update, not just this field.
-        ...(photoLimitKnown ? { photo_limit: photoLimit } : {}),
-        ...qualityPatch(photoQualityKnown, photoQuality),
-      })
+      .update(settingsPatch(current))
       .eq("id", event.id);
 
     if (error) {
@@ -108,11 +115,16 @@ export function EventSettingsForm({ event }: { event: Event }) {
       return;
     }
 
+    setBaseline(current);
     setStatus("saved");
     router.refresh();
   }
 
   return (
+    <PhoneDisclosure
+      title="Settings"
+      badge={dirty ? "Unsaved" : undefined}
+    >
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <label className="flex flex-col">
         <span className="field-label">Event name</span>
@@ -258,15 +270,26 @@ export function EventSettingsForm({ event }: { event: Event }) {
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={status === "saving"}
-        className="btn btn-outline btn-sm w-fit max-lg:min-h-11"
-      >
-        {status === "saving" ? "Saving…" : "Save settings"}
-      </button>
-      {status === "saved" && <p className="text-sm text-success">Saved.</p>}
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="submit"
+          disabled={saving || !dirty}
+          className={`btn ${dirty || saving ? "btn-primary" : "btn-outline"} btn-sm w-fit max-lg:min-h-11`}
+        >
+          {saving ? "Saving…" : dirty ? "Save changes" : "Save settings"}
+        </button>
+        <span role="status" className="text-sm text-ink-soft">
+          {saving
+            ? ""
+            : dirty
+              ? "Unsaved changes"
+              : status === "saved"
+                ? "Saved"
+                : "No changes"}
+        </span>
+      </div>
       {error && <p className="text-sm text-danger">{error}</p>}
     </form>
+    </PhoneDisclosure>
   );
 }

@@ -364,3 +364,91 @@ test.describe("event page: the TV tiles do not move when the pending count chang
     expect(await tileBoxes(page), "after the unknown count resolved to 0").toEqual(unknown);
   });
 });
+
+// ---------------------------------------------------------------------------
+// T5.6: Settings' Save shows whether there is anything to save.
+
+test.describe("event page: Settings' Save shows whether there is anything to save (T5.6)", () => {
+  async function openSettings(page: Page, net: import("./net").Net) {
+    await openManage(page, net, "busy");
+    if (isPhoneProject(test.info().project.name)) {
+      await page.getByRole("button", { name: /^Settings/ }).click();
+    }
+    // Whichever label the state gives it, it is the form's submit button.
+    return {
+      save: page.locator('form button[type="submit"]'),
+      name: page.getByLabel("Event name"),
+      status: page.getByRole("status").filter({ hasText: /changes|Saved/ }),
+    };
+  }
+
+  test("pristine: disabled, with 'No changes'", async ({ page, net }) => {
+    const s = await openSettings(page, net);
+    await expect(s.save).toBeDisabled();
+    await expect(page.getByText("No changes", { exact: true })).toBeVisible();
+  });
+
+  test("after an edit: enabled, primary, 'Save changes', 'Unsaved changes' as a status", async ({ page, net }) => {
+    const s = await openSettings(page, net);
+    await s.name.fill("A new name");
+    await expect(s.save).toBeEnabled();
+    await expect(s.save).toHaveClass(/btn-primary/);
+    await expect(s.save).toHaveText("Save changes");
+    await expect(page.getByRole("status").filter({ hasText: "Unsaved changes" })).toBeVisible();
+    await expect(page.getByText("No changes", { exact: true })).toHaveCount(0);
+  });
+
+  test("reverting the edit returns it to disabled", async ({ page, net }) => {
+    const s = await openSettings(page, net);
+    const original = await s.name.inputValue();
+    await s.name.fill("Something else");
+    await expect(s.save).toBeEnabled();
+    await s.name.fill(original);
+    await expect(s.save).toBeDisabled();
+    await expect(s.save).not.toHaveClass(/btn-primary/);
+    await expect(page.getByText("No changes", { exact: true })).toBeVisible();
+  });
+
+  test("after a save: 'Saved', disabled, and the update carried the edit", async ({ page, net }) => {
+    const s = await openSettings(page, net);
+    await s.name.fill("Saved name");
+    await s.save.click();
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    await expect(s.save).toBeDisabled();
+    const updates = net.requests.filter((r) => r.method === "PATCH" && r.path === "/rest/v1/events");
+    expect(updates).toHaveLength(1);
+    expect(updates[0].body).toMatchObject({ name: "Saved name" });
+    // The next edit clears "Saved", and putting it back to the saved value is clean.
+    await s.name.fill("Saved name again");
+    await expect(page.getByText("Saved", { exact: true })).toHaveCount(0);
+    await expect(s.save).toBeEnabled();
+    await s.name.fill("Saved name");
+    await expect(s.save).toBeDisabled();
+  });
+
+  test("a failed save keeps the edit, keeps the button enabled and shows the error", async ({ page, net }) => {
+    const s = await openSettings(page, net);
+    net.failEventUpdate = true;
+    await s.name.fill("Will not save");
+    await s.save.click();
+    await expect(page.getByText("fixture: update failed")).toBeVisible();
+    await expect(s.name).toHaveValue("Will not save");
+    await expect(s.save).toBeEnabled();
+  });
+
+  test("phone: collapsing with unsaved changes shows 'Unsaved' in the header", async ({ page, net }) => {
+    phoneOnly();
+    const s = await openSettings(page, net);
+    const header = page.getByRole("button", { name: /^Settings/ });
+    await expect(header).not.toContainText("Unsaved");
+    await s.name.fill("Typed but not saved");
+    await header.click();
+    await expect(s.name).toBeHidden();
+    await expect(header).toContainText("Unsaved");
+    await header.click();
+    await s.name.fill((await s.name.inputValue()).replace("Typed but not saved", "Wood Badge Section One Weekend Gathering and Photo Collection 2027"));
+    await expect(s.save).toBeDisabled();
+    await header.click();
+    await expect(header).not.toContainText("Unsaved");
+  });
+});

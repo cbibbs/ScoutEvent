@@ -112,6 +112,8 @@ export class Net {
   private listGate: Promise<void> | null = null;
   private failListsOn = false;
   private failImagesOn = false;
+  /** Makes the next `events` updates fail with a 500. */
+  failEventUpdate = false;
   private localHost: string;
 
   constructor(baseURL: string) {
@@ -284,6 +286,15 @@ export class Net {
         return route.fulfill({ status: 200, headers: CORS, json: page[0] ?? null });
       }
       return route.fulfill({ status: 200, headers: CORS, json: page });
+    }
+
+    if (path === "/rest/v1/events" && method === "PATCH" && this.scenario.event) {
+      // The organizer's Settings save: the fake applies it to the one event.
+      if (this.failEventUpdate) {
+        return route.fulfill({ status: 500, headers: CORS, json: { message: "fixture: update failed" } });
+      }
+      Object.assign(this.scenario.event, body);
+      return route.fulfill({ status: 204, headers: CORS });
     }
 
     return this.violate(route, "request the fixture fake does not recognise", 501);

@@ -78,9 +78,9 @@ export function ManageEventView({
         </PhoneDisclosure>
         {/* Feature 009 Phase 4's reviewer-link panel goes here, owner only,
             inside its own PhoneDisclosure (design §4f). */}
-        <PhoneDisclosure title="Settings">
-          <EventSettingsForm event={event} />
-        </PhoneDisclosure>
+        {/* The form renders its own PhoneDisclosure so the header can show
+            "Unsaved" from the form's state (T5.6). */}
+        <EventSettingsForm event={event} />
       </div>
 
       <PhotoManager
