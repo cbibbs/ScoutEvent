@@ -293,7 +293,18 @@ export class Net {
       if (this.failEventUpdate) {
         return route.fulfill({ status: 500, headers: CORS, json: { message: "fixture: update failed" } });
       }
-      Object.assign(this.scenario.event, body);
+      // Like the photos update, it must name its row: no `id` filter is a
+      // 400 (a real update with no filter would touch every event), and an id
+      // that is not the event's updates nothing.
+      if (!url.searchParams.has("id")) {
+        return route.fulfill({
+          status: 400,
+          headers: CORS,
+          json: { message: "fixture: events update without an id filter" },
+        });
+      }
+      const { matched } = evaluate([this.scenario.event as Row], url.searchParams);
+      for (const r of matched) Object.assign(r, body);
       return route.fulfill({ status: 204, headers: CORS });
     }
 

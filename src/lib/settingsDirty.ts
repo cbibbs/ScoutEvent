@@ -5,6 +5,7 @@
 // the value the update would write, then compared. A field edited and put back
 // is therefore not a change.
 import type { PhotoQuality } from "@/lib/supabase/types";
+import { qualityPatch } from "@/lib/originals/quality";
 
 export type SettingsValues = {
   name: string;
@@ -37,7 +38,7 @@ export function settingsPatch(v: SettingsValues) {
     moderation_enabled: v.moderationEnabled,
     slideshow_interval_seconds: v.slideshowInterval,
     ...(typeof v.photoLimit === "number" ? { photo_limit: v.photoLimit } : {}),
-    ...(v.photoQuality !== undefined ? { photo_quality: v.photoQuality } : {}),
+    ...qualityPatch(v.photoQuality !== undefined, v.photoQuality ?? "fast"),
   };
 }
 

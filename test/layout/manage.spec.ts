@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./net";
 import { boxOf, isPhoneProject, openManage, screenshot, sidewaysOverflow } from "./helpers";
-import { MANAGE_SCENARIOS } from "../../src/test/layoutFixtures";
+import { MANAGE_SCENARIOS, manageScenario } from "../../src/test/layoutFixtures";
 
 // Feature 010 T1.6: the event page's rows of design §7c, owner scenarios.
 // Written against the layout as it was before Phase 3.
@@ -378,7 +378,6 @@ test.describe("event page: Settings' Save shows whether there is anything to sav
     return {
       save: page.locator('form button[type="submit"]'),
       name: page.getByLabel("Event name"),
-      status: page.getByRole("status").filter({ hasText: /changes|Saved/ }),
     };
   }
 
@@ -446,9 +445,67 @@ test.describe("event page: Settings' Save shows whether there is anything to sav
     await expect(s.name).toBeHidden();
     await expect(header).toContainText("Unsaved");
     await header.click();
-    await s.name.fill((await s.name.inputValue()).replace("Typed but not saved", "Wood Badge Section One Weekend Gathering and Photo Collection 2027"));
+    await s.name.fill(manageScenario("busy").event.name);
     await expect(s.save).toBeDisabled();
     await header.click();
     await expect(header).not.toContainText("Unsaved");
+  });
+
+  // T5.6a items 1-3.
+  test("desktop: the first edit does not move what is below the button", async ({ page, net }) => {
+    test.skip(isPhoneProject(test.info().project.name));
+    const s = await openSettings(page, net);
+    const nr = page.getByText(/^Needs review · /).first();
+    const before = { y: await y(nr), save: await boxOf(s.save) };
+    await s.name.fill("A new name");
+    await expect(s.save).toHaveClass(/btn-primary/);
+    const after = { y: await y(nr), save: await boxOf(s.save) };
+    expect(after.save.height, "Save height").toBe(before.save.height);
+    expect(after.save.width, "Save width is allowed to change with its label").toBeGreaterThan(0);
+    expect(after.y, "Needs review y").toBe(before.y);
+  });
+
+  test("save, edit, revert: the note says 'No changes', not 'Saved'", async ({ page, net }) => {
+    const s = await openSettings(page, net);
+    await s.name.fill("Saved name");
+    await s.save.click();
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    await s.name.fill("Saved name again");
+    await s.name.fill("Saved name");
+    await expect(s.save).toBeDisabled();
+    await expect(page.getByText("No changes", { exact: true })).toBeVisible();
+    await expect(page.getByText("Saved", { exact: true })).toHaveCount(0);
+  });
+
+  test("a failed validation is cleared by the next edit", async ({ page, net }) => {
+    const s = await openSettings(page, net);
+    const limit = page.getByLabel("Photo limit for this event");
+    // The browser's own `min` check would stop a 0 before the form's handler
+    // runs, so it is switched off here to reach the handler's own guard.
+    await page.locator("form").filter({ has: limit }).evaluate((f) => ((f as HTMLFormElement).noValidate = true));
+    await limit.fill("0");
+    await s.save.click();
+    await expect(page.getByText("Photo limit must be at least 1.")).toBeVisible();
+    await s.name.fill("Another name");
+    await expect(page.getByText("Photo limit must be at least 1.")).toHaveCount(0);
+  });
+
+  test("a failed save's error is cleared by the next edit", async ({ page, net }) => {
+    const s = await openSettings(page, net);
+    net.failEventUpdate = true;
+    await s.name.fill("Will not save");
+    await s.save.click();
+    await expect(page.getByText("fixture: update failed")).toBeVisible();
+    await s.name.fill("Will not save either");
+    await expect(page.getByText("fixture: update failed")).toHaveCount(0);
+  });
+
+  test("Save is described by the status text", async ({ page, net }) => {
+    const s = await openSettings(page, net);
+    const id = await s.save.getAttribute("aria-describedby");
+    expect(id, "aria-describedby").toBeTruthy();
+    await expect(page.locator(`[id="${id}"]`)).toHaveText("No changes");
+    await s.name.fill("A new name");
+    await expect(page.locator(`[id="${id}"]`)).toHaveText("Unsaved changes");
   });
 });

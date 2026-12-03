@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { PhoneDisclosure } from "@/components/manage/PhoneDisclosure";
 import {
   settingsDirty,
@@ -27,6 +27,7 @@ function toLocalInputValue(iso: string | null): string {
 
 export function EventSettingsForm({ event }: { event: Event }) {
   const router = useRouter();
+  const statusId = useId();
   const [name, setName] = useState(event.name);
   const [eventDate, setEventDate] = useState(event.event_date ?? "");
   const [uploadStartsAt, setUploadStartsAt] = useState(
@@ -78,6 +79,14 @@ export function EventSettingsForm({ event }: { event: Event }) {
   const [baseline, setBaseline] = useState<SettingsValues>(current);
   const dirty = settingsDirty(baseline, current);
   const saving = status === "saving";
+
+  // Any edit makes an earlier outcome stale: the error goes and "Saved" no
+  // longer applies, so a revert after a save reads "No changes". An edit
+  // during a save leaves the save's own state alone.
+  function edited() {
+    if (status !== "saving") setStatus("idle");
+    setError(null);
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -131,7 +140,7 @@ export function EventSettingsForm({ event }: { event: Event }) {
         <input
           required
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => { setName(e.target.value); edited(); }}
           className="input"
         />
       </label>
@@ -141,7 +150,7 @@ export function EventSettingsForm({ event }: { event: Event }) {
         <input
           type="date"
           value={eventDate}
-          onChange={(e) => setEventDate(e.target.value)}
+          onChange={(e) => { setEventDate(e.target.value); edited(); }}
           className="input"
         />
       </label>
@@ -152,7 +161,7 @@ export function EventSettingsForm({ event }: { event: Event }) {
           <input
             type="datetime-local"
             value={uploadStartsAt}
-            onChange={(e) => setUploadStartsAt(e.target.value)}
+            onChange={(e) => { setUploadStartsAt(e.target.value); edited(); }}
             className="input"
           />
         </label>
@@ -161,7 +170,7 @@ export function EventSettingsForm({ event }: { event: Event }) {
           <input
             type="datetime-local"
             value={uploadEndsAt}
-            onChange={(e) => setUploadEndsAt(e.target.value)}
+            onChange={(e) => { setUploadEndsAt(e.target.value); edited(); }}
             className="input"
           />
         </label>
@@ -176,7 +185,7 @@ export function EventSettingsForm({ event }: { event: Event }) {
           min={2}
           max={60}
           value={slideshowInterval}
-          onChange={(e) => setSlideshowInterval(Number(e.target.value))}
+          onChange={(e) => { setSlideshowInterval(Number(e.target.value)); edited(); }}
           className="input w-32"
         />
       </label>
@@ -188,7 +197,7 @@ export function EventSettingsForm({ event }: { event: Event }) {
           min={1}
           value={photoLimitKnown ? photoLimit : ""}
           disabled={!photoLimitKnown}
-          onChange={(e) => setPhotoLimit(Number(e.target.value))}
+          onChange={(e) => { setPhotoLimit(Number(e.target.value)); edited(); }}
           className="input w-32"
         />
         <span className="mt-1 text-[13px] text-ink-soft">
@@ -215,7 +224,7 @@ export function EventSettingsForm({ event }: { event: Event }) {
                   value={o.value}
                   checked={photoQuality === o.value}
                   disabled={o.unavailable}
-                  onChange={() => setPhotoQuality(o.value)}
+                  onChange={() => { setPhotoQuality(o.value); edited(); }}
                   className="mt-1 shrink-0"
                 />
                 <span className="flex min-w-0 flex-col">
@@ -254,7 +263,7 @@ export function EventSettingsForm({ event }: { event: Event }) {
         <input
           type="checkbox"
           checked={moderationEnabled}
-          onChange={(e) => setModerationEnabled(e.target.checked)}
+          onChange={(e) => { setModerationEnabled(e.target.checked); edited(); }}
         />
         <span className="text-sm text-ink-soft">
           Require my approval before photos appear (moderation)
@@ -275,10 +284,16 @@ export function EventSettingsForm({ event }: { event: Event }) {
           type="submit"
           disabled={saving || !dirty}
           className={`btn ${dirty || saving ? "btn-primary" : "btn-outline"} btn-sm w-fit max-lg:min-h-11`}
+          aria-describedby={statusId}
+          // `.btn-outline` has a 1.5px border and `.btn-primary` none; the
+          // filled state keeps the same box so nothing below moves on the
+          // first edit. (Inline because `.btn { border: none }` is unlayered
+          // and would beat a utility class.)
+          style={dirty || saving ? { border: "1.5px solid transparent" } : undefined}
         >
           {saving ? "Saving…" : dirty ? "Save changes" : "Save settings"}
         </button>
-        <span role="status" className="text-sm text-ink-soft">
+        <span id={statusId} role="status" className="text-sm text-ink-soft">
           {saving
             ? ""
             : dirty

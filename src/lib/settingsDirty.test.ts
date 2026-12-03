@@ -16,6 +16,41 @@ const base: SettingsValues = {
   photoQuality: "fast",
 };
 
+describe("settingsPatch", () => {
+  it("is exactly the columns the form saves", () => {
+    expect(settingsPatch(base)).toEqual({
+      name: "Camporee",
+      event_date: "2027-01-15",
+      upload_starts_at: new Date("2027-01-15T09:00").toISOString(),
+      upload_ends_at: new Date("2027-01-16T18:30").toISOString(),
+      moderation_enabled: true,
+      slideshow_interval_seconds: 6,
+      photo_limit: 1100,
+      photo_quality: "fast",
+    });
+  });
+
+  it("writes nulls for cleared fields and omits unknown columns", () => {
+    expect(
+      settingsPatch({
+        ...base,
+        eventDate: "",
+        uploadStartsAt: "",
+        uploadEndsAt: "",
+        photoLimit: undefined,
+        photoQuality: undefined,
+      }),
+    ).toEqual({
+      name: "Camporee",
+      event_date: null,
+      upload_starts_at: null,
+      upload_ends_at: null,
+      moderation_enabled: true,
+      slideshow_interval_seconds: 6,
+    });
+  });
+});
+
 describe("settingsDirty", () => {
   it("is clean when nothing changed", () => {
     expect(settingsDirty(base, { ...base })).toBe(false);

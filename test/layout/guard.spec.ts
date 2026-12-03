@@ -84,6 +84,35 @@ test.describe("network fake", () => {
     expect(net.patches()).toHaveLength(2);
   });
 
+  // T5.6a item 5: the events update is checked for its id filter, like the
+  // photos update is.
+  test("an events update with no id filter is refused with 400", async ({ page, net }) => {
+    net.scenario = { db: [], event: { id: "e1", name: "Before" } };
+    const r = await call(page, `http://${FIXTURE_SUPABASE_HOST}/rest/v1/events`, {
+      method: "PATCH",
+      headers: { ...HEADERS, "content-type": "application/json" },
+      body: JSON.stringify({ name: "After" }),
+    });
+    expect(r.ok && r.status).toBe(400);
+    expect(net.scenario.event?.name).toBe("Before");
+  });
+
+  test("an events update for another id changes nothing; for the event's id it applies", async ({ page, net }) => {
+    net.scenario = { db: [], event: { id: "e1", name: "Before" } };
+    const patch = (id: string) =>
+      call(page, `http://${FIXTURE_SUPABASE_HOST}/rest/v1/events?id=eq.${id}`, {
+        method: "PATCH",
+        headers: { ...HEADERS, "content-type": "application/json" },
+        body: JSON.stringify({ name: "After" }),
+      });
+    const wrong = await patch("other");
+    expect(wrong.ok && wrong.status).toBe(204);
+    expect(net.scenario.event?.name).toBe("Before");
+    const right = await patch("e1");
+    expect(right.ok && right.status).toBe(204);
+    expect(net.scenario.event?.name).toBe("After");
+  });
+
   // Lock 3, proven with a deliberate request that fails.
   test("lock 3: a request to any other host is aborted and recorded as a failure", async ({ page, net }) => {
     const r = await call(page, "https://example.com/");
