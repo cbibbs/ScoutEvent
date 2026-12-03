@@ -616,7 +616,7 @@ that survives its breakage is not accepted.** The rows go in
         was shown).
       Full `npm run test:layout` after T3.6: 538 passed, 197 skipped
       (735 rows), no existing row changed.
-- [ ] T3.7 **The three cases settled after the build** (design §2f's
+- [x] T3.7 **The three cases settled after the build** (design §2f's
       "Settled 2026-12-03, after Merge A's build" box). Test-first: for
       each, a row (or a unit case, where it lives in `topUp.ts`) seen
       failing against the current code, then the change.
@@ -636,6 +636,30 @@ that survives its breakage is not accepted.** The rows go in
            (b) that empty retry triggers one count read.
          - The existing rows for an all-dropped top-up stay green.
       Then re-run T5.1 in full and update its counts.
+
+      **Done 2026-12-03.** Seven rows in `topup.spec.ts` ("T3.7: ...",
+      desktop-1024 and 1280), each run red at desktop-1280 first:
+      - Try again from "failed", P2: `.pick.on` expected 0, received 2.
+      - Try again from "failed", P3: one PATCH received 100 ms into the
+        card's life.
+      - Load 8 more from "checking", P3: same, one PATCH at 100 ms.
+      - unknowncount heading: "Needs review · 14" never appeared (no
+        count read until a poll).
+      - A retry whose rows were all decided during it: "Couldn't load
+        more. Try again." still shown (expected 0, received 1). This row
+        first passed vacuously, because the message is hidden while a load
+        runs; it now waits for the button to return before judging.
+      - **Two rows passed already** and stay as guards: a held grid's
+        failed Load 8 more then an empty retry clears the message, and
+        that retry makes one count read. The old code recorded `empty` for
+        any zero-row load, which replaced `failed` and refreshed counts;
+        the change keeps both effects while recording `empty` only for a
+        first page.
+      Change in `PhotoManager.tsx`: the first-page test is
+      `held.length === 0` (the `topUp` parameter is gone);
+      `pendingCountKnownRef` lets the loader ask for one count when rows
+      land with the count unknown; every error-free load clears `failed`.
+      10 re-runs not repeated; the whole suite ran clean.
 
 ## Phase 4 — Feature 010's three follow-ups (US-58; design §5)
 
@@ -709,6 +733,12 @@ Each row is written first and seen failing against today's code.
       every breakage recorded in Phase 2.
 
       **Done 2026-12-03, at the Merge A tip (before T5.2's review).**
+      **Re-run after T3.7, 2026-12-03:** the counts below are superseded by
+      306 unit (unchanged), 115 db, and `test:layout` **569 passed, 226
+      skipped, 0 failed, 0 flaky** (795 rows): phone-360 123 / 36,
+      phone-390 128 / 31, landscape 123 / 36, desktop-1024 93 / 66,
+      desktop-1280 102 / 57. Lint clean; build clean, no `/fixtures`
+      route. First run:
       - `npm run lint`: clean.
       - `npm run build`: succeeds, and its route list holds no
         `/fixtures` route (nor `/fixtures/realtime`).

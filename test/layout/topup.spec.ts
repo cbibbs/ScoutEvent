@@ -38,6 +38,9 @@ const pendingListReads = (net: Net) =>
 const joinedPhotos = (net: Net) =>
   net.realtime.joins.filter((j) => j.topic === PHOTOS_CHANNEL && !j.refused).length;
 
+const pendingCountReads = (net: Net) =>
+  net.requests.filter((r) => r.method === "HEAD" && r.query.includes("status=eq.pending"));
+
 async function guestAlts(page: Page): Promise<string[]> {
   return cards(page).evaluateAll((els) => els.map((e) => (e as HTMLImageElement).alt));
 }
@@ -287,5 +290,135 @@ test.describe("top-up: phones have no grid and make no list read (US-54)", () =>
     expect(pendingListReads(net)).toHaveLength(0);
     await expect(cards(page)).toHaveCount(0);
     await expect(page.getByRole("link", { name: /^Review 5 waiting/ })).toBeVisible();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// T3.7: the three cases settled after Merge A's build (design §2f's box).
+
+test.describe("T3.7: a page landing in an empty grid is a top-up landing, whatever started it", () => {
+  test.beforeEach(desktopOnly);
+
+  test("Try again from 'failed' clears the raw selection (P2)", async ({ page, net }) => {
+    net.realtime.answer();
+    await openManage(page, net, "busy");
+    await expect(approveButtons(page)).toHaveCount(8);
+    const pick = nr(page).getByRole("button", { name: "Select photo" });
+    await pick.nth(0).click();
+    await pick.nth(1).click();
+    await expect(page.getByText("2 selected", { exact: true })).toBeVisible();
+    await expect.poll(() => joinedPhotos(net)).toBe(1);
+    net.failListReads(); // the automatic top-up will fail
+    for (const p of manageScenario("busy").needsReview.items) {
+      net.realtime.pushChange("UPDATE", { ...p, status: "approved", in_slideshow: true });
+    }
+    await expect(nr(page).getByText(/Couldn.t load the next photos/)).toBeVisible();
+    net.failListReads(false);
+    await nr(page).getByRole("button", { name: "Try again" }).click();
+    // The read is stale (the rows are still waiting in the db): the same photos come back.
+    await expect(approveButtons(page)).toHaveCount(8);
+    await expect(nr(page).locator(".pick.on")).toHaveCount(0);
+    await expect(page.locator(".bulkbar")).toHaveCount(0);
+  });
+
+  test("Try again from 'failed': the cards it lands ignore Approve at about 100 ms and take it at about 500 ms (P3)", async ({ page, net }) => {
+    net.failListReads();
+    await openManage(page, net, "drained");
+    await expect(nr(page).getByText(/Couldn.t load the next photos/)).toBeVisible();
+    net.failListReads(false);
+    await nr(page).getByRole("button", { name: "Try again" }).click();
+    await expect(guest(page, 0)).toBeVisible();
+    await page.waitForTimeout(100);
+    await approveButtons(page).first().click();
+    await page.waitForTimeout(150);
+    expect(net.patches(), "nothing is decided 100 ms into the card's life").toHaveLength(0);
+    await page.waitForTimeout(300);
+    await approveButtons(page).first().click();
+    await expect.poll(() => net.patches().length).toBe(1);
+  });
+
+  test("Load 8 more from 'checking': the cards it lands ignore Approve at about 100 ms and take it at about 500 ms (P3)", async ({ page, net }) => {
+    const releaseList = net.holdListReads();
+    const releaseCount = net.holdCountReads();
+    await openManage(page, net, "drained");
+    await expect.poll(() => pendingListReads(net).length).toBe(1);
+    const approved = net.scenario.db.filter((p) => p.status === "pending");
+    for (const p of approved) p.status = "approved";
+    releaseList();
+    await expect(nr(page).getByText("Checking what's waiting…")).toBeVisible();
+    for (const p of approved) p.status = "pending"; // they are waiting after all
+    await nr(page).getByRole("button", { name: "Load 8 more" }).click();
+    await expect(guest(page, 0)).toBeVisible();
+    await page.waitForTimeout(100);
+    await approveButtons(page).first().click();
+    await page.waitForTimeout(150);
+    expect(net.patches(), "nothing is decided 100 ms into the card's life").toHaveLength(0);
+    await page.waitForTimeout(300);
+    await approveButtons(page).first().click();
+    await expect.poll(() => net.patches().length).toBe(1);
+    releaseCount();
+  });
+});
+
+test.describe("T3.7: rows landing with the count unknown ask for a count", () => {
+  test.beforeEach(desktopOnly);
+
+  test("unknowncount: once the top-up lands, the heading shows the count without waiting for a poll", async ({ page, net }) => {
+    await openManage(page, net, "unknowncount");
+    await expect(cards(page)).toHaveCount(8);
+    await expect(page.getByText("Needs review · 14", { exact: true })).toBeVisible();
+    await expect(page.getByText("Needs review · 0", { exact: true })).toHaveCount(0);
+  });
+});
+
+test.describe("T3.7: a load that completes without error clears 'failed'", () => {
+  test.beforeEach(desktopOnly);
+
+  async function failedLoadMore(page: Page, net: Net) {
+    await openManage(page, net, "busy");
+    await expect(approveButtons(page)).toHaveCount(8);
+    net.failListReads();
+    await nr(page).getByRole("button", { name: "Load 8 more" }).click();
+    await expect(nr(page).getByText("Couldn't load more. Try again.")).toBeVisible();
+    net.failListReads(false);
+  }
+
+  test("a held grid's failed Load 8 more, then a retry that brings no rows: 'Couldn't load more' goes", async ({ page, net }) => {
+    await failedLoadMore(page, net);
+    for (const p of net.scenario.db) if (p.status === "pending") p.status = "approved"; // nothing waits any more
+    await nr(page).getByRole("button", { name: "Load 8 more" }).click();
+    await expect(nr(page).getByText("Couldn't load more. Try again.")).toHaveCount(0);
+  });
+
+  test("that empty retry asks for one fresh count", async ({ page, net }) => {
+    await failedLoadMore(page, net);
+    for (const p of net.scenario.db) if (p.status === "pending") p.status = "approved";
+    const before = pendingCountReads(net).length;
+    await nr(page).getByRole("button", { name: "Load 8 more" }).click();
+    await expect.poll(() => pendingCountReads(net).length).toBe(before + 1);
+    await page.waitForTimeout(400);
+    expect(pendingCountReads(net)).toHaveLength(before + 1);
+  });
+
+  test("a retry whose rows were all decided during it: 'Couldn't load more' goes too", async ({ page, net }) => {
+    net.realtime.answer();
+    await failedLoadMore(page, net);
+    await expect.poll(() => joinedPhotos(net)).toBe(1);
+    const release = net.holdListReads();
+    await nr(page).getByRole("button", { name: "Load 8 more" }).click();
+    await expect.poll(() => pendingListReads(net).length).toBe(2); // the failed read, and this one
+    // Guest 8-13 are decided while the page is on its way; the read, taken
+    // before, still has them as waiting.
+    for (let n = 8; n <= 13; n++) {
+      net.realtime.pushChange("UPDATE", { ...fixturePhoto(n), status: "approved", in_slideshow: true });
+    }
+    await page.waitForTimeout(300);
+    release();
+    // The load has ended (the button is back), and only then is the message judged:
+    // while it runs the message is hidden anyway.
+    await expect(nr(page).getByRole("button", { name: "Load 8 more" })).toBeEnabled();
+    await page.waitForTimeout(300);
+    await expect(nr(page).getByText("Couldn't load more. Try again.")).toHaveCount(0);
+    await expect(approveButtons(page)).toHaveCount(8);
   });
 });

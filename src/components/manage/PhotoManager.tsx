@@ -159,6 +159,8 @@ export function PhotoManager({
   // Until a count has come back from the poll, an unknown pending count is
   // not "nothing waiting" (US-45).
   const [pendingCountKnown, setPendingCountKnown] = useState(needsReviewCountKnown);
+  // The same fact for the Needs review loader's continuation (T3.7).
+  const pendingCountKnownRef = useRef(needsReviewCountKnown);
   // The tiles as the handlers see them: written only from the handlers below
   // (never during render) so canAct and canRefresh judge the list as it is
   // now, not as of the last render.
@@ -228,6 +230,7 @@ export function PhotoManager({
     if (typeof nrCount === "number") {
       setNeedsReview((prev) => ({ ...prev, count: nrCount }));
       setPendingCountKnown(true);
+      pendingCountKnownRef.current = true;
       // A new generation: a load that failed or came back empty may be tried
       // again (design §2a, item 5).
       genRef.current += 1;
@@ -378,7 +381,7 @@ export function PhotoManager({
   // card. A second start while one is in flight returns at once. It sets no
   // state before its first await, so the top-up effect may call it.
   const loadNeedsReviewPage = useCallback(
-    async (held: Photo[], topUp: boolean) => {
+    async (held: Photo[]) => {
       if (loadInFlightRef.current) return;
       loadInFlightRef.current = true;
       const decided = new Set<string>();
@@ -389,11 +392,18 @@ export function PhotoManager({
       decidedDuringRef.current = null;
       const at = performance.now();
       const atGen = genRef.current;
+      // A page landing in an empty grid is a top-up landing, whatever started it
+      // (design §2f, settled 2026-12-03).
+      const firstPage = held.length === 0;
+      // A load that completes without error clears a recorded failure.
+      const clearFailed = (prev: LoadOutcome): LoadOutcome => (prev?.outcome === "failed" ? null : prev);
       if (!r.ok) {
         setLastLoad({ outcome: "failed", gen: atGen });
       } else if (r.rows.length === 0) {
         // Nothing waiting as of this read, so the count is stale: ask again now.
-        setLastLoad({ outcome: "empty", gen: atGen });
+        // Only a first page that comes back with nothing is recorded as empty.
+        if (firstPage) setLastLoad({ outcome: "empty", gen: atGen });
+        else setLastLoad(clearFailed);
         void refreshCounts();
       } else {
         const rows = dropDecidedDuring(r.rows, decided);
@@ -404,11 +414,16 @@ export function PhotoManager({
           // removed held rows while the request was in flight.
           setNeedsReview((prev) => ({ ...prev, items: mergeLoaded(prev.items, rows) }));
           setLastLoad(null);
-          if (topUp) {
-            // Topped-up cards arrive unselected, and ignore decisions briefly (P2, P3).
+          if (firstPage) {
+            // Cards landing in an empty grid arrive unselected, and ignore
+            // decisions briefly (P2, P3).
             setNeedsReviewSelected(new Set());
             landedRef.current = { ids: new Set(rows.map((p) => p.id)), at };
           }
+          // With the count unknown the heading would read "· 0" beside cards.
+          if (!pendingCountKnownRef.current) void refreshCounts();
+        } else {
+          setLastLoad(clearFailed);
         }
       }
       setLoadingMore((prev) => {
@@ -428,7 +443,7 @@ export function PhotoManager({
   function loadMoreNeedsReview() {
     if (loadInFlightRef.current) return;
     setLoadingMore((prev) => new Set(prev).add("needsReview"));
-    void loadNeedsReviewPage(needsReview.items, false);
+    void loadNeedsReviewPage(needsReview.items);
   }
 
   useEffect(() => {
@@ -454,7 +469,7 @@ export function PhotoManager({
     ) {
       return;
     }
-    void loadNeedsReviewPage([], true);
+    void loadNeedsReviewPage([]);
   });
 
   // A topped-up card ignores Approve and Reject for a short interval after it
