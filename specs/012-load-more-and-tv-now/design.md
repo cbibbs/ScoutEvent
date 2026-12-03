@@ -299,7 +299,7 @@ export type NeedsReviewInput = {
   held: number;              // cards in the grid
   count: number | null;      // server count of waiting photos; null = unknown
   gen: number;               // count generation (§2a, item 5)
-  last: LoadOutcome;         // last load's outcome, if it failed or was empty; cleared by a load that brings rows
+  last: LoadOutcome;         // last load's outcome, if it failed or was empty; see the boxes below for what clears it
   loading: boolean;          // a load the person asked for is in flight (state, §2b); a top-up's is derived
 };
 
