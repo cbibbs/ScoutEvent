@@ -82,9 +82,12 @@ export function EventSettingsForm({ event }: { event: Event }) {
 
   // Any edit makes an earlier outcome stale: the error goes and "Saved" no
   // longer applies, so a revert after a save reads "No changes". An edit
-  // during a save leaves the save's own state alone.
+  // during a save leaves the save's own state alone, the error included: a
+  // keystroke handled before React has re-rendered a failed save would
+  // otherwise still see "saving" and wipe the error that save just set.
   function edited() {
-    if (status !== "saving") setStatus("idle");
+    if (status === "saving") return;
+    setStatus("idle");
     setError(null);
   }
 
@@ -94,10 +97,13 @@ export function EventSettingsForm({ event }: { event: Event }) {
     setError(null);
 
     // Clearing the number input to retype it yields "", and Number("")
-    // is 0 — `min={1}` alone does not stop a non-required empty field
-    // from submitting. Refuse client-side rather than letting that save a
-    // limit that makes the event permanently full; the DB check
-    // constraint is the backstop, not the only guard (design.md §2).
+    // is 0. In practice React writes "0" back into the field and the
+    // browser's own `min={1}` check stops the submit with its bubble before
+    // this handler runs. This check stays as a backstop, so a limit that
+    // makes the event permanently full is refused client-side whatever the
+    // browser does; the DB check constraint is the backstop behind it, not
+    // the only guard (design.md §2). The layout check reaches this guard
+    // only by switching the browser's validation off.
     //
     // Only validated (and only sent) when the column is actually known to
     // exist. Absent is not invalid: before this validation existed, this

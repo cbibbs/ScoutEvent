@@ -649,7 +649,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
       live site loads. `npm test`, `npm run test:layout`, lint and build
       all passed before the push.
 
-- [ ] T5.6b **Non-blocking findings from T5.6a's cold review** (Go,
+- [x] T5.6b **Non-blocking findings from T5.6a's cold review** (Go,
       2026-12-03). None changes what the organizer sees; carry them in
       the next push that already touches these files (Feature 012's
       Merge A touches `test/layout/net.ts` and the manage fixture).
@@ -673,6 +673,27 @@ design §8). If T0.1 overturns one, change the spec before the code.
          width is only required to be greater than 0. The width may
          change with the label, so drop it; the height and the Needs
          review y carry the row.
+
+      **Done 2026-12-03, in Feature 012's Merge A, as its own commit.**
+      1. `EventSettingsForm.tsx`'s `edited()` now returns at once while a
+         save is in flight, so it clears neither the status nor the error
+         then. **No row:** the race (a keystroke handled before React has
+         re-rendered a failed save) cannot be produced in the harness. The
+         existing "a failed save's error is cleared by the next edit" and
+         "save, edit, revert" rows still pass.
+      2. A row "Save updates the event it belongs to and no other"
+         (`manage.spec.ts`, every project). The fake's `events` update now
+         evaluates over `scenario.otherEvents` as well as the event, so the
+         row holds a second event. It passed at once, so it was seen
+         failing against a breakage: the form's `.eq("id", event.id)`
+         changed to the other event's id failed it on desktop-1280 (the
+         PATCH carried `id=eq.…e2`, expected `…e1`). Restored.
+      3. The `handleSubmit` comment now says React writes "0" back, the
+         browser's `min={1}` check stops the submit with its own bubble,
+         and the client check is a backstop; the validation row (which
+         switches the browser's check off to reach it) stays.
+      4. The Save-width assertion is dropped from the desktop-shift row;
+         the height and the Needs review y remain.
 
 ## Handed on, not done here
 

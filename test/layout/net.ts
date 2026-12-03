@@ -22,6 +22,8 @@ type Row = Record<string, unknown> & { id: string };
 export type Scenario = {
   db: Photo[];
   event?: Record<string, unknown>;
+  /** Other events the database holds: an `events` update must touch only the one it names. */
+  otherEvents?: Record<string, unknown>[];
   failPhotoReads?: boolean;
 };
 
@@ -324,7 +326,8 @@ export class Net {
           json: { message: "fixture: events update without an id filter" },
         });
       }
-      const { matched } = evaluate([this.scenario.event as Row], url.searchParams);
+      const events = [this.scenario.event, ...(this.scenario.otherEvents ?? [])] as Row[];
+      const { matched } = evaluate(events, url.searchParams);
       for (const r of matched) Object.assign(r, body);
       return route.fulfill({ status: 204, headers: CORS });
     }

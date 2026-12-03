@@ -504,7 +504,6 @@ test.describe("event page: Settings' Save shows whether there is anything to sav
     await expect(s.save).toHaveClass(/btn-primary/);
     const after = { y: await y(nr), save: await boxOf(s.save) };
     expect(after.save.height, "Save height").toBe(before.save.height);
-    expect(after.save.width, "Save width is allowed to change with its label").toBeGreaterThan(0);
     expect(after.y, "Needs review y").toBe(before.y);
   });
 
@@ -531,6 +530,21 @@ test.describe("event page: Settings' Save shows whether there is anything to sav
     await expect(page.getByText("Photo limit must be at least 1.")).toBeVisible();
     await s.name.fill("Another name");
     await expect(page.getByText("Photo limit must be at least 1.")).toHaveCount(0);
+  });
+
+  // T5.6b item 2: Save names this event's id, and only this event changes.
+  test("Save updates the event it belongs to and no other", async ({ page, net }) => {
+    const s = await openSettings(page, net);
+    const other = { ...manageScenario("busy").event, id: "00000000-0000-4000-8000-0000000000e2", name: "Another troop's event" };
+    net.scenario.otherEvents = [other];
+    await s.name.fill("Saved name");
+    await s.save.click();
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    const updates = net.requests.filter((r) => r.method === "PATCH" && r.path === "/rest/v1/events");
+    expect(updates).toHaveLength(1);
+    expect(updates[0].query).toContain(`id=eq.${manageScenario("busy").event.id}`);
+    expect(net.scenario.event?.name).toBe("Saved name");
+    expect(net.scenario.otherEvents![0].name, "the other event is untouched").toBe("Another troop's event");
   });
 
   test("a failed save's error is cleared by the next edit", async ({ page, net }) => {
