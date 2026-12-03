@@ -592,6 +592,40 @@ design §8). If T0.1 overturns one, change the spec before the code.
         - "Saved" and disabled after a save;
         - "Unsaved" in the collapsed header on phones.
 
+- [ ] T5.6a **Follow-ups from T5.6's cold review** (Go, 2026-12-03).
+      Decided by the planner role, and fixed before merging because they
+      touch exactly what the organizer asked to be clear.
+      **Recorded:** T5.6's build moved `PhoneDisclosure` into
+      `EventSettingsForm` itself, which `ManageEventView` now renders
+      bare. That is the same arrangement, now literal. Feature 006 T1.3's
+      save logic is now `settingsPatch` (`src/lib/settingsDirty.ts`).
+      1. **Desktop must not move on the first edit.** `.btn-primary` has
+         no border and `.btn-outline` a 1.5 px one, so the button
+         shrinks 2 px and everything below moves up. Give the filled
+         state the same box, e.g. a transparent 1.5 px border. Add a row
+         at desktop widths: the Needs review section's y is unchanged
+         after an edit.
+      2. **The note follows the current state.** A revert after a save
+         returns to "No changes", not "Saved". Any edit clears an old
+         error or validation message.
+         - "Saved" shows only while the form is pristine immediately
+           after a successful save.
+         - Add rows for save → edit → revert ("No changes"), and for a
+           failed validation → edit (the error is cleared).
+      3. **The disabled button explains itself.** Add `aria-describedby`
+         from Save to the status text.
+      4. **One source for the quality part of the save.**
+         `settingsPatch` uses `qualityPatch`, from
+         `src/lib/originals/quality.ts`, rather than repeating it. Both
+         keep their tests.
+      5. **The fake `PATCH /rest/v1/events` handler checks the `id`
+         filter**, as the `photos` handler does: no filter means a 400,
+         and the wrong id means nothing is updated. Also pin the whole
+         `settingsPatch` output with `toEqual` in a unit test.
+      6. **Nits:** in `manage.spec.ts`, drop the unused `s.status`, and
+         take the event name from the fixture rather than hard-coding
+         it.
+
 ## Handed on, not done here
 
 - **C25** (design §9): phone paging of Needs review if P9 is overturned;
