@@ -48,7 +48,7 @@ export function HeaderView({ signedIn }: { signedIn: boolean }) {
           ) : (
             <Link
               href="/login"
-              className="text-sm font-semibold text-ink-soft hover:text-ink"
+              className="text-sm font-semibold text-ink-soft hover:text-ink max-lg:inline-flex max-lg:min-h-11 max-lg:items-center max-lg:px-3"
             >
               Organizer sign in
             </Link>

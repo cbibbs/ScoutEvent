@@ -119,6 +119,24 @@ describe("canAct and canRefresh", () => {
     expect(canAct(t, "zzz", false)).toBe(false);
     expect(canAct(settle(t, "b", "off"), "b", false)).toBe(false); // off
   });
+  // Feature 012 T4.1 (US-58; Feature 010 T5.5 item 2): a tile ignores taps for
+  // DECISION_DWELL_MS after a refresh has replaced the list.
+  it("a tile ignores a tap for 400 ms after a refresh replaced the list", () => {
+    const t = three();
+    expect(canAct(t, "c", false, 0)).toBe(false);
+    expect(canAct(t, "c", false, 399)).toBe(false);
+    expect(canAct(t, "c", false, 400)).toBe(true);
+    expect(canAct(t, "c", false, 5000)).toBe(true);
+  });
+  it("a list that was never replaced (the first load) acts at once", () => {
+    expect(canAct(three(), "c", false, null)).toBe(true);
+  });
+  it("the settle interval does not make an off, busy or unknown tile act, or a tile act during a refresh", () => {
+    const t = markBusy(three(), "b");
+    expect(canAct(t, "b", false, 5000)).toBe(false);
+    expect(canAct(t, "c", true, 5000)).toBe(false);
+    expect(canAct(t, "zzz", false, 5000)).toBe(false);
+  });
   it("a refresh waits for a busy tile", () => {
     expect(canRefresh(three())).toBe(true);
     expect(canRefresh(markBusy(three(), "a"))).toBe(false);

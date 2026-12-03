@@ -605,7 +605,7 @@ that survives its breakage is not accepted.** The rows go in
 
 Each row is written first and seen failing against today's code.
 
-- [ ] T4.1 **Tiles ignore taps for 400 ms after a refresh replaces the
+- [x] T4.1 **Tiles ignore taps for 400 ms after a refresh replaces the
       list** (Feature 010 T5.5 item 2; P11).
       - `canAct(tiles, id, refreshing, msSinceReplace)` returns false
         below `DECISION_DWELL_MS`.
@@ -619,7 +619,20 @@ Each row is written first and seen failing against today's code.
         replaced allowed;
       - a phone row: after a refresh lands, a tap at about 100 ms sends
         no PATCH, and a tap at about 500 ms sends one.
-- [ ] T4.2 **The empty list follows the count** (Feature 010 T5.5 item
+      **Done 2026-12-03.** Files: `tvList.ts` (`canAct`'s fourth
+      parameter, null for a list never replaced), `tvList.test.ts` (3 new
+      cases), `PhotoManager.tsx` (`tvReplacedAtRef`, written in
+      `refreshTv`'s continuation when the fetch succeeded; read by
+      `msSinceTvReplace`, a `useCallback`, because lint (React Compiler
+      purity) rejects `performance.now()` in `takeOffTv` itself),
+      `manage.spec.ts` (two phone rows, run at phone-360/390/landscape).
+      **Red first:** the unit case at 399 ms failed ("expected true to be
+      false"); the phone row failed at "nothing is taken off the TV 100 ms
+      after a refresh" with one PATCH received (the signature had to
+      exist, ignoring its new parameter, for the build's type check to let
+      the rows run). The first-load row passes before and after, as a
+      baseline.
+- [x] T4.2 **The empty list follows the count** (Feature 010 T5.5 item
       4).
       - When the list is empty and did not fail, show "Nothing is on
         the TV yet." only when the count is 0. Otherwise show "Tap
@@ -631,7 +644,13 @@ Each row is written first and seen failing against today's code.
 
       **Verify:** both rows pass on phone and landscape. The new
       `tvempty` row was red first.
-- [ ] T4.3 **The signed-out header's sign-in link is 44 px** (Feature
+      **Done 2026-12-03.** `PhotoManager.tsx` reads the section's count
+      (`slideshow.count`). The existing row moved to `empty` with its
+      assertions unchanged, as design §5 signs off; the new `tvempty` row
+      (which also presses Refresh and sees the message go) was red first:
+      "Tap Refresh to see them." not found, on phone-390 and landscape.
+      Both rows pass on phone-360/390/landscape.
+- [x] T4.3 **The signed-out header's sign-in link is 44 px** (Feature
       010 T5.5 item 3).
       - The header fixture gains a signed-out variant
         (`/fixtures/header?s=signedout` renders
@@ -641,6 +660,10 @@ Each row is written first and seen failing against today's code.
 
       **Verify:** a row in `header.spec.ts`, red first: the link is at
       least 44 × 44 on phone and landscape.
+      **Done 2026-12-03.** The header fixture reads `?s=signedout`; the
+      link got the classes of "Dashboard". Row in `header.spec.ts`, red
+      first (height 20, expected >= 44, at phone-390 and landscape), green
+      after.
 
 ## Phase 5 — Merge A: verify, review, ship
 

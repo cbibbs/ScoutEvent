@@ -165,6 +165,10 @@ export function PhotoManager({
   const tilesRef = useRef(tiles);
   const refreshingRef = useRef(false);
   const refreshQueuedRef = useRef(false);
+  // When a refresh last replaced the list (performance.now()), null until one
+  // has: the first load is not a replace. Tiles ignore taps for
+  // DECISION_DWELL_MS after it (Feature 012 design §5, P11).
+  const tvReplacedAtRef = useRef<number | null>(null);
 
   function publicUrlFor(path: string): string {
     return supabase.storage.from("photos").getPublicUrl(path).data.publicUrl;
@@ -554,6 +558,7 @@ export function PhotoManager({
     setRefreshFailed(false);
     const r = await fetchSlideshowRecent(supabase, eventId, SLIDESHOW_RECENT_COUNT);
     if (r.ok) {
+      tvReplacedAtRef.current = performance.now();
       updateTiles(() => replaceTiles(r.rows));
       setTvLoadFailed(false);
     } else {
@@ -573,10 +578,17 @@ export function PhotoManager({
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [refreshTv]);
 
+  // Milliseconds since a refresh replaced the list, or null if none has. The
+  // clock is read here, from a handler, never in render.
+  const msSinceTvReplace = useCallback((): number | null => {
+    const at = tvReplacedAtRef.current;
+    return at === null ? null : performance.now() - at;
+  }, []);
+
   // One tap, no confirmation (Feature 010 decision 3), through the same
   // guarded write as everywhere else (expected status "approved").
   async function takeOffTv(photo: Photo) {
-    if (!canAct(tilesRef.current, photo.id, refreshingRef.current)) return;
+    if (!canAct(tilesRef.current, photo.id, refreshingRef.current, msSinceTvReplace())) return;
     updateTiles((prev) => markBusy(prev, photo.id));
     const r = await updateOne(photo, "removeFromSlideshow");
     updateTiles((prev) => settle(prev, photo.id, tileOutcome(r)));
@@ -962,7 +974,9 @@ export function PhotoManager({
             <p className="text-sm text-ink-soft">
               {tvLoadFailed
                 ? "Couldn't load the list. Tap Refresh to try again."
-                : "Nothing is on the TV yet."}
+                : slideshow.count === 0
+                  ? "Nothing is on the TV yet."
+                  : "Tap Refresh to see them."}
             </p>
           ) : (
             <>

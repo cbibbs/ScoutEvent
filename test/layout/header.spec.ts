@@ -17,3 +17,16 @@ test("site header: the home link, Dashboard and Sign out are at least 44px tall 
     expect(b.width, `${label} width`).toBeGreaterThanOrEqual(44);
   }
 });
+
+// Feature 012 T4.3 (US-58; Feature 010 T5.5 item 3): the signed-out header's
+// sign-in link was about 20 px tall.
+test("signed-out site header: 'Organizer sign in' is at least 44 x 44 (phone)", async ({ page }) => {
+  test.skip(!isPhoneProject(test.info().project.name));
+  await page.goto("/fixtures/header?s=signedout");
+  const link = page.getByRole("link", { name: "Organizer sign in" });
+  await expect(link).toBeVisible();
+  await expect(page.getByRole("link", { name: "Dashboard" })).toHaveCount(0);
+  const b = await boxOf(link);
+  expect(b.height, "Organizer sign in height").toBeGreaterThanOrEqual(44);
+  expect(b.width, "Organizer sign in width").toBeGreaterThanOrEqual(44);
+});

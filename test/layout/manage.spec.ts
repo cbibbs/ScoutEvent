@@ -149,6 +149,33 @@ test.describe("event page: On the TV on a phone (US-46)", () => {
     release();
   });
 
+  // Feature 012 T4.1 (US-58; Feature 010 T5.5 item 2; P11): a refresh replaces
+  // the list, and a tap in the first 400 ms after it must not reach a tile.
+  test("a tap about 100 ms after a refresh replaced the list sends nothing; one about 500 ms after does", async ({ page, net }) => {
+    phoneOnly();
+    await openManage(page, net, "busy");
+    const release = net.holdListReads();
+    await page.getByRole("button", { name: "Refresh" }).click();
+    await expect(page.getByText("Refreshing…")).toBeVisible();
+    release();
+    await expect(page.getByText("Refreshing…")).toBeHidden(); // the list has been replaced
+    await page.waitForTimeout(100);
+    await tile(page).first().click();
+    await page.waitForTimeout(150);
+    expect(net.patches(), "nothing is taken off the TV 100 ms after a refresh").toHaveLength(0);
+    await page.waitForTimeout(300); // now about 550 ms
+    await tile(page).first().click();
+    await expect.poll(() => net.patches().length).toBe(1);
+    expect(net.patches()[0].body).toMatchObject({ in_slideshow: false });
+  });
+
+  test("the first load is not a replace: a tap at once takes the photo off", async ({ page, net }) => {
+    phoneOnly();
+    await openManage(page, net, "busy");
+    await tile(page).first().click();
+    await expect.poll(() => net.patches().length).toBe(1);
+  });
+
   test("tiles and Refresh are at least 44 x 44", async ({ page, net }) => {
     phoneOnly();
     await openManage(page, net, "busy");
@@ -290,11 +317,27 @@ test.describe("event page: the Review button never hides when the count is unkno
 });
 
 test.describe("event page: the right empty message for On the TV (T5.2a item 7)", () => {
+  // Moved from `tvempty` to `empty` (count 0) by Feature 012 design §5, which
+  // signs it off: `tvempty`'s count is 58, and "Nothing is on the TV yet." above
+  // "On the TV · 58" is the contradiction T5.5 item 4 removes. Same assertion.
   test("a list that loaded empty says 'Nothing is on the TV yet.'", async ({ page, net }) => {
     phoneOnly();
-    await openManage(page, net, "tvempty");
+    await openManage(page, net, "empty");
     await expect(page.getByText("Nothing is on the TV yet.")).toBeVisible();
     await expect(page.getByText(/Couldn.t load the list/)).toBeHidden();
+  });
+
+  // Feature 012 T4.2 (US-58; Feature 010 T5.5 item 4).
+  test("a list that loaded empty while the count is above 0 says 'Tap Refresh to see them.'", async ({ page, net }) => {
+    phoneOnly();
+    await openManage(page, net, "tvempty");
+    await expect(page.getByText("On the TV · 58")).toBeVisible();
+    await expect(page.getByText("Tap Refresh to see them.")).toBeVisible();
+    await expect(page.getByText("Nothing is on the TV yet.")).toBeHidden();
+    await expect(page.getByText(/Couldn.t load the list/)).toBeHidden();
+    await page.getByRole("button", { name: "Refresh" }).click();
+    await expect(page.getByRole("button", { name: /^Take off the TV/ }).first()).toBeVisible();
+    await expect(page.getByText("Tap Refresh to see them.")).toBeHidden();
   });
 
   test("a list whose fetch failed says so, and Refresh brings the tiles", async ({ page, net }) => {

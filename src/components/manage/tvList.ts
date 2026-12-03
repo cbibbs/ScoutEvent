@@ -1,5 +1,6 @@
 import type { Photo } from "@/lib/supabase/types";
 import type { DecideResult } from "@/lib/review/decidePhoto";
+import { DECISION_DWELL_MS } from "@/lib/review/decisionRule";
 import { matchesSlideshow } from "./sections";
 
 // State of the phone's "On the TV" list (Feature 010 design §4c). Pure.
@@ -54,9 +55,22 @@ export function reconcileDeleted(tiles: Tile[], ids: Set<string>): Tile[] {
   return tiles.map((t) => (ids.has(t.photo.id) ? { ...t, state: "off" } : t));
 }
 
-/** May this tile act now? Live, and no refresh under way. */
-export const canAct = (tiles: Tile[], id: string, refreshing: boolean): boolean =>
-  !refreshing && tiles.some((t) => t.photo.id === id && t.state === "live");
+/**
+ * May this tile act now? Live, no refresh under way, and, when a refresh has
+ * replaced the list, not within DECISION_DWELL_MS of it (Feature 012 design §5,
+ * P11): a tile that has just appeared under a finger must not take the tap
+ * aimed at the one it replaced. `msSinceReplace` is null when the list has
+ * never been replaced (the first load), which acts at once.
+ */
+export const canAct = (
+  tiles: Tile[],
+  id: string,
+  refreshing: boolean,
+  msSinceReplace: number | null = null,
+): boolean =>
+  !refreshing &&
+  (msSinceReplace === null || msSinceReplace >= DECISION_DWELL_MS) &&
+  tiles.some((t) => t.photo.id === id && t.state === "live");
 
 /** A refresh waits for any write in flight. */
 export const canRefresh = (tiles: Tile[]): boolean => !tiles.some((t) => t.state === "busy");

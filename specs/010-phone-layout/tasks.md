@@ -474,7 +474,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
 > kept the assertions, so it was not a weakening, but it should have
 > been reported. Recorded here.
 
-- [ ] T5.5 **Follow-ups from T5.2 round 2.** None blocks; item 1 is cheap
+- [x] T5.5 **Follow-ups from T5.2 round 2.** None blocks; item 1 is cheap
       and worth doing first.
       1. ✅ **Done 2026-12-02 (`414f8d8`; cold review Go).** **The TV tiles move 32 px when the pending count crosses zero.**
          - **The problem:** "Review N waiting", a 52 px button, and
@@ -519,6 +519,10 @@ design §8). If T0.1 overturns one, change the spec before the code.
       >   here, and Feature 004 requirements US-16 and design §6.
       >
       > This box stays open until Feature 012 T4.1-T4.3 are ticked.
+      >
+      > **Ticked 2026-12-03:** Feature 012 T4.1-T4.3 are built and their
+      > rows pass (on the branch; live only when Feature 012's Merge A is
+      > deployed, its T5.3).
       > Nothing else here is Feature 010's to do.
 - [x] T5.3 **Deploy, then the owner's five-minute phone check** (P15,
       design §7d). Push to `main`, confirm a Production deployment

@@ -3,8 +3,14 @@ import { requireFixtureMode } from "@/lib/fixtures";
 
 export const dynamic = "force-dynamic";
 
-// Feature 010 design §7a: the real site header, signed in, with no session.
-export default function HeaderFixturePage() {
+// Feature 010 design §7a: the real site header with no session. Signed in by
+// default; `?s=signedout` renders the signed-out variant (Feature 012 T4.3).
+export default async function HeaderFixturePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ s?: string }>;
+}) {
   requireFixtureMode();
-  return <HeaderView signedIn />;
+  const { s } = await searchParams;
+  return <HeaderView signedIn={s !== "signedout"} />;
 }
