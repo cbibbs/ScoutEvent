@@ -191,7 +191,7 @@ meters before and after every run.
 is now measured from the live bucket rather than from a seeded one.
 T2.2-T2.5 are free-branch tasks, conditional on Q2.
 
-- [ ] T2.1 **Average display-copy size** over the 1500 seeded objects:
+- [x] T2.1 **Average display-copy size** over the 1500 seeded objects:
       mean, median, p90, and the distribution. Every figure in design
       §2 and §3 is denominated in this. Replace the 0.4 MB placeholder
       in design §2b with the measured figure and re-derive the tables.
@@ -228,11 +228,50 @@ T2.2-T2.5 are free-branch tasks, conditional on Q2.
       - s is unchanged: 186 kB mean, 126 kB median, 412 kB p90, over 70
         files.
 
-      **Still to do:**
-      - **Then the planner** replaces the 0.4 MB placeholder in design
-        §2b with s and re-derives §2 and §3's tables.
-      - **K0's budget** is min(150 MB, 700 MB − B). B is about 13 MB
-        after cleanup, so that is **150 MB**.
+      ~~**Still to do:**~~
+      - ~~**Then the planner** replaces the 0.4 MB placeholder in design
+        §2b with s and re-derives §2 and §3's tables.~~
+      - ~~**K0's budget** is min(150 MB, 700 MB − B). B is about 13 MB
+        after cleanup, so that is **150 MB**.~~
+
+      **Re-derived 2026-12-05 by the planner.** Ticked: B and s are
+      measured, the placeholder is replaced, and every table that
+      depended on it is re-derived in dated notes (design §2b, §2c,
+      §2d, §2e, §3, §3a, §5a, §5b, §8b, §11a, §11b, §15c, §15d A4,
+      §15e, §15f C9, §15j, §15k).
+      - **Units.** The "kB" and "MB" above are binary (the query's
+        `pg_size_pretty`). The mean is exactly B ÷ 70 = 190,039 bytes,
+        0.19 MB in the design's decimal MB.
+      - **Figures used.** **0.42 MB, the p90, for planning.** Every
+        display copy comes from one compression call whatever the
+        quality setting (1600 px, at most 0.6 MiB = 0.63 MB), and a
+        fresh camera photograph tends to land in the sample's upper
+        part. Most of the sample is too small for that and probably
+        came from smaller files (design §2b's box: inferred from the
+        code, not measured). The mean, 0.19 MB, is shown as the
+        expected value, and 0.63 MB as the ceiling.
+      - **Before → after** (planning / mean). Peak display storage for
+        both events, 1,800 uploads: 720-830 MB → 773 / 355 MB, B
+        included; at the decided 2 × 1,100, 941 / 431 MB. Origin egress
+        per period with the room screen: 1.1-2.4 → 1.1-2.5 / 0.5-1.4 GB.
+        Free's per-event limit: at most 1,000 → ~930 / ~2,070.
+      - **K0's budget** is min(150 MB, 700 MB − B) = **150 MB**. The
+        overshoot room above it is ~23-31 uploads, not 4-12 (design
+        §15k's box).
+      - **No decision changes.** Propagated as dated notes where a
+        figure came from the placeholder: `PROJECT.md` (storage and
+        egress rows), Feature 006 (design §3b "The budget", T3P.2),
+        Feature 009 design, Feature 012 design, Feature 013 design,
+        Feature 014 design §1d and §11, and Feature 015 (requirements,
+        design §8).
+      - **Not done here, and not needed to tick this:** whether the
+        sample represents the course's photographs. T6.9 step 3 (a
+        query added 2026-12-05) and T6b.1 measure that, and the
+        planning figure stands until they do.
+      - Three earlier sums did not reproduce from their own inputs: two
+        in design §2d (5.2 and 4.3 GB, which re-sum to 4.6 and 3.8) and
+        one in §2e (9.3 GB, which re-sums to 9.0). Recorded in those
+        boxes; no decision depended on them.
 - [ ] T2.2 **The decision-dominant measurement (design §2c): when N
       clients fetch the same objects, which meter moves?** Fetch a
       known byte-count of known objects from, say, 10 independent
@@ -409,6 +448,9 @@ in front of them.
       **Not done, and superseded.** The owner decided Pro on the
       branches (§15j), so criteria 1-5 were never evaluated against
       anything. Left unticked so nobody reads them as passed or failed.
+      *2026-12-05:* T2.1 now supplies criterion 4's input. Design
+      §11b's box records what it would say; the set is still
+      unevaluated (T0.1 is not answered).
 - [x] T5.3 **Record the decision** — in `specs/PROJECT.md` and in
       `CONSTITUTION.md`'s open-decision table (row 7, added by this
       feature), with the numbers it rests on and the date.
@@ -719,7 +761,7 @@ in front of them.
       §15f's C8 can be verified as *working* rather than only as
       *refusing* before the cutoff.
       **Preconditions:** T2.1's baseline B known and orphans cleared (by
-      2026-12-11). Feature 006 Phase 3P live with a **byte** budget
+      2026-12-11; *met 2026-12-05: B = 13.3 MB, no orphans*). Feature 006 Phase 3P live with a **byte** budget
       (T3P.2-T3P.3 as amended). T3.6 and T3.7 (deleting originals)
       live.
       **Window:** from the originals store going live (target on or
@@ -727,12 +769,19 @@ in front of them.
       live only at the cutoff, this task cannot run. Say so here, and
       design §15j's accepted consequence applies as stated.
       **Steps, by the owner, recording each result here:**
-      1. Set the budget to **min(150 MB, 700 MB − B)**.
+      1. Set the budget to **min(150 MB, 700 MB − B)**: **150 MB**,
+         from T2.1's B.
       2. Create a test event: Archive on, moderation on, window open
          only while testing.
       3. Upload ~20-30 photographs from the owner's own phones, an
          iPhone and an Android if possible. Include two closed early.
          Record each original's size and format (A10).
+         *Added 2026-12-05, recommended (design §15k's box):* before
+         step 8 deletes them, run T2.1's size query over the test
+         event's folder in `photos` and record the display copies'
+         mean, median and p90, by phone if possible. It is the first
+         sample of fresh camera photographs, which design §2b's
+         planning figure (0.42 MB) stands in for. About two minutes.
       4. Confirm each original arrived and opens through the owner's
          signed download (Feature 006 T3P.6).
       5. Fill to the cap. Confirm the next upload still succeeds as a
@@ -832,6 +881,8 @@ in front of them.
       who learns the test event's address while its window is open
       could start several of these, and the room above
       min(150 MB, 700 MB − B) is only 100-300 MB, about 4-12 uploads.
+      *(Re-derived 2026-12-05 from T2.1's B, design §15k's box: ~620-820
+      MB, about 23-31 uploads. The precautions below stay.)*
       So:
       - set the test event's **photo limit just above the number of
         photos about to be uploaded**, and raise it in steps if step 5
@@ -860,6 +911,9 @@ gets set up. Design §15b and §12a-i.
       day 3 and whether the day-3 curation kept it short (design §7),
       and, on Free, every meter reading against design §2e. Decide here
       whether the bounded working set (W3) is needed for S2.
+      *Added 2026-12-05 (T2.1):* also run T2.1's size query over event
+      1's display copies. That s replaces design §2b's planning figure
+      in T7.4 and in `PROJECT.md`'s free-tier rows.
 - [ ] T6b.2 **[both] Event 1 closed out, by Fri 2027-02-12.** Its review
       queue is empty. Its reviewer link is withdrawn, which ends every
       admission in one action (Feature 009 §9).

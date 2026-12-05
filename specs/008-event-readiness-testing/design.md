@@ -107,7 +107,9 @@ sizing, not a finding.
 Measured input: display copies in the live bucket are **0.3-0.46 MB**
 (Feature 006 §1b recorded one at 463,360 bytes); the client compresses
 to a 0.6 MB / 1600px target (`UploadForm`). **0.4 MB is used below as a
-placeholder until T2.1 measures it over a realistic sample.** The
+placeholder until T2.1 measures it over a realistic sample.**
+**Measured 2026-12-05 (T2.1): mean 0.19 MB, p90 0.42 MB. The table is
+re-derived in the box after it.** The
 slideshow advance interval defaults to **5 s**, so a full pass of 1500
 photographs takes **2 h 05 m**.
 
@@ -123,6 +125,66 @@ photographs takes **2 h 05 m**.
 fixed. (3), (4) and (5) are each individually larger than anyone has
 previously supposed this app's whole egress to be, and none of them has
 ever appeared in a spec.
+
+> **Amended 2026-12-05, T2.1 measured.** The 0.4 MB placeholder is
+> replaced. The table above is kept as the October arithmetic.
+>
+> - **The measurement** (tasks T2.1; run by the organizer, read-only, on
+>   production, after the orphan cleanup). The 70 display copies in the
+>   bucket have a **mean of 0.19 MB** (190,039 bytes, exactly B ÷ 70), a
+>   **median of 0.13 MB** and a **p90 of 0.42 MB**. 45 are under
+>   200 KiB, 16 at 200-400 KiB, 9 at 400-800 KiB, none larger. T2.1
+>   records these as 186, 126 and 412 "kB". Those are binary units (the
+>   query's `pg_size_pretty`). This section's MB are decimal, as they
+>   always were. The October sentence "display copies in the live
+>   bucket are 0.3-0.46 MB" does not describe the bucket as measured:
+>   45 of its 70 copies are under 0.2 MB.
+> - **A ceiling, from the code.** Since 2026-09-14 every display copy
+>   comes from one call, the same in every quality setting
+>   (`UploadForm.tsx:172-177`: 1600 px, `maxSizeMB: 0.6`; Sharp is not
+>   built, Feature 006 T2.1). So no display copy exceeds 0.6 MiB,
+>   **0.63 MB**, and the sample's empty top bin agrees. The sample's
+>   mixed quality settings therefore did not vary its display copies.
+>   What can vary is the file each phone hands the page.
+> - **Which figure the tables use, and why.** For a total, the mean is
+>   the right statistic, and sampling noise is not the worry: estimated
+>   from the bins, two standard errors are about ±20% of it. The worry
+>   is whether the course's photographs look like these 70. The
+>   compression (`browser-image-compression` 2.0.2, `compress()`)
+>   encodes at full quality at 1600 px, keeps the result if it is under
+>   0.6 MiB and no larger than the file it was given, and otherwise
+>   steps size and quality down 5% at a time until both hold. A phone
+>   camera's full-resolution photograph starts well above 0.6 MiB and
+>   is stepped down only until it fits, so it tends to land in the
+>   sample's upper part, where the earlier 0.3-0.46 MB readings also
+>   sit. A 1600-px copy under 0.2 MB, as most of the sample is, most
+>   plausibly came from a smaller file: a forwarded or saved image, or
+>   one under 1600 px. *That is inferred from the code, not measured.*
+>   The course's uploads are fresh camera photographs, and
+>   under-estimating a budget is the error that hurts. So:
+>   - **Planning figure: 0.42 MB, the sample's p90.** It is within 5% of
+>     the placeholder, so **every conclusion drawn at 0.4 MB stands.**
+>   - **Expected, if the sample is representative: 0.19 MB, the
+>     mean.** Every byte figure in §2 and §3 then roughly halves.
+>   - **Ceiling: 0.63 MB**, shown where a margin matters. No event's
+>     average can reach it.
+> - **What replaces the planning figure:** the same query over fresh
+>   phone photographs. The owner's pre-test is the first sample (T6.9
+>   step 3, before 01-20, an iPhone and an Android). S1's real uploads
+>   are the second, and settle it (T6b.1).
+>
+> | # | Contributor | October, at 0.4 MB | Mean, 0.19 MB | Planning, 0.42 MB |
+> |---|---|---|---|---|
+> | 1 | Viewer phones, 65 × 100-300 distinct | 2.6-7.8 GB | 1.2-3.7 GB | 2.7-8.2 GB |
+> | 2 | Projector, 1500 × s | ~0.6 GB | ~0.3 GB | ~0.6 GB |
+> | 3 | Background queries | 0.24-1.5 GB | unchanged (rows, not images) | unchanged |
+> | 4 | Moderation, 1500 copies, some loaded twice | 0.6-1.0 GB | 0.3-0.5 GB | 0.6-1.1 GB |
+> | 5 | Retrieval, 1500 display copies | ~0.6 GB | ~0.3 GB | ~0.6 GB |
+>
+> **No decision changes.** The plan is Pro (§15j), on which none of
+> these binds, and §15j's three reasons do not involve s. §2c-§3a,
+> §5a-§5b, §8b, §11a-§11b, §15c-§15f, §15j and §15k carry their own
+> dated notes.
 
 #### 2b-i. The background query, which no spec has costed
 
@@ -216,6 +278,14 @@ known byte-count of known objects from a known number of distinct
 clients, wait for the usage accounting to settle, read both meters.
 Everything else in §2 is sizing around that answer.
 
+> **Amended 2026-12-05, T2.1 measured** (§2b's box). Worst case:
+> 65 × 150 × s is **1.9 GB at the mean, 4.1 GB at the planning
+> figure** (was 3.9 GB). Best case: one viewer's worth is ~30 MB or
+> ~60 MB, and the rest, ~1.8 GB or ~4.0 GB, lands on cached egress (was
+> ~60 MB and ~3.8 GB). The swing between the two worlds is the number of
+> viewers, whatever s is. Still unmeasured (T2.2), and moot on Pro
+> (§2e).
+
 ### 2d. The first cut, and what it already tells us
 
 Only contributor (1) is CDN-cacheable — contributor (3) is an API
@@ -249,6 +319,32 @@ direction today. What it does support is that **the free path cannot be
 assumed**, and that the mitigations in §14 are more likely to be needed
 than not — which is why the gate date in §11c is set by their build
 time rather than by the measurement's.
+
+> **Amended 2026-12-05, T2.1 measured.** Re-summed from §2b's box.
+> Worst case: all five contributors on the origin meter. Best case:
+> (2)-(5) plus one viewer on origin, and the rest of (1) on cached.
+>
+> | | Egress (5 GB) | Cached egress (5 GB) |
+> |---|---|---|
+> | Worst case, at 0.4 MB, re-summed | 4.6-11.5 GB | ~0 |
+> | Worst case, mean 0.19 MB | **2.3-6.3 GB** | ~0 |
+> | Worst case, planning 0.42 MB | **4.9-12.1 GB** | ~0 |
+> | Best case, at 0.4 MB, re-summed | 2.1-3.8 GB | 2.5-7.7 GB |
+> | Best case, mean | **1.1-2.6 GB** | **1.2-3.7 GB** |
+> | Best case, planning | **2.2-3.9 GB** | **2.7-8.2 GB** |
+>
+> - **The October sums do not reproduce from §2b.** At 0.4 MB the
+>   worst case starts at 4.6 GB, not 5.2, and the best case's origin
+>   figure tops out at 3.8 GB, not 4.3. So conclusion 1 was true
+>   against §11b's thresholds (4.6 GB is over criterion 2's 4.0 GB),
+>   not against the 5 GB allowance itself.
+> - **At the planning figure, the three conclusions stand as written.**
+> - **At the mean they soften.** The worst case's low end (2.3 GB) is
+>   under criterion 1's 2.5 GB, and the best case fits both meters under
+>   4.0 GB. Conclusion 3, that one unmeasured fact dominates, is
+>   unchanged.
+> - **Superseded for the course by §2e** (two events). The decision did
+>   not rest on this table (§15j). No change.
 
 ### 2e. Two sessions, two events, two billing periods (added 2026-11-30)
 
@@ -284,6 +380,28 @@ has been measured since.
 (Q2), and the plan is Pro (§15j). So the first row of contributor 1
 applies, and egress stops being a constraint on 250 GB.
 
+> **Amended 2026-12-05, T2.1 measured** (§2b's box). Per event, per
+> billing period:
+>
+> | # | Contributor | At 0.4 MB | Mean, 0.19 MB | Planning, 0.42 MB |
+> |---|---|---|---|---|
+> | 1 | Viewer phones, ~10 | 0.4-1.2 GB | 0.2-0.6 GB | 0.4-1.3 GB |
+> | 1 | Viewer phones, 65 | 2.6-7.8 GB | 1.2-3.7 GB | 2.7-8.2 GB |
+> | 2 | Projector, 750 × s | ~0.3 GB | ~0.14 GB | ~0.32 GB |
+> | 3 | Background poll | 0.05-0.4 GB | unchanged | unchanged |
+> | 4 | Moderation | 0.3-0.5 GB | 0.14-0.24 GB | 0.32-0.53 GB |
+> | 5 | Retrieval, 750-900 display copies | 0.3-0.4 GB | 0.14-0.17 GB | 0.32-0.38 GB |
+> | | **Origin, worst case, room screen** | **1.1-2.4 GB** | **0.5-1.4 GB** | **1.1-2.5 GB** |
+> | | **Origin, worst case, 65 phones** | 3.3-9.3 GB (9.0 when re-summed) | 1.6-4.5 GB | 3.4-9.5 GB |
+> | | Display-copy download, one event to both | +0.3-0.8 GB | +0.14-0.34 GB | +0.32-0.76 GB |
+>
+> At the planning figure the conclusion above stands: on egress, the
+> free plan is viable only with the room screen as the slideshow. At the
+> mean, even 65 phones stay under 5 GB a period, though over §11b's
+> thresholds at the top. **No change.** The room screen is the
+> slideshow (Q2) and the plan is Pro, where the largest figure here,
+> 9.5 GB, is under 4% of 250 GB.
+
 ## 3. Storage, settled by arithmetic rather than by a test (US-26)
 
 The retention input changes the question. Previously the bucket
@@ -297,6 +415,32 @@ binding figure is **peak concurrent storage**:
 | 1500 approved | 1500 | 600 MB | 690 MB |
 | + 20% rejected (rejection does **not** delete the file) | 1800 | 720 MB | 828 MB |
 | + everything else currently in the bucket | +15 objects | negligible | negligible |
+
+> **Amended 2026-12-05, T2.1 measured** (§2b's box). At the measured
+> sizes, with the bucket's measured contents in place of "+15 objects":
+>
+> | | Objects | Mean, 0.19 MB | Planning, 0.42 MB | Ceiling, 0.63 MB |
+> |---|---|---|---|---|
+> | 1500 approved | 1500 | 285 MB | 633 MB | 944 MB |
+> | + 20% rejected | 1800 | 342 MB | 759 MB | 1,132 MB |
+> | + what is already in the bucket, B | +70 | +13 MB | +13 MB | +13 MB |
+> | **Peak** | 1870 | **355 MB** | **773 MB** | **1,146 MB** |
+>
+> - **"+15 objects" was wrong.** Before the cleanup the bucket held
+>   **85** objects, 17.9 MB, of which 15 were orphans (4.5 MB). After
+>   it, 70 objects, 13.3 MB: 1.3% of 1 GB. Negligible, as assumed.
+> - **"1500+ fit in 1 GB"** holds at the mean and at the planning
+>   figure. At the ceiling, 1,800 uploads do not fit, but no event's
+>   average can reach the ceiling.
+> - **"Under 180 MB of headroom"** becomes **~230 MB at the planning
+>   figure**, which is 27 MB inside §11b's 800 MB margin, and ~650 MB at
+>   the mean.
+> - **"2200 uploads do not fit at all" no longer holds.** With B they
+>   are 431 MB at the mean and 941 MB at the planning figure: inside
+>   1 GB, though over the margin at the planning figure.
+> - Consequence 1's "1800 is the right cap" was already retired for
+>   this course by §3a (two limits of ~1,100, Q5). Consequences 2 and 3
+>   do not depend on s. **No decision changes.**
 
 **1500+ photographs fit in 1 GB. 1800 uploads at the high end of the
 measured size range leave under 180 MB of headroom, and 2200 uploads do
@@ -374,6 +518,38 @@ Free, set it from the measured baseline B and the measured average
 display-copy size s: event 1's limit = (800 MB − B) / (2 × s). That
 keeps the §11b criterion-4 margin. Before S2, recompute event 2's limit
 from what event 1 actually used.
+
+> **Amended 2026-12-05, T2.1 measured** (§2b's box).
+>
+> - **Item 3 is answered.** B was 17.9 MB (85 files, 15 orphans of
+>   4.5 MB) before the cleanup and is **13.3 MB (70 files, no orphans)**
+>   after it. The `originals` bucket is empty. C9 is done (§15f).
+> - **Item 1, at the measured sizes.** Both events held to R, plus B:
+>
+>   | | Mean, 0.19 MB | Planning, 0.42 MB | Ceiling, 0.63 MB |
+>   |---|---|---|---|
+>   | ~900 uploads per event (A3, A5) | 355 MB | 773 MB | 1,146 MB |
+>   | The decided limits, 2 × 1,100 (Q5) | 431 MB | 941 MB | 1,397 MB |
+>
+>   "The same ~720-830 MB as before" becomes 355-773 MB.
+> - **Pro (decided): the limits stay at ~1,100.** Storage does not bind
+>   there under any figure: 1.4 GB at the ceiling, plus the ~12 GB
+>   originals budget, against 100 GB. The limit remains an abuse bound,
+>   and T2.1 gives no reason to move it. What matters above 1,000
+>   photos is the row cap (Feature 014), not storage.
+> - **Free (rejected, for the record).** (800 MB − B) / (2 × s) is
+>   **~2,070 per event at the mean and ~930 at the planning figure**
+>   (~625 at the ceiling), against at most 1,000 at the placeholder. So
+>   the organizer's ~1,100 fits with nearly twice the room at the mean
+>   and breaks the margin at the planning figure. On Free, event 1's limit would have
+>   been ~930 until S1 measured s.
+> - **K0's budget** (§15k) is min(150 MB, 700 MB − 13.3 MB) =
+>   **150 MB**. The room above it is re-derived in §15k's box.
+> - **The downgrade** (§11e) needs storage under 1 GB. Both events'
+>   display copies at their limits are 0.43 GB at the mean but 0.94 GB
+>   at the planning figure. So deleting the originals alone would not
+>   reliably get there with a margin. The decided order stands:
+>   everything deleted at R, then the downgrade.
 
 ## 4. Live updates: connections, channels, messages (US-26)
 
@@ -477,6 +653,16 @@ person alone needs **~1 h 07 m a day** and each of four reviewers
 > runs from the moment a photo appears. T4.1's "decision time versus
 > image wait" then measures the screen with K6 if it is live.
 
+> **Amended 2026-12-05, T2.1 measured** (§2b's box). "A 0.4 MB image"
+> above: the measured display copy is 0.19 MB on average (median
+> 0.13 MB, p90 0.42 MB, never over 0.63 MB). If the sample is
+> representative, a typical image wait is about half what that
+> sentence assumed. The 3 s and 8 s figures were estimates, not derived
+> from the size, and T4.1 still replaces them. K6's benefit is
+> therefore probably smaller on average than this section implied,
+> which agrees with its place first in the cut order (§15g). Nothing
+> changes now.
+
 **So the volume alone does not make one reviewer impossible.** The
 earlier claim that it did rested on the arithmetic error. What makes
 one reviewer a bad plan is **availability**. Photographs arrive in
@@ -513,7 +699,8 @@ So **one small change — "select all matching the current filter", a
 larger review page size, and optionally real thumbnails — is the
 answer to three separate problems**: moderation throughput, retention
 deletion, and ~560 MB of moderation egress (1500 × 0.4 MB full copies
-versus 1500 × ~25 KB thumbnails). That is an unusually good ratio and
+versus 1500 × ~25 KB thumbnails; *2026-12-05, T2.1: ~250 MB at the
+measured mean, ~600 MB at the planning figure, §2b's box*). That is an unusually good ratio and
 it is the first mitigation to reach for if §11's gate goes against the
 free plan. It is not designed here.
 
@@ -824,6 +1011,12 @@ Duration is not the constraint. **Bytes are.**
 | Display copies (what exists today) | ~0.4 MB | **~0.6 GB** | 12% — affordable, but it lands in the event month and §2b counts it |
 | Originals (if Feature 006 Archive mode ships) | ~3-5 MB | **~6 GB** | **Exceeds the entire monthly allowance on its own**, however slowly it is taken |
 
+> **Amended 2026-12-05, T2.1 measured** (§2b's box). Display copies are
+> 0.19 MB at the measured mean and 0.42 MB at the planning figure, so
+> 1500 are ~0.3 GB (6%) or ~0.6 GB (13%). Point 1's "~0.4 MB" below and
+> §8c's illustrative "~0.6GB" read the same way. Originals are A10's,
+> not T2.1's, and are unchanged. No change.
+
 The 6 GB figure is exactly what Feature 006 design §1a's move of
 originals to Cloudflare R2 (unmetered egress) was for. So **the
 bulk-download egress problem is already solved in spec and not in
@@ -1075,6 +1268,9 @@ single-client baseline is what T3.3's numbers are compared against.
 | Moderation rate measured, per-person requirement derived | T4.1, T4.2 | Not money-sensitive, but it is a go/no-go for the event itself |
 | Peak storage computed from the measured size | T2.1 → §3 | Arithmetic, but needs the input |
 
+*Amended 2026-12-05:* T2.1 is done, and §3 is re-computed from it
+(§2b's and §3's boxes). It is the only row of this table that is.
+
 Explicitly **not** required before the call: the concurrent-review test
 (§5c — blocked on a feature that does not exist), and the dry run
 (which comes after, and tests the chosen configuration).
@@ -1112,6 +1308,19 @@ because both are held until R (decided, §15i Q1).
 **Decided 2026-11-30: Pro** (§15j). The criteria above were never
 evaluated against measurements, because none were taken. The owner
 chose between the two branches of §15.
+
+> **Amended 2026-12-05, T2.1 measured.** Criterion 4's input now
+> exists. S, both events held to R plus B, is **431 MB at the mean and
+> 941 MB at the planning figure** at the decided limits (2 × 1,100), so
+> criterion 4 would not fire at the mean and would at the planning
+> figure. At A3's ~900 uploads per event it is 355 or 773 MB, and fires
+> at neither (§3a's box). For criteria 1-3, §2e's box gives E₀ per
+> period with the room screen as 0.5-1.4 GB at the mean or 1.1-2.5 GB
+> at the planning figure. That reaches criterion 1's 2.5 GB only at the
+> planning figure's top, and only if T0.1's answer is "stop". The
+> criteria stay unevaluated as a set: T0.1 is unanswered and Q2's "~10
+> phones" is an estimate (tasks T5.2). **The decision does not move.**
+> It was taken on §15j's three reasons, none of which involves s.
 
 **Otherwise stay free**, with the monitoring regime in §11d.
 
@@ -1715,6 +1924,11 @@ one event's originals (~2.7-4.5 GB) are roughly three to four and a half times t
 branch, originals go to Cloudflare R2 or they do not exist.** That
 branch inherits Feature 006's whole R2 design and its unresolved
 billing gate (T0.1).
+*Amended 2026-12-05, T2.1 measured:* "already the binding limit for
+display copies alone" holds at the planning figure (both events at
+their limits are 941 MB, over §11b's 800 MB margin) but not at the
+measured mean (431 MB; §3a's box). The conclusion does not depend on
+it: one event's originals alone are several times the whole bucket.
 
 **(b) On Pro, Feature 006 §1a's own rule brings them back into
 Supabase. This was checked rather than adopted for convenience.**
@@ -1848,7 +2062,7 @@ wrong. **Ask before turning any of these into a fact.**
 | A1 | No project work and no organizer verification Sat 2026-12-19 to Sun 2027-01-03 | §11c, §15e, §15g | If work continues, every January date loosens by up to two weeks |
 | A2 | A small change takes ~1 working week from approved spec to organizer-verified live. Not typing time: the implementer, cold reviewer, rework (today's one fix took two review rounds), push, and the organizer's live check. At most two changes in flight. Feature 009 Phases 1-5 ≈ 4 lane-weeks | §11c, §12c, §15g | The most consequential one. If changes take two weeks, §15g's Pro slack disappears and the free branch does not fit |
 | A3 | ~750 photographs per event ("1500+" split evenly) | §2e, §3a, §5a | An uneven split moves the per-event limits (§3a), not the plan |
-| A4 | Display copy ≈ 0.4 MB (measured range 0.3-0.46) | §2, §3 | Measured from the live bucket by T2.1 |
+| A4 | ~~Display copy ≈ 0.4 MB (measured range 0.3-0.46)~~ **Measured 2026-12-05 (T2.1): mean 0.19 MB, p90 0.42 MB, never above 0.63 MB.** What is still assumed: that fresh camera photographs look like the sample's upper part, not its mean, so the tables plan on 0.42 MB (§2b's box) | §2, §3 | ~~Measured from the live bucket by T2.1~~ If they match the mean, every byte figure roughly halves. Re-measured on the pre-test's photographs (T6.9 step 3) and on S1's (T6b.1) |
 | A5 | 20% of uploads rejected | §3, §15c | Rejected photographs still hold storage and an original |
 | A6 | Pro is prorated by the day | §11e | Up to $75 instead of ~$49 |
 | A7 | Any API request resets the free plan's idle clock, and the hosting plan allows a daily scheduled job | §12a-i | The keep-alive does nothing. The named checks remain |
@@ -1879,7 +2093,7 @@ staff weekend's date (A12, Q8).*
 | Tue 2026-12-01 | **C26 specced** (Feature 011, the slideshow's jumps), at the organizer's request the same day |
 | Thu 2026-12-03 | **C25 specced** (Feature 012), after the organizer's two decisions that day: "top up when it empties" and "show what's on the TV now". Its seven questions (Feature 012 §8) go to the organizer with it. *Added 2026-12-03* |
 | Fri 2026-12-04 | Select-all spec, Feature 006's store amendment detailed, small specs (poll, preload). **Feature 011's P1-P3 answered (C26)** *Done early: answered 2026-12-01*. *K4-K6 specced a day late, 2026-12-05, as Features 013, 014 and 015. Feature 013's two questions (P1, P2) go to the organizer by 12-11* |
-| Fri 2026-12-11 | Feature 009 Phase 1 live. Payment details on file. **Storage baseline B and orphan cleanup** (now a prerequisite of §15k). **Feature 012's answers (its T0.1) at the latest** |
+| Fri 2026-12-11 | Feature 009 Phase 1 live. Payment details on file. **Storage baseline B and orphan cleanup** (now a prerequisite of §15k). *Done 2026-12-05: B = 13.3 MB, no orphans (T2.1).* **Feature 012's answers (its T0.1) at the latest** |
 | Fri 2026-12-18 | Feature 009 Phase 2 live, then anonymous sign-ins on (after the guard). Originals' store-agnostic part live (target). **Both design reviews specced: the phone layout, then "Load more" (C24, C25)**. *Done early (2026-12-03): C24 specced 11-30 and live 12-02; C25 specced 12-03. C25's Merge A can be built in December if a lane frees* |
 | 12-19 → 01-03 | Holidays (*A1*) |
 | Mon 2027-01-04 | Check the project is awake, and restore it if not, **before** the first push (§12a-i) |
@@ -1924,7 +2138,7 @@ staff weekend's date (A12, Q8).*
 | C7 | Originals capture, store-agnostic part, **including deletion of originals** | ✓ | ✓ | target 12-18, cutoff 01-20. **Cannot slip: not retrofittable** | F006 Phases 1, 3 (as amended) |
 | C8 | Originals store: private Supabase bucket, owner-only read, gated write, fail-closed **byte** budget. "Verified" before 01-20 means the §15k pre-test. Without it, only the refusal half can be verified (§15k) | ✓ | — | target 01-15, cutoff 01-20 | F006 Phase 3P (new) |
 | C8F | Originals store: R2. T0.1 answered and R2's terms accepted as a recorded decision by 12-11; Phase 0; signing endpoint; ceiling; deletion and retrieval routes | — | ✓ | target 01-15, cutoff 01-20 | F006 Phases 0, 3, T4.3 |
-| C9 | Storage baseline (B, s) and orphan cleanup | Comfortable, but **a prerequisite of K0** | ✓ sets the limits | 12-11 | §3a, T2.1 |
+| C9 | Storage baseline (B, s) and orphan cleanup | Comfortable, but **a prerequisite of K0** | ✓ sets the limits | 12-11. **Done 2026-12-05:** B 13.3 MB, no orphans; s 0.19 MB mean, 0.42 MB p90 | §3a, T2.1 |
 | C10 | T0.1: what Supabase does at an exceeded allowance, from documentation | — | ✓ | 12-11 | T0.1 |
 | C11 | Viewer exposure settled: Q2 says the room screen, and the guest-page link is removed (one line), **or** T2.2 is measured and favourable | — | ✓ | decided 12-11, live 01-15 | §6, §2e |
 | C12 | Monitoring regime per session, R2's storage included | — | ✓ | run book 01-20 | §11d |
@@ -2216,7 +2430,9 @@ recommendation, for three reasons:
    the free branch would have been taken on the narrower basis §11
    describes, not on numbers.
 3. **The free branch's own conditions were unconfirmed.** It needed Q2
-   = the room screen, Q5 ≤ ~1,800 uploads, T0.1 answered, R2's terms
+   = the room screen, Q5 ≤ ~1,800 uploads (*2026-12-05, T2.1: ~1,860
+   at the planning figure, ~4,100 at the measured mean, with B; §3a's
+   box*), T0.1 answered, R2's terms
    accepted, and a named person reading meters and checking the
    project through the gap.
 
@@ -2309,7 +2525,8 @@ separately so that its absence would be visible.
 
 - **By Fri 2026-12-11:** baseline **B** known, and the orphans cleared
   (T2.1; README). This was "Comfortable" on Pro and is now a
-  prerequisite.
+  prerequisite. *Done 2026-12-05: B = 13.3 MB, no orphans, so the
+  budget below is 150 MB (box at the end of this section).*
 - **Once C8 is live** (target on or before Fri 2027-01-15), the owner:
   - sets the budget to **min(150 MB, 700 MB − B)**, so that B plus the
     budget plus any overshoot stays under the 800 MB margin (§11b
@@ -2342,3 +2559,21 @@ separately so that its absence would be visible.
 and staff's variety of phones. The dry run remains the first test of
 those. It also says nothing about scale. It turns the dry run from the
 path's first production test into its second.
+
+> **Amended 2026-12-05, T2.1 measured.**
+>
+> - **The budget is 150 MB:** min(150 MB, 700 MB − 13.3 MB).
+> - **The room above it is larger than Feature 006 §3b and T6.9 said.**
+>   They took B plus the budget as up to 700 MB, leaving 100-300 MB,
+>   "about 4-12 uploads". Measured, B plus the budget plus the test's
+>   own display copies (~30 × at most 0.63 MB) is ~180 MB. That leaves
+>   ~620 MB to the 800 MB margin and ~820 MB to 1 GB: **about 23-31
+>   uploads at the 25 MiB per-object limit, not 4-12.** T6.9's
+>   precautions stay (a photo limit just above the test, the window
+>   open only while uploading). They are cheap, and the bound is still
+>   set by whoever learns the test event's address.
+> - **One measurement added to the pre-test** (T6.9 step 3, recommended,
+>   about two minutes): before step 8 deletes them, read the test
+>   event's display-copy sizes with T2.1's query. They are the first
+>   sample of fresh phone-camera photographs, which is what §2b's
+>   planning figure is standing in for.

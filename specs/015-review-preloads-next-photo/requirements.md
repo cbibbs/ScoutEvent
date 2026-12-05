@@ -10,7 +10,10 @@ what is lost if it is cut.
 It is grounded in Feature 008 §5a, which puts a reviewer at about 3
 seconds a photo when the image is already on screen and about 8 when
 each step waits for a 0.4 MB image over venue wifi, because nothing
-fetches the next photo ahead.
+fetches the next photo ahead. *(Amended 2026-12-05: Feature 008 T2.1
+measured the image at 0.19 MB on average and 0.42 MB at the p90, so a
+typical wait may be about half that. The 3 s and 8 s are estimates
+either way, and Feature 008 T4.1 measures them. Nothing here changes.)*
 
 ## Problem
 

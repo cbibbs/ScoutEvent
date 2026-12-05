@@ -790,7 +790,8 @@ course (design §1a, "on a paid plan").
       below. *Clarified 2026-11-30:* only a byte ceiling protects the
       shared 1 GB while a small value is open on the free plan.
       Lifecycle for the course (Feature 008 §15k): **a small value
-      (min(150 MB, 700 MB − baseline)) on the free plan for the
+      (min(150 MB, 700 MB − baseline); *150 MB, the baseline measured
+      at 13.3 MB on 2026-12-05, Feature 008 T2.1*) on the free plan for the
       pre-upgrade test (Feature 008 T6.9), back to 0 by 2027-01-20,
       ~12 GB right after the upgrade on 01-22 (T5.9), and 0 before the
       downgrade (T7.3).**

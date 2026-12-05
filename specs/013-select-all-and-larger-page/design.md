@@ -339,7 +339,8 @@ bursts is not designed (§14).
   "grid of 48". The top-up loads 48. Lazy loading stays, so a page
   fetches only the images scrolled near; a full page is ~19 MB of
   display copies at Feature 008's 0.4 MB, fetched as the person
-  scrolls. The slideshow section is not where curation is done (§2b).
+  scrolls. *(Amended 2026-12-05, Feature 008 T2.1: ~9 MB at the
+  measured mean, ~20 MB at the p90, at most ~30 MB.)* The slideshow section is not where curation is done (§2b).
 - **The settle interval (P6).** In each desktop grid, the time a card
   last **left** the grid is recorded, and every card's Approve, Reject,
   Remove, Add, Restore, Delete and selection box ignores a click until

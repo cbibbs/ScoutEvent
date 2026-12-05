@@ -836,7 +836,8 @@ is on the TV now", which is what the organizer asked for.
 - **Egress.** A phone with the page visible loads each new photo's
   display copy once, as a slideshow viewer does (Feature 008 §2a:
   distinct photos × size), about 80 KB a second at 5 seconds a photo,
-  only while visible. Bounded by staff phones held open, a handful
+  only while visible. *(Amended 2026-12-05, Feature 008 T2.1: ~40 KB/s
+  at the measured mean display copy, ~85 KB/s at the p90.)* Bounded by staff phones held open, a handful
   against Feature 008's 50-80 viewers; negligible against Pro's 250 GB.
   Over venue wifi it is one more viewer per phone held open.
 - **Database.** The policies run at each join, not per message. The

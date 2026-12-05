@@ -997,6 +997,10 @@ shared (requirements US-19, added 2026-12-01).
     uploads. Keep the test event's window open only while testing, and
     its photo limit just above what the test is about to upload. T6.9
     records the overshoot it actually sees.
+    *Re-derived 2026-12-05 (Feature 008 T2.1, §15k's box):* B is
+    13.3 MB, so the budget is 150 MB, and the room above B, the budget
+    and the test's own display copies is ~620-820 MB: **about 23-31
+    such uploads**, not 4-12. The precautions stand.
   - *Rejected:* counting every open reservation at 25 MiB so the budget
     is exact. It would refuse originals during every upload burst, and
     for up to an hour after abandoned uploads, losing the originals the

@@ -314,7 +314,9 @@ else, or left behind when the reviewer exits, is never shown. At worst,
 with several reviewers on the same oldest-first photos (Feature 009
 §6), that doubles the images each reviewer fetches. On Pro it is not
 billed; on venue wifi it is at most one extra ~0.4 MB image per
-decision.
+decision. *(Amended 2026-12-05, Feature 008 T2.1: ~0.19 MB on average,
+0.42 MB at the p90. As a bound, "at most" is the compression cap,
+0.63 MB.)*
 
 **If K6 is cut:**
 

@@ -93,7 +93,11 @@ alone is ~45 (`{"id":"…36 characters…"},`). Before any compression
 | 1,100 | ~320 KB | ~50 KB | ~38 MB → ~6 MB |
 
 For scale: a phone watching its first pass loads a display copy every
-5 s, ~80 KB/s, so today's refresh is about a tenth of its traffic. The
+5 s, ~80 KB/s, so today's refresh is about a tenth of its traffic.
+*(Amended 2026-12-05, Feature 008 T2.1: ~80 KB/s is at Feature 008's
+old 0.4 MB placeholder, and still holds at the 0.42 MB it now plans
+on. At the measured mean, 0.19 MB, it is ~40 KB/s, and today's refresh
+is about a fifth of a watching phone's traffic; ids only, about 3%.)* The
 TV's images become zero-byte revalidations after its first pass
 (Feature 008 §2a), so for the TV the refresh is most of what it
 transfers for the rest of the day. On Pro none of this is billed
@@ -459,7 +463,8 @@ the loss past 1,000 and nothing else.
 - Every open screen, hidden phones included, keeps re-reading every
   photo's details every 30 s: ~26 MB an hour a screen at 750 photos,
   ~38 MB at 1,100, before any compression. On Pro that is not billed;
-  on venue wifi it is about a tenth of a watching phone's traffic and
+  on venue wifi it is about a tenth of a watching phone's traffic (a
+  fifth at Feature 008's measured mean display copy, §1d) and
   most of the TV's after its first pass.
 - **The loss past 1,000 photos stays** (§1b). **Do the no-code
   mitigation instead:** raise "Max rows" (Settings → API) above the

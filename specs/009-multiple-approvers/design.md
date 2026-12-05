@@ -54,7 +54,9 @@ What it costs, honestly:
 - **Rejected photographs accumulate until the owner clears them.**
   Feature 008 §3 already sizes a 1500-photograph course at ~1800
   objects assuming 20% rejection, within 1 GB with under 180 MB of
-  headroom. That arithmetic is **unchanged** — it already assumed
+  headroom (*re-derived 2026-12-05 from Feature 008 T2.1's
+  measurement: ~230 MB at its planning figure, ~650 MB at the measured
+  mean; Feature 008 §3*). That arithmetic is **unchanged** — it already assumed
   rejection frees nothing — but the *operational* assumption behind it
   changes: there are no extra hands for the clearing step. Feature 008
   §3, §8c, T6.4 and T7.2 are amended to say so (§14).
@@ -1190,7 +1192,8 @@ say so (§14). Two further notes for whoever builds it:
 - Feature 006 §6's requirement to mint URLs on a rounded expiry
   boundary so clients share byte-identical URLs applies to the review
   screens as well, where Feature 008 §2b(4) already costs moderation at
-  0.6-1.0 GB of transfer. Signing per cell per render would multiply
+  0.6-1.0 GB of transfer (*2026-12-05, Feature 008 T2.1: 0.3-0.5 GB at
+  the measured mean, 0.6-1.1 GB at its planning figure*). Signing per cell per render would multiply
   that.
 
 This is the clearest instance of the rule the constitution says this
