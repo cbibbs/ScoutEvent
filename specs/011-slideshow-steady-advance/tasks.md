@@ -56,7 +56,7 @@ changes before T1.1.
 
 ## Phase 1 — The rotation, test-first (US-50 to US-53; design §2-§8a, §9a)
 
-- [ ] T1.1 **Skeleton and the whole test file.** Create
+- [x] T1.1 **Skeleton and the whole test file.** Create
       `src/lib/slideshow/rotation.ts` exporting design §8a's types and
       functions, every body throwing "not implemented", and
       `src/lib/slideshow/rotation.test.ts` with **every case in design
@@ -65,32 +65,38 @@ changes before T1.1.
       **Verify:** `npm test` runs; every new case fails, and fails on
       "not implemented", not on a type or import error; every existing
       test still passes. Record both counts here.
-- [ ] T1.2 **`comparePlayingOrder` and `actionFromChange`** (design §2,
+      **Done 2026-12-05.** `rotation.ts` (types, every body throwing "not implemented") and `rotation.test.ts` with all of §9a: 67 new cases, one `describe` per bullet of §9a, the seeded property test included. Seen failing: `npm test` was 67 failed | 308 passed (375); all 67 failed with "not implemented" (63 detail blocks plus 4 `it.each` rows folded into them by the reporter; zero type, import or assertion errors); `tsc --noEmit` and lint clean; the 308 existing tests passed.
+- [x] T1.2 **`comparePlayingOrder` and `actionFromChange`** (design §2,
       §8a). Normalise before parsing (space to `T`, `±HH` to `±HH:00`,
       fraction cut to three digits); an unparseable value sorts last;
       ties by id.
       **Verify:** the playing-order and `actionFromChange` cases in
       `npm test` pass.
-- [ ] T1.3 **`initRotation`, `advance`, `currentPhoto`** (design §2, §6,
+      **Done 2026-12-05.** Implemented `comparePlayingOrder` and `actionFromChange` alone first: the run went from 67 to 51 failed (16 of the 17 order and `actionFromChange` cases passed; the 17th needs `initRotation`).
+- [x] T1.3 **`initRotation`, `advance`, `currentPhoto`** (design §2, §6,
       §8a). `advance` returns **the same state object** when there is
       nothing to change (empty; one photo), so React does not re-render.
       **Verify:** the advance cases pass, including the identity checks
       (`toBe`, not `toEqual`).
-- [ ] T1.4 **`upsert` and `remove`** (design §3a, §4a, §5a, §6, §8a):
+      **Done 2026-12-05.** `initRotation`, `advance`, `currentPhoto`, with the rest of the reducer (T1.4, T1.5 were written in the same sitting, so the cases for the three were seen going green together, not one task at a time). Identity cases use `toBe`.
+- [x] T1.4 **`upsert` and `remove`** (design §3a, §4a, §5a, §6, §8a):
       insertion at the photo's place; the cut to the next photo after
       the departed one's place; `fresh` set by a cut and by a first
       photo into an empty screen, and by nothing else.
       **Verify:** the join, another-leaves, current-leaves and bulk
       cases pass for the live-update path.
-- [ ] T1.5 **`refreshStarted` and `refreshed`** (design §4c, §5b, §8a),
+      **Done 2026-12-05.** `upsert`, `remove` (join, another-leaves, current-leaves, bulk cases green).
+- [x] T1.5 **`refreshStarted` and `refreshed`** (design §4c, §5b, §8a),
       with live changes since the request winning for their ids, and
       the bulk-removal equivalence with T1.4's path.
       **Verify:** the refresh, update, bulk and no-resurrection cases
       pass.
-- [ ] T1.6 **The property holds** (US-53, second criterion; design
+      **Done 2026-12-05.** `refreshStarted`, `refreshed` (refresh, update, bulk, no-resurrection cases green). Mutation check, then restored: dropping the `removed` filter in `refreshed` fails 5 cases including the property test ("#77 refreshed resurrected p00020"); dropping the `fresh` absorb in `advance` fails 4.
+- [x] T1.6 **The property holds** (US-53, second criterion; design
       §9a): the seeded run of at least 2,000 actions passes.
       **Verify:** `npm test` all green and `npm run lint` clean. Record
       the seed, the number of actions and the total test count.
+      **Done 2026-12-05.** Seed **20261201**, **2,500** actions over a pool of 30 ids (each of the five action types exercised more than 50 times, asserted). `npm test`: 375 passed (375); `npm run lint` clean.
 
 ## Phase 2 — Wiring (design §8b)
 
