@@ -127,27 +127,64 @@ merged or not.
 
 After Feature 011's T2.2 is merged.
 
-- [ ] T3.1 **Rows, written red** (design §10c), in
+- [x] T3.1 **Rows, written red** (design §10c), in
       `test/layout/slideshow-refresh.spec.ts`, on the slideshow fixture
       (Feature 011 T5.1 or Feature 012 T8.1; create it as Feature 011
       T5.1 describes if neither has). Run them against Feature 011's
       merged code with the cap, and record which fail.
-- [ ] T3.2 **The refresh** (§2a, §5). One stable callback for the
+      **Done 2026-12-05.** 10 rows, on desktop-1280 and phone-390 (the other three projects
+      skip), in `test/layout/slideshow-refresh.spec.ts`. Scenarios "empty" and "capped" (1,050
+      photos; the six that play first sort last by id; a 100 s display time so the first photo is
+      still up when the refresh lands) were added to `slideshowScenario`, and the fake gained
+      `failRowsByIdReads()`. Against Feature 011's `Slideshow.tsx` (the fake's cap in place) all
+      10 failed on both projects, each on its own first assertion: nothing changed, no `select=id`
+      read (0 of 1); a photo added, the same; the photo on screen taken out, a `select=*` read was
+      made (1 of 0); 1,050 photos, one photos read instead of two; rows read failing, no by-id
+      read (0 of 1); 120 added, no by-id reads (0 of 3); hidden 90 s, three photos reads while
+      hidden (3 of 0); removed while hidden, no refresh on return (the count never read); abandon,
+      the read was `select=*` not `select=id`; opened empty, the full read had no `limit=1000`.
+      (The 1,050 row's first run failed on my own scenario, a display time that moved the screen
+      off the six; fixed in the fixture and re-seen red as above.)
+- [x] T3.2 **The refresh** (§2a, §5). One stable callback for the
       interval: skip if in flight or hidden; `refreshStarted`; an
       `AbortController` aborted by a 25 s `setTimeout`, its signal on
       every request; full rows if the screen holds nothing, else ids,
       then rows for the missing ones; `membership` or `refreshed`; the
       event and count reads as today; `finally` clears the timer and
       the mark. A ref mirrors the rotation's ids, written in an effect.
+      Absorbs Feature 011 T4.2b item 1: the guard, controller and timer are `refreshRunner.ts`.
       **Verify:** the US-67 and P4 rows pass. In the diff: no dispatch
       in render or an effect body; refs written only in callbacks or
       effects; the advance interval's effect unchanged. Record each.
-- [ ] T3.3 **Visibility** (§4). A `visibilitychange` listener calls the
+      **Done 2026-12-05.** `src/lib/slideshow/refreshRunner.ts` (`createRefreshRunner`: the guard,
+      a controller per refresh, the abandon `setTimeout`, `dispose`), unit-tested first:
+      `refreshRunner.test.ts` 13 of 13 failed on "not implemented", then passed. Mutations seen
+      red: the guard removed (`inFlight` not checked) fails 3 (a tick in flight, at 24.9 s, a late
+      settle releasing the next refresh's guard); `dispose` not clearing the timer fails 1.
+      The US-67 and P4 rows pass on both projects, and Feature 011's seven slideshow rows are
+      unchanged and green. In the diff: every dispatch and setState is inside `run`, a callback
+      the runner calls, never in render or an effect body; `heldIdsRef` is written only in its
+      own effect; the advance interval's effect is untouched; the effect's deps stay
+      `[eventId, supabase]`, and its cleanup clears the interval, removes the listener and calls
+      `dispose()`. Two behaviours differ slightly from design §2a/§5's wording, both stricter:
+      the guard is released when the abandon timer fires, not only when the run settles (a run
+      stuck somewhere the signal does not reach cannot hold it), and a refresh whose signal has
+      aborted by the time its reads settle dispatches nothing, even a photos answer that did
+      arrive (US-69: "change nothing because of it").
+- [x] T3.3 **Visibility** (§4). A `visibilitychange` listener calls the
       same refresh when the page becomes visible.
       **Verify:** the US-69 rows pass.
-- [ ] T3.4 **The page load** (§3): `page.tsx` reads with
+      **Done 2026-12-05.** `visibilitychange` calls the same runner's `tick()` when
+      `document.visibilityState` is `"visible"`; the runner's `skip` is the hidden check. The two
+      hidden/visible rows pass on desktop-1280 and phone-390 (they used the helper that
+      overrides `visibilityState`; no real tab was hidden).
+- [x] T3.4 **The page load** (§3): `page.tsx` reads with
       `fetchSlideshowAll`; on failure the screen opens empty, as today.
       **Verify:** lint and build; the P5 row passes.
+      **Done 2026-12-05.** `page.tsx` reads with `fetchSlideshowAll` (paged, with a count per
+      page); a failed read opens the screen empty. Lint and build clean; the P5 row passes. The
+      server page itself has no layout row (it is not a fixture page): the paged read is covered
+      by `membership.test.ts`, and the page's wiring only by the build and a read of the diff.
 
 ## Phase 4 — Records
 
@@ -160,8 +197,13 @@ After Feature 011's T2.2 is merged.
 
 ## Phase 5 — Verify and ship
 
-- [ ] T5.1 **Everything green:** `npm run lint`, `npm run build`,
+- [x] T5.1 **Everything green:** `npm run lint`, `npm run build`,
       `npm test`, `npm run test:layout`. Record the counts.
+      **Done 2026-12-05.** `npm run lint` clean. `npm run build` passes; its route list has no
+      `/fixtures` route. `npm test` 490 passed in 28 files. `npm run test:db` 115 passed, 0
+      failed. `npm run test:layout`, all five projects: 845 passed, 310 skipped, 0 failed (the 10
+      ✘ lines are `guard.spec.ts`'s expected-failure rows). Seen in a browser only through the
+      layout harness (headless Chrome against the fake); nothing was run against the live project.
 - [ ] T5.2 **Cold review** by the `reviewer` agent of the diff against
       US-67 to US-70 and design §2-§8, briefed with the spec and the
       diff, **not** the implementer's account (`CLAUDE.md`). Ask it to

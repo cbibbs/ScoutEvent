@@ -226,7 +226,7 @@ changes before T1.1.
           component, as it does at normal timing.
         - Row 7 also fails on timing under the gap.
       - Residuals are in T4.2b.
-- [ ] T4.2b **Residuals from T4.2 round 2** (none blocks; planner role,
+- [x] T4.2b **Residuals from T4.2 round 2** (none blocks; planner role,
       2026-12-05). Carry them in the next push that touches these files:
       the follow-up batch, or Feature 014's build, which reworks the
       refresh.
@@ -250,6 +250,22 @@ changes before T1.1.
       3. **The abandon timer survives unmount.** Clear it, and abort, in
          the effect's cleanup. It is harmless today, because it fires
          once within 25 s.
+      **Done 2026-12-05, in Feature 014's build** (branch `claude/event-photo-collection-u4rnhy`).
+      - Item 1: `src/lib/slideshow/refreshRunner.ts` and `refreshRunner.test.ts` (13 cases,
+        Vitest fake timers, runs that ignore the signal). Seen red with the guard removed: 3
+        cases fail (a tick while in flight, a tick at 24.9 s, a late settle releasing the next
+        refresh's guard).
+      - Item 2: the property models §4c race 2 (ids upserted since `refreshStarted` survive its
+        answer), in every run. Seen red under the named mutation (a first photo by `upsert` on
+        an empty screen not recorded in `added`): Feature 011's own small-pool run fails, where
+        all 68 passed before. Feature 014's new `membership` case and run fail under it too.
+      - Item 3: `Slideshow.tsx`'s effect cleanup calls `runner.dispose()`, which aborts the
+        refresh in flight and clears the abandon timer. Unit-tested (a case fails if the timer is
+        not cleared); not exercised in a browser, as no row unmounts the slideshow.
+      - **Item 4's second bullet is changed by the runner:** the abort also releases the guard,
+        and a refresh whose signal has aborted dispatches nothing, so a photos answer is no
+        longer dispatched up to 25 s late; §4b's "nothing is dispatched" now holds for an
+        abandoned refresh whichever read hung.
       4. **Recorded, no change:**
          - The signal covers each fetch, not supabase-js's
            `getAccessToken()` before it. A signed-in TV whose token

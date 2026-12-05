@@ -135,6 +135,7 @@ export class Net {
   private hangReads = 0;
   private failListsOn = false;
   private failImagesOn = false;
+  private failRowsOn = false;
   /** Makes the next `events` updates fail with a 500. */
   failEventUpdate = false;
   private localHost: string;
@@ -204,6 +205,11 @@ export class Net {
   /** Answers list reads (see holdListReads) with a server error, after any hold. */
   failListReads(on = true): void {
     this.failListsOn = on;
+  }
+
+  /** Answers reads of photos by id (`id=in.(...)`, the slideshow's details for new photos) with a server error. */
+  failRowsByIdReads(on = true): void {
+    this.failRowsOn = on;
   }
 
   /** Answers every image request with 404, so the page sees an error event. */
@@ -299,6 +305,9 @@ export class Net {
           return new Promise<void>(() => {});
         }
         if (this.readGate) await this.readGate;
+        if (this.failRowsOn && (url.searchParams.get("id") ?? "").startsWith("in.")) {
+          return route.fulfill({ status: 500, headers: CORS, json: { message: "fixture: rows read failed" } });
+        }
         if (method === "HEAD" && this.countGate) await this.countGate;
         if (url.searchParams.has("limit")) {
           if (this.listGate) await this.listGate;

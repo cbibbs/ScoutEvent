@@ -13,7 +13,15 @@ import {
   currentPhoto,
   initRotation,
   rotationReducer,
+  type RotationAction,
 } from "@/lib/slideshow/rotation";
+import {
+  fetchMembershipIds,
+  fetchSlideshowAll,
+  fetchSlideshowRows,
+  missingIds,
+} from "@/lib/slideshow/membership";
+import { createRefreshRunner } from "@/lib/slideshow/refreshRunner";
 import type { Event, Photo } from "@/lib/supabase/types";
 
 // The QR card scales with the display rather than staying a fixed pixel
@@ -86,10 +94,14 @@ export function Slideshow({
     initialPhotos,
     initRotation,
   );
-  // True while a background refresh is waiting for its answer, so refreshes
-  // never overlap and the reducer has exactly one request to reconcile
-  // against (design §4c). Written only inside the refresh's callback.
-  const refreshInFlightRef = useRef(false);
+  // The ids the rotation holds as of the last commit, so a refresh can tell
+  // which listed photos it lacks (Feature 014 design §2a step 5). It can be a
+  // commit behind: that costs a read of a row already held, never a wrong
+  // removal, because the reducer decides membership from the ids at dispatch.
+  const heldIdsRef = useRef<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    heldIdsRef.current = new Set(rotation.photos.map((p) => p.id));
+  }, [rotation.photos]);
   const [uploadsOpen, setUploadsOpen] = useState(initialUploadsOpen);
   // Whether moderation is on gates the join QR the same as the upload
   // window does (design.md §4): nothing should invite a roomful of
@@ -195,63 +207,68 @@ export function Slideshow({
     };
   }, [eventId, supabase]);
 
-  // Self-healing poll in case the realtime subscription silently drops on
+  // Self-healing refresh in case the realtime subscription silently drops on
   // a screen left running for hours (design.md §6). It is also the only
   // path guaranteed to tell a signed-out screen that a photo has left
-  // (Feature 011 design §1c), so it applies the answer as the full
-  // membership through the reducer, which keeps what live updates changed
-  // since the request was made (design §4c). Also re-reads the
-  // event's upload window alongside the photos, so an organizer
-  // shortening upload_ends_at mid-show takes effect here within one poll
+  // (Feature 011 design §1c), so it reads the slideshow's membership by id and
+  // applies it through the reducer, which keeps what live updates changed
+  // since the request was made (Feature 011 design §4c; Feature 014 design
+  // §2a). Photos the screen does not hold are fetched by id, and only those.
+  // One refresh runs at a time, one is abandoned after REFRESH_ABANDON_MS
+  // (refreshRunner.ts), none runs while the page is hidden, and one runs at once
+  // when it becomes visible again (Feature 014 design §4). It also re-reads the
+  // event's upload window and the photo count alongside, so an organizer
+  // shortening upload_ends_at mid-show takes effect here within one refresh
   // — the fixed-cutoff case below is immediate, but a live edit to the
   // window itself can only be observed by asking the database again
   // (design.md §2).
   useEffect(() => {
-    const id = setInterval(async () => {
-      // One refresh at a time: a slow network skips a beat rather than
-      // piling requests up (design §4c).
-      if (refreshInFlightRef.current) return;
-      refreshInFlightRef.current = true;
-      dispatch({ type: "refreshStarted" });
-      // A request that never answers must not stop every later refresh: after
-      // REFRESH_ABANDON_MS the refresh is abandoned, which is a failed refresh
-      // (nothing dispatched; the next tick starts afresh). A setTimeout, not
-      // AbortSignal.timeout(), so the layout harness's clock drives it
-      // (design §4b, Feature 014 §5).
-      const abort = new AbortController();
-      const abandonTimer = setTimeout(() => abort.abort(), REFRESH_ABANDON_MS);
-      try {
-        const [
-          { data: freshPhotos },
-          { data: freshEvent },
-          { data: freshCount },
-        ] = await Promise.all([
-          supabase
-            .from("photos")
-            .select("*")
-            .eq("event_id", eventId)
-            .eq("status", "approved")
-            .eq("in_slideshow", true)
-            .order("created_at", { ascending: true })
-            .abortSignal(abort.signal)
-            .returns<Photo[]>(),
-          supabase
-            .from("events")
-            .select(
-              "upload_starts_at, upload_ends_at, moderation_enabled, uploads_paused, photo_limit",
-            )
-            .eq("id", eventId)
-            .abortSignal(abort.signal)
-            .maybeSingle<PolledEventFields>(),
-          // Rows of every status count toward the cap (design.md §2), which
-          // an anonymous `select count(*)` on photos cannot see past its
-          // RLS policy — event_photo_count() is security definer for
-          // exactly this (design.md §3).
-          supabase
-            .rpc("event_photo_count", { p_event_id: eventId })
-            .abortSignal(abort.signal),
-        ]);
-        if (freshPhotos) dispatch({ type: "refreshed", photos: freshPhotos });
+    const runner = createRefreshRunner({
+      abandonMs: REFRESH_ABANDON_MS,
+      skip: () => document.visibilityState === "hidden",
+      run: async (signal) => {
+        dispatch({ type: "refreshStarted" });
+        const held = heldIdsRef.current;
+        // The photos: every member's row if the screen holds none, else the ids,
+        // then rows for the ones it lacks. null if the answer cannot be trusted.
+        const readPhotos = async (): Promise<RotationAction | null> => {
+          if (held.size === 0) {
+            const all = await fetchSlideshowAll(supabase, eventId, signal);
+            return all.ok ? { type: "refreshed", photos: all.rows } : null;
+          }
+          const listed = await fetchMembershipIds(supabase, eventId, signal);
+          if (!listed.ok) return null;
+          const missing = missingIds(held, listed.ids);
+          let rows: Photo[] = [];
+          if (missing.length > 0) {
+            // If this fails, the removals still apply and the new photos join at a later refresh.
+            const fetched = await fetchSlideshowRows(supabase, eventId, missing, signal);
+            if (fetched.ok) rows = fetched.rows;
+          }
+          return { type: "membership", ids: listed.ids, rows };
+        };
+        const [photosAction, { data: freshEvent }, { data: freshCount }] =
+          await Promise.all([
+            readPhotos(),
+            supabase
+              .from("events")
+              .select(
+                "upload_starts_at, upload_ends_at, moderation_enabled, uploads_paused, photo_limit",
+              )
+              .eq("id", eventId)
+              .abortSignal(signal)
+              .maybeSingle<PolledEventFields>(),
+            // Rows of every status count toward the cap (design.md §2), which
+            // an anonymous `select count(*)` on photos cannot see past its
+            // RLS policy — event_photo_count() is security definer for
+            // exactly this (design.md §3).
+            supabase
+              .rpc("event_photo_count", { p_event_id: eventId })
+              .abortSignal(signal),
+          ]);
+        // An abandoned refresh is a failed one: nothing is applied because of it.
+        if (signal.aborted) return;
+        if (photosAction) dispatch(photosAction);
         if (freshEvent) {
           uploadWindowRef.current = freshEvent;
           setUploadsOpen(
@@ -265,12 +282,21 @@ export function Slideshow({
           setPhotoLimit(freshEvent.photo_limit);
         }
         if (typeof freshCount === "number") setPhotoCount(freshCount);
-      } finally {
-        clearTimeout(abandonTimer);
-        refreshInFlightRef.current = false;
-      }
-    }, POLL_FALLBACK_MS);
-    return () => clearInterval(id);
+      },
+    });
+    const id = setInterval(() => runner.tick(), POLL_FALLBACK_MS);
+    // A phone brought back from the lock screen catches up at once, and the join
+    // QR's state with it, instead of showing what it missed until the next tick.
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") runner.tick();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisibility);
+      // Aborts a refresh in flight and clears its abandon timer.
+      runner.dispose();
+    };
   }, [eventId, supabase]);
 
   // Auto-advance: shows the photo after the current one, as the collection

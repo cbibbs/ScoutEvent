@@ -325,16 +325,32 @@ export function tvPhoto(n: number, over: Partial<Photo> = {}): Photo {
   return fixturePhoto(n, { status: "approved", in_slideshow: true, ...over });
 }
 
+/**
+ * Scenarios: "steady" (six photos), "empty" (the page load failed: the screen opens
+ * holding nothing and the database holds the six; Feature 014 P5), and "capped"
+ * (1,050 photos, past the service's 1,000-row cap; Feature 014 §1b).
+ */
 export function slideshowScenario(name: string): SlideshowScenario {
-  if (name !== "steady") throw new Error(`Unknown slideshow scenario: ${name}`);
+  if (name !== "steady" && name !== "empty" && name !== "capped") {
+    throw new Error(`Unknown slideshow scenario: ${name}`);
+  }
   // Six photos and a 4-second display time: the ticks fall at 4, 8, ... 28, 32 s,
   // clear of the 30-second refresh, so a test can say which photo is up when it lands.
-  const initial = [10, 20, 30, 40, 50, 60].map((n) => tvPhoto(n));
-  return {
-    event: fixtureEvent({ slideshow_interval_seconds: 4, photo_limit: 250 }),
-    initial,
-    db: [...initial],
-  };
+  const six = [10, 20, 30, 40, 50, 60].map((n) => tvPhoto(n));
+  // "capped" plays so slowly that the first photo is still up when the refresh at 30 s lands.
+  const event = fixtureEvent({
+    slideshow_interval_seconds: name === "capped" ? 100 : 4,
+    photo_limit: name === "capped" ? 1100 : 250,
+  });
+  if (name === "empty") return { event, initial: [], db: [...six] };
+  if (name === "steady") return { event, initial: six, db: [...six] };
+  // The six play first (they are the oldest) and sort last by id, after 1,044 others
+  // whose ids start with "a": by id the six are past the 1,000th, in a read that stops there.
+  const others = Array.from({ length: 1044 }, (_, i) =>
+    tvPhoto(100 + i, { id: `a${String(i).padStart(5, "0")}` }),
+  );
+  const all = [...six, ...others];
+  return { event, initial: all, db: [...all] };
 }
 
 // ---------------------------------------------------------------------------
