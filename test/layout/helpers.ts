@@ -100,3 +100,16 @@ export async function openManage(
   await page.goto(`/fixtures/manage?s=${scenario}`, { waitUntil: "domcontentloaded" });
   if (opts.waitHydrated !== false) await hydrated(page);
 }
+
+/**
+ * Playwright cannot hide a tab, so a test says it did: `document.visibilityState`
+ * is overridden and `visibilitychange` dispatched, which is all the page can see
+ * of a tab being switched away from or a device being locked (Feature 014 §10b).
+ */
+export async function setVisibility(page: Page, state: "hidden" | "visible"): Promise<void> {
+  await page.evaluate((next) => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => next });
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => next === "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, state);
+}

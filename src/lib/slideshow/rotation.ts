@@ -18,7 +18,10 @@ export type RotationAction =
   | { type: "upsert"; photo: Photo } // live: a row that is approved and in the slideshow
   | { type: "remove"; id: string } // live: a row deleted, or no longer approved and in the slideshow
   | { type: "refreshStarted" } // a refresh has been requested
-  | { type: "refreshed"; photos: Photo[] }; // its answer: the full membership as of the request
+  | { type: "refreshed"; photos: Photo[] } // its answer: the full membership as of the request
+  // A refresh's answer by id (Feature 014 design §2d): exactly these ids were members as of the
+  // request; `rows` holds full rows for some of them.
+  | { type: "membership"; ids: string[]; rows: Photo[] };
 
 function showable(row: Partial<Photo>): boolean {
   return row.status === "approved" && row.in_slideshow === true;
@@ -107,26 +110,44 @@ export function rotationReducer(state: Rotation, action: RotationAction): Rotati
     case "refreshStarted":
       return { ...state, pending: { added: new Set(), removed: new Set() } };
 
-    case "refreshed": {
-      let rows = arrange(action.photos);
-      if (state.pending) {
-        const { added, removed } = state.pending;
-        // Live changes since the request win for their ids (§4c).
-        const own = state.photos.filter((p) => added.has(p.id));
-        rows = arrange([...rows.filter((p) => !removed.has(p.id) && !added.has(p.id)), ...own]);
+    case "membership": {
+      // Build the snapshot §2d describes, here, so it is made from the rotation as it is at
+      // dispatch, then apply `refreshed` to it: the cut, the pending sets and `fresh` follow.
+      const fetched = new Map(action.rows.map((r) => [r.id, r]));
+      const own = new Map(state.photos.map((p) => [p.id, p]));
+      const snapshot: Photo[] = [];
+      for (const listed of new Set(action.ids)) {
+        const row = own.get(listed) ?? fetched.get(listed);
+        if (row) snapshot.push(row); // `arrange` drops a fetched row that is not showable
       }
-      const current = currentPhoto(state);
-      if (current === undefined) {
-        const first = rows[0];
-        return { photos: rows, currentId: first?.id ?? null, fresh: first !== undefined, pending: null };
-      }
-      if (rows.some((p) => p.id === current.id)) {
-        return { ...state, photos: rows, pending: null };
-      }
-      return { ...state, ...cut(current, rows), pending: null };
+      return refresh(state, snapshot);
     }
+
+    case "refreshed":
+      return refresh(state, action.photos);
   }
 }
+
+/** A refresh's answer, as the full membership with rows (design §4c, §8a). */
+function refresh(state: Rotation, photos: Photo[]): Rotation {
+  let rows = arrange(photos);
+  if (state.pending) {
+    const { added, removed } = state.pending;
+    // Live changes since the request win for their ids (§4c).
+    const own = state.photos.filter((p) => added.has(p.id));
+    rows = arrange([...rows.filter((p) => !removed.has(p.id) && !added.has(p.id)), ...own]);
+  }
+  const current = currentPhoto(state);
+  if (current === undefined) {
+    const first = rows[0];
+    return { photos: rows, currentId: first?.id ?? null, fresh: first !== undefined, pending: null };
+  }
+  if (rows.some((p) => p.id === current.id)) {
+    return { ...state, photos: rows, pending: null };
+  }
+  return { ...state, ...cut(current, rows), pending: null };
+}
+
 /** Maps a live change to an action, or null to ignore it (§7). */
 export function actionFromChange(
   change: {

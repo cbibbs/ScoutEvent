@@ -86,23 +86,42 @@ Can be done before Feature 011 merges.
 Can be written once Feature 011's `rotation.ts` exists on the branch,
 merged or not.
 
-- [ ] T2.1 **Cases first.** Add design §10a's `rotation.test.ts` cases
+- [x] T2.1 **Cases first.** Add design §10a's `rotation.test.ts` cases
       and extend the seeded property run with `membership` actions. Add
       the action to the type with a body that throws.
       **Verify:** the new cases fail on the throw; every Feature 011
       case still passes. Record the seed, the number of actions and
       the counts.
-- [ ] T2.2 **Implement** `membership`: build the snapshot (own row, else
+      **Done 2026-12-05.** 21 new cases in `rotation.test.ts`: 12 on `membership` itself,
+      9 on "equals `refreshed` of its snapshot" (each also with a refresh pending), plus two new
+      seeded runs with answers by id at share 0.5 (seed 20261206, 2,500 actions, pool 30; seed
+      20261207, 6,000 actions, pool 5, 2 initial, empty answer 0.15). All 23 failed on
+      "not implemented"; the 68 existing cases passed. The two Feature 011 runs keep share 0, so
+      their random streams are unchanged. The property gained: a held photo a `membership`
+      lists stays held with the screen's own row; nothing appears that was neither listed nor
+      held; and (Feature 011 T4.2b item 2) ids upserted since `refreshStarted` survive its answer.
+- [x] T2.2 **Implement** `membership`: build the snapshot (own row, else
       a listed fetched row that is approved and in the slideshow, else
       nothing), then apply `refreshed` to it.
       **Verify:** every case passes, the extended property included;
       `npm run lint` clean.
-- [ ] T2.3 **The fake's cap** (if Feature 013 T2.3 has not added it):
+      **Done 2026-12-05.** `refresh()` is the old `refreshed` body, shared; `membership` builds the
+      snapshot inside the reducer and calls it. `rotation.test.ts` 91 of 91 (112 with
+      `membership.test.ts`). Mutations seen red: the own row not winning (`fetched ?? own`) fails
+      5 (3 cases, both new runs); and the one named in Feature 011 T4.2b item 2 (a first photo by
+      `upsert` on an empty screen not recorded in `added`) fails 3: the new case, the new small
+      run and Feature 011's own small run (68 passed under it before the model check was added).
+- [x] T2.3 **The fake's cap** (if Feature 013 T2.3 has not added it):
       every `photos` GET returns at most 1,000 rows, count unaffected.
       And the visibility helper (design §10b).
       **Verify:** every existing row stays green. A row that fails
       under the cap relied on more than the provider returns: stop and
       report it.
+      **Done 2026-12-05.** `Net.maxRows` (default `MAX_ROWS = 1000`) truncates every `photos` GET's
+      rows, not its count or `content-range` total. The fake also learned `gt` and returns only
+      the columns a plain `select=a,b` names (so `select=id` really is ids), and
+      `setVisibility(page, state)` is in `test/layout/helpers.ts`. No existing row relied on more
+      than the cap returns: `npm run test:layout` 825 passed, 280 skipped, 0 failed.
 
 ## Phase 3 — Wiring (design §2a, §3, §4, §5)
 

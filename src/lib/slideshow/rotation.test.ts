@@ -46,6 +46,11 @@ const upsert = (photo: Photo): RotationAction => ({ type: "upsert", photo });
 const remove = (n: number): RotationAction => ({ type: "remove", id: id(n) });
 const refreshed = (...photos: Photo[]): RotationAction => ({ type: "refreshed", photos });
 const START: RotationAction = { type: "refreshStarted" };
+const membership = (idList: string[], rows: Photo[] = []): RotationAction => ({
+  type: "membership",
+  ids: idList,
+  rows,
+});
 /** Rotation over photos 10, 20, ..., 10*count, showing the first. */
 const ten = (count: number) => initRotation(Array.from({ length: count }, (_, i) => ph((i + 1) * 10)));
 /** A rotation showing photo n (walked there by advancing). */
@@ -525,6 +530,135 @@ describe("a removed photo never comes back by itself (US-51, §4c)", () => {
   });
 });
 
+// Feature 014 design §2d, §10a: a refresh's answer by id.
+describe("membership (Feature 014 §2d)", () => {
+  /** The snapshot §2d builds, written out here independently of the reducer. */
+  function snapshotOf(state: Rotation, idList: string[], rows: Photo[]): Photo[] {
+    const out: Photo[] = [];
+    for (const wanted of new Set(idList)) {
+      const own = state.photos.find((p) => p.id === wanted);
+      const fetched = rows.find((p) => p.id === wanted && p.status === "approved" && p.in_slideshow);
+      const row = own ?? fetched;
+      if (row) out.push(row);
+    }
+    return out;
+  }
+
+  // Every `refreshed` case above, restated as a start and an answer. For each,
+  // `membership` is exactly `refreshed` of its snapshot.
+  const answers: { name: string; start: () => Rotation; answer: Photo[] }[] = [
+    { name: "the same membership in another order", start: () => showing(ten(5), 30), answer: [ph(50), ph(20), ph(40), ph(10), ph(30)] },
+    { name: "an identical refresh", start: () => showing(ten(5), 30), answer: ten(5).photos },
+    { name: "duplicate ids", start: () => ten(2), answer: [ph(10), ph(20), ph(20), ph(10)] },
+    {
+      name: "rows that are not approved or not in the slideshow",
+      start: () => showing(ten(2), 10),
+      answer: [ph(10), ph(20, { status: "rejected" }), ph(30, { in_slideshow: false }), ph(40, { status: "pending" })],
+    },
+    { name: "a refreshed row's own columns", start: () => showing(ten(2), 10), answer: [ph(10, { uploader_name: "From refresh" }), ph(20)] },
+    { name: "the photo on screen leaving", start: () => showing(ten(3), 20), answer: [ph(10), ph(30)] },
+    { name: "a new photo joining", start: () => showing(ten(3), 20), answer: [ph(10), ph(15), ph(20), ph(30)] },
+    { name: "an emptied answer", start: () => showing(ten(3), 20), answer: [] },
+    { name: "an answer into an empty screen", start: () => initRotation([]), answer: [ph(10), ph(20)] },
+  ];
+  for (const { name, start, answer } of answers) {
+    it(`equals refreshed of its snapshot: ${name}`, () => {
+      const idList = answer.map((p) => p.id);
+      const s = start();
+      expect(rotationReducer(s, membership(idList, answer))).toEqual(
+        rotationReducer(s, refreshed(...snapshotOf(s, idList, answer))),
+      );
+      // With a refresh pending, too.
+      const p = run(s, START, upsert(ph(99)), remove(10));
+      expect(rotationReducer(p, membership(idList, answer))).toEqual(
+        rotationReducer(p, refreshed(...snapshotOf(p, idList, answer))),
+      );
+    });
+  }
+
+  it("with the screen's own rows equal to the answer's, it is refreshed of the answer", () => {
+    const s = showing(ten(4), 30);
+    const answer = [ph(10), ph(20), ph(30), ph(35), ph(45)];
+    const idList = answer.map((p) => p.id);
+    expect(rotationReducer(s, membership(idList, answer))).toEqual(
+      rotationReducer(s, refreshed(...answer.filter((p) => p.id !== id(40)))),
+    );
+  });
+
+  it("the screen's own row wins over a fetched one", () => {
+    const s = showing(ten(2), 10);
+    const after = rotationReducer(s, membership([id(10), id(20)], [ph(10, { uploader_name: "Fetched" }), ph(20, { uploader_name: "Fetched" })]));
+    expect(after.photos.map((p) => p.uploader_name)).toEqual(["Guest 10", "Guest 20"]);
+  });
+
+  it("a listed id with no row is not added", () => {
+    const after = rotationReducer(showing(ten(2), 10), membership([id(10), id(20), id(77)]));
+    expect(ids(after)).toEqual([10, 20].map(id));
+  });
+
+  it("a fetched row that is not approved and in the slideshow is not added", () => {
+    const after = rotationReducer(
+      showing(ten(1), 10),
+      membership([id(10), id(20), id(30)], [ph(20, { status: "rejected" }), ph(30, { in_slideshow: false })]),
+    );
+    expect(ids(after)).toEqual([id(10)]);
+  });
+
+  it("a row that is not listed is ignored", () => {
+    const after = rotationReducer(showing(ten(2), 10), membership([id(10), id(20)], [ph(15), ph(99)]));
+    expect(ids(after)).toEqual([10, 20].map(id));
+  });
+
+  it("a listed new photo joins at its place, and the photo on screen does not move", () => {
+    const s = showing(ten(3), 20);
+    const after = rotationReducer(s, membership([10, 20, 25, 30].map(id), [ph(25)]));
+    expect(ids(after)).toEqual([10, 20, 25, 30].map(id));
+    expect(after.currentId).toBe(id(20));
+    expect(after.fresh).toBe(false);
+  });
+
+  it("ids only: the photo on screen leaving cuts to its successor, which then gets a full display time", () => {
+    const s = showing(ten(4), 20);
+    const after = rotationReducer(s, membership([10, 30, 40].map(id)));
+    expect(ids(after)).toEqual([10, 30, 40].map(id));
+    expect(after.currentId).toBe(id(30));
+    expect(after.fresh).toBe(true);
+    expect(adv(after).currentId).toBe(id(30)); // the next advance is absorbed
+  });
+
+  it("ids only: the last photo on screen leaving wraps to the first", () => {
+    const after = rotationReducer(showing(ten(3), 30), membership([10, 20].map(id)));
+    expect(after.currentId).toBe(id(10));
+  });
+
+  it("with a refresh pending, a live remove(x) then a membership listing x keeps x out", () => {
+    const s = showing(ten(3), 10);
+    const after = run(s, START, remove(30), membership([10, 20, 30].map(id), [ph(30)]));
+    expect(ids(after)).toEqual([10, 20].map(id));
+    expect(after.pending).toBeNull();
+    const gone = run(showing(ten(3), 10), START, remove(77), membership([10, 20, 77].map(id), [ph(77)]));
+    expect(ids(gone)).toEqual([10, 20].map(id));
+  });
+
+  it("with a refresh pending, a live upsert(x) then a membership without x keeps x", () => {
+    const after = run(showing(ten(2), 10), START, upsert(ph(99)), membership([10, 20].map(id)));
+    expect(ids(after)).toEqual([10, 20, 99].map(id));
+    expect(after.currentId).toBe(id(10));
+  });
+
+  it("a first photo arriving by upsert on an empty screen survives the membership", () => {
+    const after = run(initRotation([]), START, upsert(ph(10)), membership([]));
+    expect(ids(after)).toEqual([id(10)]);
+    expect(after.currentId).toBe(id(10));
+  });
+
+  it("with nothing pending, a membership is applied as it is", () => {
+    const after = run(ten(3), remove(30), membership([10, 20, 30].map(id), [ph(30)]));
+    expect(ids(after)).toEqual([10, 20, 30].map(id));
+    expect(after.pending).toBeNull();
+  });
+});
+
 describe("actionFromChange (§7, §8a)", () => {
   const approved = ph(10);
 
@@ -583,6 +717,10 @@ describe("the property: only advance, or the current photo leaving, changes the 
   const SMALL_SEED = 20261205;
   const SMALL_POOL = 5;
   const SMALL_ACTIONS = 6000;
+  // Feature 014 T2.1: the same runs with a refresh's answer sometimes arriving by
+  // id (`membership`). The two runs above keep share 0, so their streams are as before.
+  const MEMBERSHIP_SEED = 20261206;
+  const MEMBERSHIP_SMALL_SEED = 20261207;
 
   function mulberry32(seed: number) {
     let a = seed >>> 0;
@@ -605,6 +743,8 @@ describe("the property: only advance, or the current photo leaving, changes the 
     filled: number;
     filledByUpsert: number;
     filledByRefresh: number;
+    emptiedByMembership: number;
+    filledByMembership: number;
   };
 
   /**
@@ -612,7 +752,14 @@ describe("the property: only advance, or the current photo leaving, changes the 
    * empty: with a pool of 30 an empty answer by chance is vanishingly unlikely,
    * so the big run sets it to 0 and only the small-pool variant forces it.
    */
-  function runProperty(seed: number, actions: number, pool: number, initial: number, emptyAnswer: number): Stats {
+  function runProperty(
+    seed: number,
+    actions: number,
+    pool: number,
+    initial: number,
+    emptyAnswer: number,
+    membershipShare = 0,
+  ): Stats {
     const rand = mulberry32(seed);
     const pick = (n: number) => Math.floor(rand() * n);
     // Each id has one fixed place in playing order; its other columns vary by version.
@@ -627,9 +774,12 @@ describe("the property: only advance, or the current photo leaving, changes the 
     let outstanding = false;
     // id -> the sequence number of its latest live removal not yet superseded.
     const removedLive = new Map<string, number>();
+    // §4c race 2 (Feature 011 T4.2b): ids upserted live since the last refreshStarted,
+    // and not removed since, survive that request's answer.
+    const upsertedSince = new Set<string>();
     const counts: Record<string, number> = {};
     const used = (k: string) => (counts[k] = (counts[k] ?? 0) + 1);
-    const stats: Stats = { counts, emptied: 0, emptiedByRemove: 0, emptiedByRefresh: 0, filled: 0, filledByUpsert: 0, filledByRefresh: 0 };
+    const stats: Stats = { counts, emptied: 0, emptiedByRemove: 0, emptiedByRefresh: 0, filled: 0, filledByUpsert: 0, filledByRefresh: 0, emptiedByMembership: 0, filledByMembership: 0 };
 
     for (let i = 0; i < actions; i++) {
       seq++;
@@ -652,19 +802,42 @@ describe("the property: only advance, or the current photo leaving, changes the 
         // Sometimes the whole answer is empty (see `emptyAnswer`), and sometimes a duplicate rides along.
         if (rand() < emptyAnswer) photos.length = 0;
         else if (photos.length > 0 && rand() < 0.1) photos.push(photos[0]);
-        action = { type: "refreshed", photos };
+        if (membershipShare > 0 && rand() < membershipShare) {
+          // The answer by id: the ids of `photos`, with full rows for a random part of
+          // them (held or not), and sometimes a row for an id that is not listed.
+          const listed = photos.map((q) => q.id);
+          const rows = photos.filter(() => rand() < 0.6);
+          if (rand() < 0.3) rows.push(row(pick(pool) + 1, ++version));
+          action = { type: "membership", ids: listed, rows };
+        } else action = { type: "refreshed", photos };
       } else action = { type: "advance" };
       used(action.type);
 
       // The model of §9a's third check.
-      if (action.type === "remove") removedLive.set(action.id, seq);
-      else if (action.type === "upsert") removedLive.delete(action.photo.id);
-      else if (action.type === "refreshStarted") {
+      const held = new Map(before.photos.map((q) => [q.id, q]));
+      // What the answer can bring: a refreshed row, or a fetched row for a listed id.
+      let brought: Photo[] = [];
+      let listedIds: Set<string> | null = null;
+      if (action.type === "refreshed") {
+        brought = action.photos;
+        listedIds = new Set(action.photos.map((q) => q.id));
+      } else if (action.type === "membership") {
+        listedIds = new Set(action.ids);
+        brought = action.rows.filter((q) => listedIds!.has(q.id));
+      }
+      if (action.type === "remove") {
+        removedLive.set(action.id, seq);
+        upsertedSince.delete(action.id);
+      } else if (action.type === "upsert") {
+        removedLive.delete(action.photo.id);
+        if (outstanding) upsertedSince.add(action.photo.id);
+      } else if (action.type === "refreshStarted") {
         lastStart = seq;
         outstanding = true;
-      } else if (action.type === "refreshed") {
+        upsertedSince.clear();
+      } else if (action.type === "refreshed" || action.type === "membership") {
         outstanding = false;
-        for (const p of action.photos) {
+        for (const p of brought) {
           const removedAt = removedLive.get(p.id);
           if (removedAt !== undefined && removedAt < lastStart && p.status === "approved" && p.in_slideshow) {
             removedLive.delete(p.id);
@@ -680,11 +853,13 @@ describe("the property: only advance, or the current photo leaving, changes the 
         stats.emptied++;
         if (action.type === "remove") stats.emptiedByRemove++;
         if (action.type === "refreshed") stats.emptiedByRefresh++;
+        if (action.type === "membership") stats.emptiedByMembership++;
       }
       if (wasEmpty && !isEmpty) {
         stats.filled++;
         if (action.type === "upsert") stats.filledByUpsert++;
         if (action.type === "refreshed") stats.filledByRefresh++;
+        if (action.type === "membership") stats.filledByMembership++;
       }
 
       // Invariants (§8a).
@@ -704,6 +879,31 @@ describe("the property: only advance, or the current photo leaving, changes the 
         expect(state.currentId, `#${i} ${action.type} moved the screen`).toBe(before.currentId);
       }
 
+      // §4c race 2: an id upserted live since the request was made survives its answer.
+      if (action.type === "refreshed" || action.type === "membership") {
+        for (const upId of upsertedSince) {
+          expect(got, `#${i} ${action.type} lost ${upId}, upserted since the request`).toContain(upId);
+        }
+        upsertedSince.clear();
+      }
+
+      // A membership: a held photo it lists stays held, with the screen's own row; nothing
+      // appears that it did not list, unless a live upsert put it there since the request.
+      if (action.type === "membership") {
+        const listed = listedIds!;
+        for (const [heldId, heldRow] of held) {
+          if (listed.has(heldId)) {
+            expect(state.photos.find((q) => q.id === heldId), `#${i} membership dropped listed ${heldId}`).toBe(heldRow);
+          }
+        }
+        for (const gotId of got) {
+          expect(
+            listed.has(gotId) || held.has(gotId),
+            `#${i} membership added ${gotId}, which it did not list`,
+          ).toBe(true);
+        }
+      }
+
       // A live-removed id is not back until it is upserted or a later request brings it.
       for (const goneId of removedLive.keys()) {
         expect(got, `#${i} ${action.type} resurrected ${goneId}`).not.toContain(goneId);
@@ -719,6 +919,23 @@ describe("the property: only advance, or the current photo leaving, changes the 
     for (const k of ["advance", "upsert", "remove", "refreshStarted", "refreshed"]) {
       expect(counts[k] ?? 0, `${k} was exercised`).toBeGreaterThan(50);
     }
+  });
+
+  it(`holds over ${ACTIONS} actions when answers arrive by id (seed ${MEMBERSHIP_SEED})`, () => {
+    const { counts } = runProperty(MEMBERSHIP_SEED, ACTIONS, POOL, 10, 0, 0.5);
+    for (const k of ["advance", "upsert", "remove", "refreshStarted", "refreshed", "membership"]) {
+      expect(counts[k] ?? 0, `${k} was exercised`).toBeGreaterThan(50);
+    }
+  });
+
+  it(`holds over ${SMALL_ACTIONS} actions on a small pool that keeps emptying, answers by id included (seed ${MEMBERSHIP_SMALL_SEED})`, () => {
+    const st = runProperty(MEMBERSHIP_SMALL_SEED, SMALL_ACTIONS, SMALL_POOL, 2, 0.15, 0.5);
+    for (const k of ["advance", "upsert", "remove", "refreshStarted", "refreshed", "membership"]) {
+      expect(st.counts[k] ?? 0, `${k} was exercised`).toBeGreaterThan(50);
+    }
+    expect(st.emptiedByMembership, "a membership emptying the screen").toBeGreaterThanOrEqual(3);
+    expect(st.filledByMembership, "a first photo arriving by a membership").toBeGreaterThanOrEqual(3);
+    expect(st.filledByUpsert, "a first photo arriving by upsert").toBeGreaterThanOrEqual(3);
   });
 
   it(`holds over ${SMALL_ACTIONS} actions on a small pool that keeps emptying (seed ${SMALL_SEED})`, () => {

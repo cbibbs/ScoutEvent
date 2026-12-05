@@ -63,6 +63,7 @@ export function evaluate(
       const arg = val.slice(dot + 1);
       const coerce = (v: unknown) => (typeof v === "boolean" ? String(v) : v);
       if (op === "eq") preds.push((r) => coerce(r[key]) === arg);
+      else if (op === "gt") preds.push((r) => cmp(r[key], arg) > 0);
       else if (op === "neq") preds.push((r) => coerce(r[key]) !== arg);
       else if (op === "in") {
         const set = arg.replace(/^\(/, "").replace(/\)$/, "").split(",");
@@ -104,7 +105,19 @@ function svg(shape: ImageShape, label: string): string {
   );
 }
 
+/** PostgREST's default "Max rows": the most rows one request returns (Feature 014 design §1b, §10b). */
+export const MAX_ROWS = 1000;
+
+/** The columns a plain `select=a,b` names, or null for `*` or anything richer. */
+function selectedColumns(params: URLSearchParams): string[] | null {
+  const sel = params.get("select");
+  if (!sel || sel === "*" || !/^[a-z_]+(,[a-z_]+)*$/.test(sel)) return null;
+  return sel.split(",");
+}
+
 export class Net {
+  /** The provider's row cap on every `photos` read; the count is not affected (Feature 014 §10b). */
+  maxRows = MAX_ROWS;
   violations: string[] = [];
   /** Violations a test has said it expects (the guard's own tests). */
   expected: string[] = [];
@@ -293,7 +306,14 @@ export class Net {
             return route.fulfill({ status: 500, headers: CORS, json: { message: "fixture: list read failed" } });
           }
         }
-        const { matched, page } = evaluate(this.scenario.db as unknown as Row[], url.searchParams);
+        const found = evaluate(this.scenario.db as unknown as Row[], url.searchParams);
+        const { matched } = found;
+        // The service returns at most `maxRows` rows to one request, silently, and still
+        // counts every match. Columns not selected are not sent.
+        const cols = selectedColumns(url.searchParams);
+        const page = found.page
+          .slice(0, this.maxRows)
+          .map((r) => (cols ? Object.fromEntries(cols.map((c) => [c, r[c]])) : r));
         const headers: Record<string, string> = { ...CORS };
         if (prefer.includes("count=exact")) {
           const offset = Number(url.searchParams.get("offset") ?? 0);
