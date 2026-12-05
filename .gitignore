@@ -45,3 +45,6 @@ next-env.d.ts
 /.next-fixtures/
 /test-results/
 /playwright-report/
+
+# Agent worktrees (Claude Code isolation)
+.claude/worktrees/
