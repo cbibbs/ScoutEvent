@@ -596,6 +596,32 @@ credentials bounded by a place count and revocable in one action, which
 is the level of protection this is designed to have (requirements.md,
 Accepted risks).
 
+> **Settled 2026-12-05, at the Phases 3-5 build (planner role).** The
+> implementer raised four cases this section and §5 left open; each is
+> accepted as built.
+> 1. **A full link offers one secondary button, "I already have a place
+>    here".** §3 and US-33 say a full link offers nothing to press, but
+>    T3.4 and US-33 also require a holder who re-opens the link to get
+>    through without taking a place, and the place count cannot tell a
+>    holder from a stranger.
+>    - The page says the places are taken and names the organizer.
+>    - The button runs the same idempotent claim. A holder gets
+>      through. A stranger gets the "full" message, and nothing is
+>      consumed.
+>    - "Nothing to press" is amended to "nothing that can take a
+>      place".
+> 2. **The owner's panel shows "N of M places taken" as of page load,**
+>    corrected after the owner's own Replace or places change. There is
+>    no poll: it would be new behaviour for one figure, and the owner
+>    reloads to see claims.
+> 3. **An approver's dashboard** has the heading "Events shared with
+>    you", a "Review →" label, an empty-state sentence, and no "New
+>    event" button. The database refuses an anonymous session's event
+>    creation anyway (Phase 2's guard).
+> 4. **A co-approver's full-event text** reads "This event is full.
+>    Tell the owner." The owner's text points at Delete and Settings,
+>    which a co-approver does not have.
+
 ## 4. Rewriting the owner-only predicate (US-34, US-35)
 
 The brief counted ten hardcoded `organizer_id = auth.uid()` sites.

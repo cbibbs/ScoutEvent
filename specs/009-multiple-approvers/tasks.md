@@ -734,7 +734,7 @@ reviews, and their presence live is confirmed. Rounds so far:
       DELETE naming the event and returns to "Create"; a failed write shows an
       error and keeps the link on screen. A delete or update that matches
       nothing is reported as a failure, not success. Red as above.
-- [ ] T4.3 With the migration **not** applied, the panel renders
+- [x] T4.3 With the migration **not** applied, the panel renders
       "reviewer links aren't available yet" and the rest of the manage
       page — including Stop uploads — works normally. Verify by
       pointing a local build at a project without the migration, not
@@ -748,6 +748,13 @@ reviews, and their presence live is confirmed. Rounds so far:
       migration, which needs a project this work may not reach.
 ## Phase 5 — What a co-approver sees
 
+      **Ticked 2026-12-05 on the automated rows (planner role).** The
+      "local build against a project without the migration" half is
+      moot. Production has had the migration since 2026-11-30 (T2.7),
+      and there is no other project for a build to meet. The rows
+      against the fake, with its tables missing (PGRST205) or the read
+      failing, show the panel's fallback and that Stop uploads still
+      works.
 - [x] T5.1 `/dashboard`: **one list, chosen by session type** — an
       account session lists the events it owns (today's query,
       unchanged); an anonymous approver session lists only the events
