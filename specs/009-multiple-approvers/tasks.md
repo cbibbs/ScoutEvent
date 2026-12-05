@@ -697,6 +697,63 @@ reviews, and their presence live is confirmed. Rounds so far:
       restored. Left for the live pass: a real anonymous token through the
       real auth service.
 
+- [ ] T3.6 **Fixes from the Phases 3-5 cold review, round 1 (Go,
+      2026-12-05; planner role)**, made before merging. Each is
+      test-first, seen red against the current code where the harness
+      or a unit test can show it.
+      1. **A failed session read is a failure, never "nobody signed
+         in"** (review finding 1, medium).
+         - `claimPlace` must check `getSession()`'s `error`, and add it
+           to the `ClaimClient` type. With an error it returns
+           `{ kind: "failed" }`, and makes no sign-in and no claim.
+         - The review reproduced the fault with auth-js 2.116. An
+           account session with an expired access token, whose refresh
+           fails with a retryable error, gives `{ session: null, error }`
+           while the account stays in storage. `signInAnonymously()`
+           then overwrote it.
+         - Unit case, red first.
+      2. **The proxy refreshes the session on `/approve` too** (finding
+         4).
+         - Add `"/approve/:path*"` to `src/proxy.ts`'s matcher. The
+           redirect to `/login` stays `/dashboard`-only, so anonymous
+           visitors still reach the claim page.
+         - The claim page's `getUser()` then sees a refreshed account
+           session, and `server.ts`'s comment ("the proxy already
+           refreshes") becomes true for this route.
+         - Extend `proxy.test.ts`: `/approve/<token>` with no session
+           is not redirected; with a session, the refresh path runs.
+      3. **No sign-in for a stranger on a full link** (finding 3).
+         - With no session in the browser, "I already have a place here"
+           cannot be a holder, so return `full` without signing in.
+         - Render the "full" sentence once, not twice.
+         - Row: no session, full link, press: no `signup` request, one
+           "full" sentence.
+      4. **An anonymous session on `/dashboard/new`** goes to
+         `/dashboard`, not the raw RLS message. Add a row if the harness
+         can reach the guard; otherwise test the guard as a unit.
+      5. **Places lowered below the number taken.** The panel says, for
+         example, "3 places taken; the limit is now 1. Nobody is
+         removed. New claims are refused until a place is free, or
+         replace the link to remove everyone." This follows design §9:
+         raising disturbs nobody, and only Replace removes. It replaces
+         "3 of 1 places taken". Row.
+      6. **A co-approver's manage page on desktop** lays the panels out
+         in one column when Share is the only panel. It must not leave
+         an empty right column. Row at desktop-1280.
+      7. **`loadPanelState` runs inside the page's `Promise.all`,** not
+         before it. That saves two round trips for the owner. There is
+         no behaviour change, so no row.
+      8. **Test honesty.** `approve.spec.ts`'s assertion that filters
+         `net.requests` for `/dashboard` can never fail, because
+         same-origin requests aren't recorded. Replace it with an
+         assertion that can, or drop it in favour of the `page.url()`
+         check beside it.
+      9. **Records.** Correct the unit counts in the Phase 4 and 5
+         records (access is 13, panel 11).
+      Then re-run the full suite (lint, build, `npm test`,
+      `npm run test:db`, `npm run test:layout` on all five projects) and
+      record the counts.
+
 ## Phase 4 — The owner's approver panel
 
 - [x] T4.1 Owner-only card on the manage page: create link, show it as
@@ -739,15 +796,14 @@ reviews, and their presence live is confirmed. Rounds so far:
       page — including Stop uploads — works normally. Verify by
       pointing a local build at a project without the migration, not
       by reasoning about it. Design §12, `specs/PROJECT.md`.
-      **Automated half done 2026-12-05; not ticked.** Rows against the fake
+      **Automated half done 2026-12-05** (the build's record; ticked by
+      the planner below). Rows against the fake
       with its tables missing (PGRST205) or the read failing: "Reviewer links
       aren't available yet." / "Couldn't load the reviewer link" (a failed read
       is never "no link yet"), and Stop uploads still stops
       (`events` PATCH names its id). Unit: 42P01 and PGRST205 both map to
       unavailable. Not done: pointing a build at a project without the
       migration, which needs a project this work may not reach.
-## Phase 5 — What a co-approver sees
-
       **Ticked 2026-12-05 on the automated rows (planner role).** The
       "local build against a project without the migration" half is
       moot. Production has had the migration since 2026-11-30 (T2.7),
@@ -755,6 +811,9 @@ reviews, and their presence live is confirmed. Rounds so far:
       against the fake, with its tables missing (PGRST205) or the read
       failing, show the panel's fallback and that Stop uploads still
       works.
+
+## Phase 5 — What a co-approver sees
+
 - [x] T5.1 `/dashboard`: **one list, chosen by session type** — an
       account session lists the events it owns (today's query,
       unchanged); an anonymous approver session lists only the events
