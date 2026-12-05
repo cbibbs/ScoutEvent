@@ -20,6 +20,11 @@ export function isApproverSession(user: { id?: string; is_anonymous?: boolean } 
   return user?.is_anonymous === true;
 }
 
+/** Where /dashboard/new sends a session that cannot create events, or null. */
+export function newEventRedirect(user: { id?: string; is_anonymous?: boolean } | null | undefined): string | null {
+  return isApproverSession(user) ? "/dashboard" : null;
+}
+
 /** Does this user hold a place on the event? Reads only the caller's own row. */
 export async function holdsPlace(supabase: Db, eventId: string, userId: string): Promise<boolean> {
   const { data, error } = await supabase

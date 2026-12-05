@@ -81,7 +81,7 @@ export function ManageEventView({
       />
 
       <div
-        className={`grid grid-cols-1 gap-6 lg:mb-10 lg:grid-cols-[1.2fr_1fr] ${phoneOrder.panels}`}
+        className={`grid grid-cols-1 gap-6 lg:mb-10 ${role === "owner" ? "lg:grid-cols-[1.2fr_1fr]" : ""} ${phoneOrder.panels}`}
       >
         <PhoneDisclosure title="Share with guests">
           <ShareLinks slug={event.slug} origin={origin} />

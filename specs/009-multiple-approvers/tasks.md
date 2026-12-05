@@ -697,7 +697,7 @@ reviews, and their presence live is confirmed. Rounds so far:
       restored. Left for the live pass: a real anonymous token through the
       real auth service.
 
-- [ ] T3.6 **Fixes from the Phases 3-5 cold review, round 1 (Go,
+- [x] T3.6 **Fixes from the Phases 3-5 cold review, round 1 (Go,
       2026-12-05; planner role)**, made before merging. Each is
       test-first, seen red against the current code where the harness
       or a unit test can show it.
@@ -753,6 +753,28 @@ reviews, and their presence live is confirmed. Rounds so far:
       Then re-run the full suite (lint, build, `npm test`,
       `npm run test:db`, `npm run test:layout` on all five projects) and
       record the counts.
+      **Done 2026-12-05 (build record).** Counts after: lint clean; build
+      clean with no `/fixtures` route; `npm test` 429 (from 420); `test:db`
+      115 unchanged; `test:layout` 825 passed, 280 skipped, the same 10
+      expected-fail guard rows, five projects. **Seen red first:**
+      1. unit: `getSession` error gave `claimed` (expected `failed`), for
+         both the null-session and session-with-error cases;
+      2. unit: matcher was `["/dashboard/:path*"]`;
+      3. unit: no-session `linkFull` gave a sign-in and claim, not `full`;
+         row (desktop-1280): the "full" sentence appeared twice (Expected 1,
+         Received 2), against the item-3 code switched off;
+      4. unit: `newEventRedirect` absent. No row: the guard is a server page
+         the harness cannot render. `/dashboard/new` is now a server page
+         that redirects, wrapping `NewEventForm` (the old client page, moved
+         to `src/components/NewEventForm.tsx`);
+      5. unit and row: "2 of 1 places taken" was shown (new text not found);
+      6. row: the co-approver's panels grid still had two columns; the
+         owner-keeps-two row passed as the contrast.
+      Items 3 and 5 were shown red by switching their code off, since the
+      change was already written when the rows were. Item 7: no row, as
+      specified. Item 8: the never-failing `/dashboard` filter was dropped
+      for the `page.url()` check beside it. Item 9: counts corrected to 11
+      (panel) and 13 (access).
 
 ## Phase 4 — The owner's approver panel
 
@@ -776,7 +798,7 @@ reviews, and their presence live is confirmed. Rounds so far:
       URL as text plus one QR, "2 of 4 places taken", selector 1-20 writing
       `place_limit` with an `event_id` filter, phone placement and 44 px
       controls. **Seen red first:** 19 of 19 failed (no panel), on both
-      projects. Unit: `panel.test.ts`, 14 cases, red (module absent).
+      projects. Unit: `panel.test.ts`, 11 cases, red (module absent).
       **Not built:** a poll of "places taken". The count is the server's at
       page load and is reset or kept by the owner's own actions; a refresh
       shows people who have claimed since. Say if live updating is wanted.
@@ -826,7 +848,7 @@ reviews, and their presence live is confirmed. Rounds so far:
       reads the session's own membership rows, then those events, and any
       failure is an empty list. An approver sees "Events shared with you" and
       no "New event" (the database would refuse the insert anyway). Unit
-      `access.test.ts` (14 cases) was **red** (module absent). Rows
+      `access.test.ts` (13 cases) was **red** (module absent). Rows
       `approver-views.spec.ts`, dashboard fixture: owner, approver, both
       empties. **Red first:** all failed against a stub view.
 - [x] T5.1a The site header (`src/components/Header.tsx`) must not

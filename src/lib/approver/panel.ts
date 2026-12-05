@@ -53,6 +53,11 @@ export async function loadPanelState(supabase: Db, eventId: string): Promise<Pan
 
 export function placesTakenText(taken: number | null, limit: number): string {
   if (taken === null) return `Places taken: unknown (limit ${limit})`;
+  // Lowered below the number taken: raising disturbs nobody and only Replace
+  // removes people (design §9), so say what the number now means.
+  if (taken > limit) {
+    return `${taken} places taken; the limit is now ${limit}. Nobody is removed. New claims are refused until a place is free, or replace the link to remove everyone.`;
+  }
   return `${taken} of ${limit} ${limit === 1 ? "place" : "places"} taken`;
 }
 

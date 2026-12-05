@@ -96,7 +96,8 @@ test.describe("claim page: taking a place (T3.2)", () => {
     await startButton(page).click();
     await expect(alertText(page)).toContainText("did not work");
     await expect(page.getByText(/^You're in/)).toHaveCount(0);
-    expect(net.requests.filter((r) => r.path.startsWith("/dashboard"))).toEqual([]);
+    // (Same-origin requests are not recorded by the fake, so navigation is
+    // checked by the address: the page did not move.)
     expect(page.url()).toContain("/fixtures/approve");
   });
 });
@@ -203,6 +204,16 @@ test.describe("claim page: a link that is not valid, or full", () => {
     await nav;
     expect(authCalls(net), "no new sign-in").toEqual([]);
     expect(claimCalls(net)).toHaveLength(1);
+  });
+});
+
+test.describe("claim page: a stranger on a full link (T3.6 item 3)", () => {
+  test("no session, full link, press: no sign-in, no claim, the 'full' sentence exactly once", async ({ page, net }) => {
+    await open(page, "full");
+    await page.getByRole("button", { name: "I already have a place here" }).click();
+    await expect(page.getByText(/All the places on this link are taken/)).toHaveCount(1);
+    expect(authCalls(net).filter((r) => r.path === "/auth/v1/signup")).toEqual([]);
+    expect(claimCalls(net)).toEqual([]);
   });
 });
 

@@ -84,6 +84,23 @@ test.describe("reviewer link panel: a link exists (T4.1)", () => {
   });
 });
 
+test.describe("reviewer link panel: places lowered below the number taken (T3.6 item 5)", () => {
+  test("says what the number now means, instead of '2 of 1 places taken'", async ({ page, net }) => {
+    withLink(net);
+    await openManage(page, net, "panel=link");
+    await openPanel(page);
+    await page.getByLabel("Places on this link").selectOption("1");
+    await expect(
+      page.getByText(
+        "2 places taken; the limit is now 1. Nobody is removed. New claims are refused until a place is free, or replace the link to remove everyone.",
+      ),
+    ).toBeVisible();
+    await expect(page.getByText("2 of 1")).toHaveCount(0);
+    // Nobody was removed: the only write is the limit.
+    expect(panelWrites(net).map((r) => r.method)).toEqual(["PATCH"]);
+  });
+});
+
 test.describe("reviewer link panel: replacing and stopping (T4.2)", () => {
   test("Replace link names the consequence for everybody; declining changes nothing", async ({ page, net }) => {
     withLink(net);

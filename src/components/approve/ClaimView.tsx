@@ -121,7 +121,7 @@ export function ClaimView({ token, preview, account }: ClaimViewProps) {
 
   async function press() {
     setPhase({ kind: "working" });
-    const outcome = await claimPlace(createClient(), token);
+    const outcome = await claimPlace(createClient(), token, { linkFull: preview?.placesRemaining === 0 });
     if (outcome.kind === "claimed") {
       setPhase({ kind: "claimed" });
       // replace, not push: the token must not stay in history (US-33).
@@ -148,7 +148,8 @@ export function ClaimView({ token, preview, account }: ClaimViewProps) {
         </p>
       )}
 
-      {outcome && outcome.kind !== "account" && outcome.kind !== "invalid" && (
+      {/* A full link already says so above, once. */}
+      {outcome && outcome.kind !== "account" && outcome.kind !== "invalid" && !(full && outcome.kind === "full") && (
         <p role="alert" data-testid="claim-alert" className="rounded-md border border-border bg-surface p-3 text-[15px] text-danger [overflow-wrap:anywhere]">
           {MESSAGES[outcome.kind]}
         </p>

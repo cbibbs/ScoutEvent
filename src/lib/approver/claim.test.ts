@@ -13,6 +13,7 @@ function stub(opts: {
   rpc?: { data?: unknown; error?: Err };
   rpcThrows?: boolean;
   signInThrows?: boolean;
+  sessionError?: Err;
 }) {
   const calls: string[] = [];
   let session = opts.session ?? null;
@@ -20,7 +21,7 @@ function stub(opts: {
     auth: {
       async getSession() {
         calls.push("getSession");
-        return { data: { session } };
+        return { data: { session }, error: opts.sessionError ?? null };
       },
       async signInAnonymously() {
         calls.push("signInAnonymously");
@@ -81,6 +82,50 @@ describe("claimPlace: the sequence", () => {
     });
     expect(await claimPlace(client, "tok")).toEqual({ kind: "account" });
     expect(calls).not.toContain("signOut");
+  });
+});
+
+describe("claimPlace: a failed session read is a failure, never 'nobody signed in' (T3.6 item 1)", () => {
+  // auth-js 2.116: an expired access token whose refresh fails with a
+  // retryable error answers { session: null, error } while the account stays
+  // in storage. Signing in anonymously then would overwrite it.
+  it("with an error from getSession: failed, no sign-in, no claim, no sign-out", async () => {
+    const { client, calls } = stub({
+      session: null,
+      sessionError: { message: "fetch failed", status: 0 },
+      rpc: GOOD,
+    });
+    expect(await claimPlace(client, "tok")).toEqual({ kind: "failed" });
+    expect(calls).toEqual(["getSession"]);
+  });
+
+  it("an error wins even when a session came back with it", async () => {
+    const { client, calls } = stub({
+      session: { user: { is_anonymous: true } },
+      sessionError: { message: "x" },
+      rpc: GOOD,
+    });
+    expect(await claimPlace(client, "tok")).toEqual({ kind: "failed" });
+    expect(calls).toEqual(["getSession"]);
+  });
+});
+
+describe("claimPlace: a link already full (T3.6 item 3)", () => {
+  it("no session: only a holder can pass, and a stranger has no session, so full without signing in", async () => {
+    const { client, calls } = stub({ session: null, rpc: GOOD });
+    expect(await claimPlace(client, "tok", { linkFull: true })).toEqual({ kind: "full" });
+    expect(calls).toEqual(["getSession"]);
+  });
+
+  it("an anonymous session may be a holder: the claim goes ahead, taking nothing if it is", async () => {
+    const { client, calls } = stub({ session: { user: { is_anonymous: true } }, rpc: GOOD });
+    expect(await claimPlace(client, "tok", { linkFull: true })).toEqual({ kind: "claimed", slug: "wood-badge" });
+    expect(calls).not.toContain("signInAnonymously");
+  });
+
+  it("an account session is still an account", async () => {
+    const { client } = stub({ session: { user: { is_anonymous: false } }, rpc: GOOD });
+    expect(await claimPlace(client, "tok", { linkFull: true })).toEqual({ kind: "account" });
   });
 });
 

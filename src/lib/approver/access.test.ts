@@ -3,6 +3,7 @@ import { callsOf, createFakeSupabase } from "@/test/fakeSupabase";
 import {
   holdsPlace,
   isApproverSession,
+  newEventRedirect,
   roleForEvent,
   sharedEvents,
 } from "./access";
@@ -101,5 +102,21 @@ describe("sharedEvents", () => {
       { data: null, error: { message: "boom" } },
     ]);
     expect(await sharedEvents(client as never)).toEqual([]);
+  });
+});
+
+// T3.6 item 4: an approver session cannot create events (the database refuses
+// it), so /dashboard/new sends it to the dashboard instead of showing the raw
+// row-level-security message.
+describe("newEventRedirect", () => {
+  it("sends an anonymous (approver) session to the dashboard", () => {
+    expect(newEventRedirect({ id: "u", is_anonymous: true })).toBe("/dashboard");
+  });
+  it("leaves an account session alone", () => {
+    expect(newEventRedirect({ id: "u", is_anonymous: false })).toBeNull();
+    expect(newEventRedirect({ id: "u" })).toBeNull();
+  });
+  it("leaves no session alone (the proxy already sends it to /login)", () => {
+    expect(newEventRedirect(null)).toBeNull();
   });
 });

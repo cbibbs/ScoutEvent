@@ -8,15 +8,22 @@ import { NextRequest } from "next/server";
 // organizer's pass.
 
 let user: { id: string; is_anonymous?: boolean } | null = null;
+let getUserCalls = 0;
 vi.mock("@supabase/ssr", () => ({
   createServerClient: () => ({
-    auth: { getUser: async () => ({ data: { user } }) },
+    auth: {
+      getUser: async () => {
+        getUserCalls++;
+        return { data: { user } };
+      },
+    },
   }),
 }));
 
 import { config, proxy } from "./proxy";
 
 beforeEach(() => {
+  getUserCalls = 0;
   process.env.NEXT_PUBLIC_SUPABASE_URL = "http://supabase.fixture.invalid";
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "k";
 });
@@ -47,6 +54,15 @@ describe("proxy", () => {
   it("does not gate /approve: the claim page needs no session", async () => {
     user = null;
     expect((await proxy(at("/approve/sometoken"))).headers.get("location")).toBeNull();
-    expect(config.matcher).toEqual(["/dashboard/:path*"]);
+  });
+
+  // T3.6 item 2: the proxy refreshes the session on /approve, so the claim
+  // page's getUser() sees a refreshed account session.
+  it("runs on /approve too, and the refresh path (getUser) runs there", async () => {
+    expect(config.matcher).toEqual(["/dashboard/:path*", "/approve/:path*"]);
+    user = { id: "owner-1", is_anonymous: false };
+    const res = await proxy(at("/approve/sometoken"));
+    expect(getUserCalls).toBe(1);
+    expect(res.headers.get("location")).toBeNull();
   });
 });

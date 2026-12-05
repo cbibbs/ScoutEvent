@@ -83,6 +83,11 @@ describe("the owner's wording", () => {
   it("places taken", () => {
     expect(placesTakenText(2, 4)).toBe("2 of 4 places taken");
     expect(placesTakenText(1, 1)).toBe("1 of 1 place taken");
+    // T3.6 item 5: lowered below the number taken. Nobody is removed (design §9).
+    expect(placesTakenText(3, 1)).toBe(
+      "3 places taken; the limit is now 1. Nobody is removed. New claims are refused until a place is free, or replace the link to remove everyone.",
+    );
+    expect(placesTakenText(2, 1)).toContain("2 places taken; the limit is now 1.");
     expect(placesTakenText(null, 4)).toBe("Places taken: unknown (limit 4)");
   });
 

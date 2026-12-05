@@ -43,5 +43,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*"],
+  // /approve is here so the session is refreshed there too; the redirect to
+  // /login below stays /dashboard-only, so anonymous visitors reach the claim page.
+  matcher: ["/dashboard/:path*", "/approve/:path*"],
 };

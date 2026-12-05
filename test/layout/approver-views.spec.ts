@@ -101,6 +101,31 @@ test.describe("event page, co-approver (T5.3)", () => {
   });
 });
 
+test.describe("event page panels grid (T3.6 item 6)", () => {
+  // The columns of the grid that holds Share (and, for the owner, the
+  // reviewer link and Settings).
+  const columns = (page: Page) =>
+    page
+      .getByText("Guest upload")
+      .locator("xpath=ancestor::section[1]/..")
+      .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+
+  test("a co-approver, with Share the only panel, gets one column and no empty right half", async ({ page, net }) => {
+    test.skip(test.info().project.name !== "desktop-1280");
+    await openManage(page, net, "role=approver");
+    expect(await columns(page)).toBe(1);
+    const grid = await boxOf(page.getByText("Guest upload").locator("xpath=ancestor::section[1]"));
+    // Share spans the content width (the page is max-w-6xl less padding), not 1.2/2.2 of it.
+    expect(grid.width).toBeGreaterThan(900);
+  });
+
+  test("the owner keeps two columns", async ({ page, net }) => {
+    test.skip(test.info().project.name !== "desktop-1280");
+    await openManage(page, net, "role=owner");
+    expect(await columns(page)).toBe(2);
+  });
+});
+
 test.describe("site header (T5.1a)", () => {
   test("an approver session offers Leave review, not Sign out and never Organizer sign in", async ({ page, net }) => {
     await page.goto("/fixtures/header?s=approver");

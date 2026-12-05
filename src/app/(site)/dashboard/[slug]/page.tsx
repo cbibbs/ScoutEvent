@@ -45,12 +45,7 @@ export default async function ManageEventPage({
   // section (specs/004-photo-library-at-scale design.md §1), plus a
   // total-photos count for the header stat line, plus the phone's newest-first
   // "On the TV" window (Feature 010 §4c).
-  // The owner's reviewer-link panel. A missing migration or a failed read
-  // comes back as a state to render, never a throw: this page carries Stop
-  // uploads (design §12).
-  const approverPanel = role === "owner" ? await loadPanelState(supabase, event.id) : undefined;
-
-  const [needsReviewPage, needsReviewCount, slideshowRes, libraryRes, totalRes, tvRecentRes] = await Promise.all([
+  const [needsReviewPage, needsReviewCount, slideshowRes, libraryRes, totalRes, tvRecentRes, approverPanel] = await Promise.all([
     // Same (created_at, id) order as "Load more", so rows sharing a
     // timestamp at the page boundary cannot be lost between the two.
     fetchPendingPage(supabase, { eventId: event.id, limit: NEEDS_REVIEW_PAGE_SIZE }),
@@ -77,6 +72,10 @@ export default async function ManageEventPage({
       .select("id", { count: "exact", head: true })
       .eq("event_id", event.id),
     fetchSlideshowRecent(supabase, event.id, SLIDESHOW_RECENT_COUNT),
+    // The owner's reviewer-link panel. A missing migration or a failed read
+    // comes back as a state to render, never a throw: this page carries Stop
+    // uploads (design §12). Not asked for a co-approver.
+    role === "owner" ? loadPanelState(supabase, event.id) : Promise.resolve(undefined),
   ]);
 
   return (

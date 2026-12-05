@@ -23,6 +23,7 @@ export type ClaimClient = {
   auth: {
     getSession(): Promise<{
       data: { session: { user: { is_anonymous?: boolean } } | null };
+      error: ErrorLike | null;
     }>;
     signInAnonymously(): Promise<{ error: ErrorLike | null }>;
   };
@@ -50,17 +51,32 @@ function classifySignInError(error: ErrorLike): ClaimOutcome {
   return { kind: "failed" };
 }
 
-export async function claimPlace(client: ClaimClient, token: string): Promise<ClaimOutcome> {
+export async function claimPlace(
+  client: ClaimClient,
+  token: string,
+  // `linkFull`: the page already knows no place is free. Then only someone
+  // who already holds one can get through, and a holder has a session, so
+  // with none there is nothing to claim and nobody to sign in (T3.6 item 3).
+  opts: { linkFull?: boolean } = {},
+): Promise<ClaimOutcome> {
   try {
     const {
       data: { session },
+      error: sessionError,
     } = await client.auth.getSession();
+
+    // A failed read is not "nobody signed in". auth-js answers
+    // { session: null, error } for an expired token whose refresh failed
+    // retryably, while the account stays in storage; signing in anonymously
+    // then would overwrite it (T3.6 item 1).
+    if (sessionError) return { kind: "failed" };
 
     // An account session (anything not explicitly anonymous) is never
     // touched: no sign-out, no place (US-33, design §5b).
     if (session && session.user.is_anonymous !== true) return { kind: "account" };
 
     if (!session) {
+      if (opts.linkFull) return { kind: "full" };
       const { error } = await client.auth.signInAnonymously();
       if (error) return classifySignInError(error);
     }
