@@ -164,6 +164,29 @@ should be taken before deciding whether to (T2.3).
 > snapshot of membership; if K5 changes its shape, amend §8 there. K5
 > rewrites the same code as C26 and comes after it.
 
+> **Amended 2026-12-05, by Feature 014 (K5), which meets that
+> constraint.** Two corrections and the design.
+>
+> - **The query is not unbounded: it is silently cut at 1,000 rows.**
+>   The installed client documents that Supabase projects return at
+>   most 1,000 rows to a request unless the project's "Max rows" setting
+>   is changed (`@supabase/postgrest-js` 2.116.0,
+>   `PostgrestQueryBuilder.ts:124`; the live value is unverified). Above
+>   1,000 photos in the slideshow, the newest go missing from every
+>   screen, and after Feature 011 the TV shows a newly approved photo and
+>   then cuts it away at the next refresh (Feature 014 §1b). The course's
+>   limit is ~1,100 an event (§15i Q5).
+> - **The design:** each refresh reads only the ids in the slideshow,
+>   paged by id with a count on every page so nothing is lost past any
+>   cap, and fetches full rows only for ids the screen lacks; a
+>   `membership` action in Feature 011's rotation applies it, so a
+>   removal reaches every screen exactly as before. About 34 KB a
+>   refresh at 750 photos instead of ~218 KB. A hidden screen does not
+>   refresh and catches up at once on return, and a refresh unanswered
+>   for 25 s is abandoned so it cannot stop the ones after it.
+> - **If K5 is cut**, raise "Max rows" above the event's photo limit
+>   (Settings → API) before S1 instead (Feature 014 §11).
+
 ### 2c. The pivotal unknown: which meter moves
 
 The free plan meters **egress** and **cached egress** separately, at
@@ -445,6 +468,15 @@ person alone needs **~1 h 07 m a day** and each of four reviewers
 > each, *assumption A3*), it is ~250 photographs a day. That is **12-33
 > minutes a day for one person alone**, and 3-8 minutes each for four.
 
+> **Amended 2026-12-05: K6 specced as Feature 015.** The review screen
+> fetches the next photo's image once the current one has loaded, and
+> the next batch of ten when two photos are left, so a decision no
+> longer waits for the next image or, every tenth photo, for its
+> record. That moves reviewers from the 8-second figure towards the
+> 3-second one. The decision rule (Feature 010 US-43) is unchanged and
+> runs from the moment a photo appears. T4.1's "decision time versus
+> image wait" then measures the screen with K6 if it is live.
+
 **So the volume alone does not make one reviewer impossible.** The
 earlier claim that it did rested on the arithmetic error. What makes
 one reviewer a bad plan is **availability**. Photographs arrive in
@@ -491,6 +523,24 @@ free plan. It is not designed here.
 > The page size, the 188 pages and the lack of select-all are
 > unchanged, so working the grid at this volume is still 188 rounds of
 > select-and-approve. K4 remains the fix (§15f).
+
+> **Amended 2026-12-05: K4 specced as Feature 013, with one correction
+> to this section.** "Select all matching the current filter" must not
+> reach Needs review: selecting every pending photo on the server and
+> approving it is exactly the case where nobody looked, which the
+> paragraph below rules out. So:
+> - **Needs review** gets pages of 48 and **"Select all shown"**, which
+>   selects only cards whose photo has loaded. The safety property
+>   below holds.
+> - **"Select all matching"** is the Library's, the owner's (Feature 013
+>   P2, to confirm), and may only **take photos off the screen**
+>   (Remove from slideshow, Reject; Delete in a later phase), never
+>   approve, restore or add (P1, to confirm). Photos pulled from the TV
+>   for cause look the same in the data as photos curated off it.
+> - **Retention deletion** gets "Delete all matching" in the gap
+>   (Feature 013 Phase B, by 02-26); the no-code path in §8c stays the
+>   fallback.
+> - **Thumbnails** stay W4.
 
 Crucially, a grid of 48 thumbnails that a human scans, deselects the
 bad ones from, and approves the rest **preserves the safety property**
@@ -720,6 +770,20 @@ for exactly this.
 >    argument for P1's alternative: about 90 seconds after approval,
 >    whatever the loop's length (Feature 011 §3c).
 
+> **Amended 2026-12-05, by Feature 013 (K4): how day-3 curation is
+> done, and by whom.** The Library's filters could not select "day 1's
+> photographs" at all, so select-all alone would not have made this
+> practical. Feature 013 adds an **"Uploaded" day filter** (the
+> laptop's local days). The procedure on day 3 is then: Library,
+> "In slideshow: Yes", "Uploaded: <day 1>", "Select all shown", "Select
+> all N matching", "Remove from slideshow", confirm. The TV cuts through
+> the removals as Feature 011 §4a designs. **Putting photos back is a
+> page at a time**, looking at them (Feature 013 P1), so a slip is
+> undone in pages of 48. **"The owner or a reviewer" above becomes the
+> owner** (Feature 013 P2, to confirm), or the owner's own devices under
+> the Q3 fallback. It is rehearsed once on the dry-run event, inside D7
+> (§12c).
+
 ## 8. Getting the photographs out, and the retention window (US-30)
 
 ### 8a. Bulk retrieval is now a prerequisite, not a noted gap
@@ -859,6 +923,16 @@ fallback and should be written into the run book as such.
 > select-all out of the "Cannot run without" tier (§15f). Rehearse it
 > once on the dry-run event (§12c) before relying on it for 1800
 > photographs. On Pro, the downgrade waits on it (§11e).
+
+> **Amended 2026-12-05, by Feature 013 (K4) Phase B.** An in-app
+> **"Delete all matching"**, owner only, is specced for the gap, **live
+> by Fri 2027-02-26** with the bulk download (W1). It reads every
+> matching photo first, confirms that exact number, and deletes exactly
+> those through the existing path (original, display copy, row, each
+> confirmed gone), showing progress. The organizer may drop it at the
+> S1 review (02-12). **The no-code path above stays the plan's
+> fallback** and is what D10 rehearses; nothing in the retention step
+> depends on Phase B.
 
 ### 8d. The window is an input, not a policy
 
@@ -1439,6 +1513,14 @@ still photographs of identifiable people (principle 2).
   so.
 - **Select-all, the bounded poll, preloading.** Not in the dry run's
   proofs. Their absence changes nothing above.
+  *Amended 2026-12-05 (Features 013-015):* if they are live, three
+  small observations ride on sittings above, none of them a proof:
+  **D7** gains the owner's rehearsal of day-3 curation on the dry-run
+  event (about three minutes: one day off the TV in one action, then
+  one page put back; note any stall on the laptop while the TV cuts
+  through); **D4**'s seconds per photograph then include preloading,
+  and iPhone users note any "Loading photo…" between decisions; and
+  **D6**'s "a signed-out phone within ~30 s" goes through K5's refresh.
 - **C26, the slideshow fix (Feature 011), not live** (added
   2026-12-01). The TV jumps to an unrelated photograph on every
   approval and removal, so D6 cannot tell a jump from a stall; brief
@@ -1796,7 +1878,7 @@ staff weekend's date (A12, Q8).*
 | Mon 2026-11-30 | **Decided:** Pro from 01-22. Q1-Q7 answered (§15i) |
 | Tue 2026-12-01 | **C26 specced** (Feature 011, the slideshow's jumps), at the organizer's request the same day |
 | Thu 2026-12-03 | **C25 specced** (Feature 012), after the organizer's two decisions that day: "top up when it empties" and "show what's on the TV now". Its seven questions (Feature 012 §8) go to the organizer with it. *Added 2026-12-03* |
-| Fri 2026-12-04 | Select-all spec, Feature 006's store amendment detailed, small specs (poll, preload). **Feature 011's P1-P3 answered (C26)** *Done early: answered 2026-12-01* |
+| Fri 2026-12-04 | Select-all spec, Feature 006's store amendment detailed, small specs (poll, preload). **Feature 011's P1-P3 answered (C26)** *Done early: answered 2026-12-01*. *K4-K6 specced a day late, 2026-12-05, as Features 013, 014 and 015. Feature 013's two questions (P1, P2) go to the organizer by 12-11* |
 | Fri 2026-12-11 | Feature 009 Phase 1 live. Payment details on file. **Storage baseline B and orphan cleanup** (now a prerequisite of §15k). **Feature 012's answers (its T0.1) at the latest** |
 | Fri 2026-12-18 | Feature 009 Phase 2 live, then anonymous sign-ins on (after the guard). Originals' store-agnostic part live (target). **Both design reviews specced: the phone layout, then "Load more" (C24, C25)**. *Done early (2026-12-03): C24 specced 11-30 and live 12-02; C25 specced 12-03. C25's Merge A can be built in December if a lane frees* |
 | 12-19 → 01-03 | Holidays (*A1*) |
@@ -1870,9 +1952,9 @@ order they yield (§15g).
 | K1 | Outstanding live checks: Feature 007 T5.3, T5.4, T5.6 and the T6.5 orphan case; Feature 004 T5.2. No code | ✓ | ✓ | 01-15 | tasks T1.3-T1.6 |
 | K2 | Guest-page slideshow link: **Keep**, with its requirement written (US-27). No code | **Done 2026-11-30** (Q2; Feature 001 US-3) | (C11) | — | §6 |
 | K3 | Keep-alive | — | ✓ | 12-18 if decided by 12-04, else 01-15 | F001 §7 (deferred item); new small spec |
-| K4 | Select-all matching a filter, and a larger review page. Makes day-3 recency curation (§7) and bulk clean-up practical | ✓ 01-15 | → S2 (02-26) | as shown | new spec (§5b) |
-| K5 | Bounded slideshow poll: egress on Free, venue-wifi load with many phones on both | ✓ 01-15 | → S2 | as shown | new spec (§2b-i) |
-| K6 | Review queue preloads the next photograph | ✓ 01-15 | → S2 | as shown | new spec (§5a) |
+| K4 | Select-all matching a filter, and a larger review page. Makes day-3 recency curation (§7) and bulk clean-up practical. *Specced 2026-12-05:* a day filter, "Select all matching" that only takes photos off the screen (owner only, P1-P2 to confirm), "Select all shown" and pages of 48. **Phase A ~5.5 lane-days, smallest form ~3.5.** Delete-all is Phase B, ~2.25 lane-days in the gap. Cut: day-3 curation impractical, S1's loop towards an hour by day 3 | ✓ 01-15 (Phase A); Phase B 02-26 | → S2 (02-26) | as shown | **F013** (§5b) |
+| K5 | Bounded slideshow poll: egress on Free, venue-wifi load with many phones on both. *Specced 2026-12-05:* ids-only refresh paged past the 1,000-row cap, quiet while hidden, abandoned after 25 s. Builds after C26. **~3.5 lane-days, smallest form ~1.5.** Cut: raise "Max rows" above the photo limit instead (no code) | ✓ 01-15 | → S2 | as shown | **F014** (§2b-i) |
+| K6 | Review queue preloads the next photograph. *Specced 2026-12-05:* one image ahead and the next batch at two left; decision rule unchanged. **~2.25 lane-days.** Cut: slower review on venue wifi, no safety loss | ✓ 01-15 | → S2 | as shown | **F015** (§5a) |
 | K7 | Realtime channel merge, **only if** T0.3 says channels count and Q2 says many phones | — | conditional, 01-15 | as shown | §4 |
 
 **Can wait.** After S1, between the sessions, or after the course.
@@ -2029,6 +2111,51 @@ possible if the slip is visible by ~01-08.
 >   Feature 009 Phases 1 and 2 were live ahead of their 12-11 and 12-18
 >   dates. If the checkpoint counts actuals rather than these estimates,
 >   the overrun may be much smaller.
+
+> **Amended 2026-12-05, by Features 013-015, when K4-K6 were specced.**
+> The table above took K4-K6 together at 2 lane-weeks with no split.
+> Specced, in lane-days under A2:
+>
+> | Item | January (before the cutoff) | Smallest form | In the gap |
+> |---|---|---|---|
+> | K4, Feature 013 Phase A | 5.5 | ~3.5 | — |
+> | K4, Feature 013 Phase B (delete all matching) | — | — | 2.25, by 02-26 |
+> | K5, Feature 014 | 3.5 | ~1.5 | — |
+> | K6, Feature 015 | 2.25 | — | — |
+> | **Total** | **11.25 (2.25 lane-weeks)** | | **2.25 (0.45)** |
+>
+> - **January is 0.25 lane-weeks over the assumption**, so the remaining
+>   figure in the 2026-12-03 box becomes **−1.95 to −2.15**.
+> - **Cutting all three still covers it, but only just:** they return
+>   2.25 against a worst case of 2.15. So at the top of the range every
+>   Comfortable item is needed to avoid touching C6, with 0.1 to spare.
+>   Each smallest form returns part of its item without losing its
+>   core: K4 to ~3.5 keeps day-3 curation; K5 to ~1.5 keeps the fix
+>   for the 1,000-row cap.
+> - **Phase B is not in that window.** It competes in February with
+>   W1 and S1's fixes, and the no-code path is its fallback.
+> - **The order put to the organizer at 01-08 is unchanged:** K6, then
+>   K5, then K4. What each cut loses, from the specs:
+>   - **K6:** slower review on venue wifi (§5a: up to 33 instead of 12
+>     minutes a day for one reviewer alone). No safety loss.
+>   - **K5:** every screen, hidden phones included, keeps re-reading
+>     every photo's details every 30 s; a hung refresh can stop a
+>     signed-out screen learning of removals until reloaded; and **the
+>     1,000-row cap stays, so raise "Max rows" above the photo limit
+>     before S1** (no code). No safety loss for the signed-in TV below
+>     1,000 photos.
+>   - **K4:** day-3 curation impractical and S1's loop towards an hour,
+>     as item 2 above; grid approval stays 8 a page; the two grid
+>     hazards Feature 013 §1d found stay. Retention keeps its no-code
+>     path.
+> - **The 12-03 question gains a number.** Is the "On the TV now" row
+>   (Merge B, 3.0 lane-days) worth more than K4? K4's smallest form,
+>   ~3.5 lane-days, is what keeps day-3 curation.
+> - **Actuals, for the checkpoint:** Feature 012 Merge A, estimated at
+>   4.0 lane-days, was specced and live on 2026-12-03.
+> - **K5 also has a date dependency:** it builds after Feature 011
+>   (C26). If C26 is not merged by Mon 01-11, K5 cannot be live by
+>   01-15 whatever the checkpoint decides.
 
 ### 15h. What is infeasible in the time available
 

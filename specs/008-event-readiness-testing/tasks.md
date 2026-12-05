@@ -952,10 +952,20 @@ verified by the organizer**, not when it is merged. IDs match §15f.
       decides.** Ticked when F011 T4.3 is done.
 - [ ] K4 Select-all and a larger review page (new spec, design §5b).
       Specced by 12-04. **[Pro] live 01-15; [Free] live 02-26.**
+      *Specced 2026-12-05 as **Feature 013**, a day late.* Phase A
+      (day filter, "Select all shown", "Select all matching" for
+      taking photos off the screen, pages of 48) live 01-15; Phase B
+      (delete all matching, owner only) live 02-26. Its P1 and P2 go to
+      the organizer by 12-11 (F013 T0.1). Ticked per phase at F013
+      T5.4 and T6.5.
 - [ ] K5 Bounded slideshow poll (new spec, design §2b-i). **[Pro] 01-15;
       [Free] 02-26.**
+      *Specced 2026-12-05 as **Feature 014**.* Builds after C26. If cut,
+      raise "Max rows" above the photo limit before S1 (design §15g,
+      2026-12-05 box). Ticked at F014 T5.4.
 - [ ] K6 Review queue preloads the next photograph (new spec, design §5a).
       **[Pro] 01-15; [Free] 02-26.**
+      *Specced 2026-12-05 as **Feature 015**.* Ticked at F015 T5.4.
 - [ ] C11 **[Free] Not built: Pro decided, and Q2 keeps the link.** Guest-page slideshow link removed, if Q2 and T5.4 say
       so. Live 01-15.
 - [ ] W1 Bulk download, originals included (new spec; T6b.3). Live

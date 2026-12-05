@@ -1,0 +1,246 @@
+# Tasks: Select All, and a Larger Review Page
+
+Ordered. Each task names the requirement and design section it
+implements and says how it is verified. A box is ticked `[x]` only when
+the work is done **and exercised**, per `specs/CONSTITUTION.md`. A task
+that is built but unverified says so in its own text instead.
+
+**Schedule (design §12; Feature 008 §15f, K4).** Specced 2026-12-05.
+The organizer's answers to P1 and P2 (T0.1) by **Fri 2026-12-11**, and
+before T4.6. **Phase A live by Fri 2027-01-15**, before the 01-20
+cutoff. It depends on nothing in flight and can start whenever a lane
+frees. **Phase B** (Phase 6 below) is built in the gap, **live by Fri
+2027-02-26**, and is not needed for S1.
+
+**At the Fri 2027-01-08 capacity checkpoint** K4 is the last of K6,
+K5, K4 in the cut order put to the organizer (Feature 008 §15g). If it
+is behind, design §12 gives the smallest form (~3.5 lane-days) and the
+order to cut within it. Record the organizer's decision here.
+
+**How verification works here** (design §9):
+
+- **Test-first.** Pure modules get Vitest unit tests (`npm test`),
+  written first and seen failing on "not implemented".
+- **Screens** get rows in the Playwright fixture harness
+  (`npm run test:layout`, Feature 010 §7), written first and seen
+  failing against today's code.
+- **No SQL changes**, so no `npm run test:db` cases.
+- **No live check by the organizer**, apart from the three-minute
+  rehearsal inside the dry run's D7 (P12).
+- **A row or case that cannot pass is a spec problem.** Stop and come
+  back to the planner. Never loosen an assertion to fit the code.
+
+**Before writing code**, read:
+
+- the relevant guide in `node_modules/next/dist/docs/` (`AGENTS.md`);
+- `PROJECT.md`: "Framework specifics" (React Compiler rules),
+  "Realtime", "Organizer screens on phones" and "Automated checks".
+
+**Files shared with other work.** `PhotoManager.tsx` is also changed
+by Feature 012 Merge B (its `NowOnTv` props, its T5.4 residuals) and
+Feature 009 T5.3 (the `role` prop). `test/layout/net.ts` is also
+changed by Features 014 and 015, and the 1,000-row cap (T2.3) is
+shared with Feature 014's T2.2: whichever lands first adds it.
+Whichever change lands second rebases. Keep every existing row green.
+
+**Provisional defaults.** Tasks that implement one name it (P1-P12,
+design §11). **P1 and P2 block T4.6.** If T0.1 overturns either,
+change the spec before the code.
+
+## Phase 0 — Before code
+
+- [ ] T0.1 **Put design §11's two questions to the organizer** (P1,
+      P2), in the plain words given there, and record each answer, with
+      the date, in §11's Status column. Then leave each requirement
+      that names P1 or P2 as decided, or rewrite it.
+      **If P1 is overturned** ("add all matching" wanted): design §4a's
+      rule becomes "putting photos on the screen in bulk needs the
+      owner and a second confirmation that warns pulled photos come
+      back", and `PROJECT.md`'s new rule is reworded. Back to the
+      planner before T4.6.
+      **If P2 is overturned:** drop the `owner` gate from
+      `offerAllMatching` and `allMatchingActions` (Delete stays the
+      owner's), and drop the Feature 009 T5.3 omission. Not code.
+
+## Phase 1 — The modules, test-first (US-60 to US-65; design §2-§8, §9a)
+
+- [ ] T1.1 **Skeletons and the whole test files.** Create
+      `src/lib/review/library.ts` and `src/lib/review/selection.ts`
+      with design §8's exports, every body throwing "not implemented";
+      add `beforeCursorFilter` to `keyset.ts`, `settled` to
+      `decisionRule.ts` and `decideMatching` to `decidePhoto.ts`, the
+      same way. Write every case of design §9a except Phase B's, in
+      `library.test.ts`, `selection.test.ts` and the existing test
+      files. `library.test.ts` runs under `America/Chicago` (or another
+      non-UTC zone with a 2027 daylight-saving change).
+      **Verify:** `npm test` runs; every new case fails on "not
+      implemented", not on a type or import error; every existing test
+      still passes. Record both counts here.
+- [ ] T1.2 **The model gains what the cases need** (design §9a):
+      top-level `gte`, `lt` and `gt`; `ilike` with Postgres's escapes
+      (`\` before `%`, `_` or `\` makes it literal); `update(…, {
+      count })` returning the changed rows' count; an optional row cap
+      that truncates a read's rows but not its count. Its own tests in
+      `src/test/fakeSupabase.test.ts` or a new
+      `modelSupabase.test.ts`.
+      **Verify:** `npm test`; existing cases unchanged.
+- [ ] T1.3 **Implement `library.ts`** (design §2, §4a, §4e, §8; P5,
+      P11, P1, P2): `localDayRange`, `localDayOf` (Feature 011 §2's
+      normalising parser; move it to `src/lib/instant.ts` if it is
+      private), `daysBetween`, `likeTerm`, `narrowToLibrary` (event
+      first), `matchesLibrary`, `libraryAfter`, `allMatchingActions`,
+      `describeFilters`, `confirmMatching`, `describeMatching`,
+      `fetchLibraryDays`. `sections.ts` re-exports the filter type, its
+      default and `matchesLibrary`.
+      **Verify:** the `library.test.ts` cases pass, the agreement case
+      included.
+- [ ] T1.4 **Implement `decideMatching`, `beforeCursorFilter`,
+      `settled`, `selection.ts`** (design §4d, §5, §6, §8; P9, P6).
+      **Verify:** their cases pass, including "only this event's rows
+      change"; `npm run lint` clean.
+
+## Phase 2 — The fake and the scenarios (design §9b, §9c)
+
+- [ ] T2.1 **Filters and the filtered write.** `test/layout/net.ts`
+      evaluates top-level `gte`, `lt`, `gt` and `ilike`, and answers a
+      `photos` PATCH carrying `Prefer: count=exact` with a
+      `Content-Range` of the changed rows.
+      **Verify:** every existing row stays green.
+- [ ] T2.2 **The event lock** (design §9b; US-66): a `photos` PATCH
+      with neither an `id` filter nor an `event_id=eq.` filter is
+      answered 400. A guard row in `guard.spec.ts` proves it, as
+      Feature 010 T5.6a's row does for `events`.
+      **Verify:** the guard row passes; every existing row stays green.
+- [ ] T2.3 **The 1,000-row cap and image holds by path.** Every
+      `photos` GET returns at most 1,000 rows, its count unaffected
+      (shared with Feature 014 T2.2: add it once). `holdImages` and
+      `failImages` take an optional path pattern.
+      **Verify:** every existing row stays green. If one fails under
+      the cap, stop: it relied on more rows than the provider returns,
+      which is a finding for the planner, not a row to relax.
+- [ ] T2.4 **Scenarios** in `src/test/layoutFixtures.ts`: `curation`
+      (~220 approved over three local days in the fixture's zone, ~150
+      in the slideshow, some rejected, some pending) and `bigqueue`
+      (~120 waiting). The manage fixture passes them through unchanged.
+      **Verify:** both render at desktop-1280 and phone-390 with
+      nothing scrolling sideways.
+
+## Phase 3 — Layout rows, written red (design §9c)
+
+- [ ] T3.1 **Every Phase A row of design §9c's table**, in a new
+      `test/layout/select.spec.ts`, with `test.use({ timezoneId })` set
+      to the fixture's zone for the day rows. Run them against today's
+      code and record which fail. Expected: all of them except the
+      phone row, which passes today as a baseline.
+
+## Phase 4 — Wiring (design §2-§6, §8)
+
+- [ ] T4.1 **One definition of "matching", and keyset** (design §2a,
+      §6; P8, P9). Every Library read in `PhotoManager.tsx`
+      (`refreshCounts`, the filter effect, "Load more") and the server
+      page's first page go through `narrowToLibrary`. The slideshow
+      section and the Library page by keyset with `.limit()`, and the
+      server's first pages gain the `id` tie-breaker.
+      **Verify:** the US-64 rows pass; in the diff, no `.range(` is
+      left on `photos` reads in `PhotoManager.tsx` or the server page,
+      and no Library filter is written out anywhere but
+      `narrowToLibrary`. Record each.
+- [ ] T4.2 **Page sizes** (design §5; P3): `NEEDS_REVIEW_PAGE_SIZE =
+      48`, `LIBRARY_PAGE_SIZE = 48`. Do this in the same change as
+      T4.4, never before it.
+      **Verify:** the P3 row passes; Feature 012's top-up rows stay
+      green.
+- [ ] T4.3 **The selection rows and "Select all shown"** (design §3;
+      US-60, P4, P6). One fixed-height row above each grid; the bar no
+      longer appears and disappears; "Select all shown" reads each
+      card's image element in the click handler. Every control sits in
+      a plain wrapper hidden below `lg`.
+      **Verify:** the US-60 rows pass, including the box-identity row
+      in all three grids and the phone row.
+- [ ] T4.4 **The settle interval** (design §5; US-61, P6). A layout
+      effect per grid records when a card left it; `cardReady` combines
+      `settled` with the existing landing rule and guards every card
+      control in all three grids.
+      **Verify:** the two P6 rows pass; in the diff, the time is taken
+      in a `useLayoutEffect`, never in render, and no card control
+      bypasses `cardReady`. Record each.
+- [ ] T4.5 **The day control** (design §2b; US-62, P5). In the Library
+      toolbar; options from `fetchLibraryDays` on mount and on focus;
+      the filter through `narrowToLibrary`.
+      **Verify:** the US-62 rows pass.
+- [ ] T4.6 **All matching** (design §4; US-63; P1, P2, P7, P9, P11).
+      Blocked on T0.1. The offer (`offerAllMatching`), the actions
+      (`allMatchingActions`), the confirmation, `decideMatching`, the
+      result notice, the reload of both sections, the 400 ms landing
+      rule for reloaded cards, and the clearing rules.
+      **Verify:** the US-63 rows pass, including "exactly one PATCH,
+      `event_id` first, no `id=in.`" and "cancel sends nothing".
+
+## Phase 5 — Phase A: verify, review, ship
+
+- [ ] T5.1 **Everything green:** `npm run lint`, `npm run build` (no
+      `/fixtures` route in a normal build), `npm test`, `npm run
+      test:layout`. Record the counts.
+- [ ] T5.2 **Cold review** by the `reviewer` agent of Phase A's diff
+      against US-60 to US-64, US-66 and design §2-§6, §8-§10. Brief it
+      with the spec and the diff, **not** the implementer's account
+      (`CLAUDE.md`). Ask it to re-run the red rows against the parent
+      commit. Record each round's findings and fixes here.
+- [ ] T5.3 **Deploy Phase A.** Push to `main`; confirm a Production
+      deployment reached a terminal state and the live site serves it
+      (`PROJECT.md`, deploy order). There is no migration. No owner
+      check: Phase A is verified by its rows. Record the live commit.
+      Target: **2027-01-15**.
+- [ ] T5.4 **Hand to the dry run** (P12; Feature 008 §12c, D7). Message
+      the coordinator: if Phase A is live, the owner rehearses day-3
+      curation on the dry-run event during D7 (design §9d), and notes
+      any stall on the laptop while the TV cuts through. A message, not
+      code. Then tick Feature 008's K4 for Phase A.
+
+## Phase 6 — Phase B: delete all matching (US-65; design §7; P10)
+
+In the gap: start after the S1 review (02-12) unless the organizer
+drops P10 there; **live by Fri 2027-02-26**.
+
+- [ ] T6.1 **Tests first:** `fetchMatchingRows` against the model
+      capped at 1,000 rows and at 300 (it gets every row either way; a
+      missing count is a failure); `deletePhotos`' progress calls
+      against `fakeSupabase`; the confirmation sentence.
+      **Verify:** they fail on "not implemented".
+- [ ] T6.2 **Implement** `fetchMatchingRows` (500 a page, per-page
+      count, stop when a page holds all its count) and `deletePhotos`'
+      optional `onProgress`. Nothing else in `deletePhotos` changes.
+      **Verify:** T6.1's cases and every existing `deletePhotos` case
+      pass.
+- [ ] T6.3 **The fake's deletion routes and the rows, written red**
+      (design §9b, §9c Phase B row).
+- [ ] T6.4 **Wiring:** Delete in the all-matching actions for the owner
+      only (Feature 009 T5.3's `role`, or unconditionally while the
+      page is owner-only); read the rows, confirm their exact count,
+      delete with progress, the leave-page prompt while running, every
+      Library control disabled, then reload and report.
+      **Verify:** the Phase B row passes, including "a photo that came
+      to match after the count is not deleted".
+- [ ] T6.5 **Green, cold review, deploy**, as T5.1-T5.3, against US-65
+      and design §7. Record the live commit. Then tick Feature 008's K4
+      for Phase B.
+
+## Records
+
+- [x] **Amendments, made while writing this feature** (design §13),
+      listed so they can be checked rather than as work outstanding:
+      Feature 004 requirements US-12 and US-13, design §1, §2 and §3;
+      Feature 008 design §5b, §7, §8c, §12c, §15e, §15f and §15g, and
+      tasks K4; Feature 009 design §5 and tasks T1.13 and T5.3; Feature
+      012 requirements "Out of scope" and design §6 and §11;
+      `PROJECT.md` ("Organizer screens on phones", "Bulk actions on
+      photos nobody has looked at", "Automated checks").
+
+## Handed on, not done here
+
+- **Marking decided cards in place** in the grids (Feature 012 §11):
+  after the dry run.
+- **Coalescing realtime bursts** on the event page (design §4f): only
+  if the rehearsal shows the laptop stalling.
+- **Bulk download** (Feature 008 W1) may reuse "all matching" as its
+  selection.

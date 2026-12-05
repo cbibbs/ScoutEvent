@@ -354,6 +354,10 @@ Known gaps, accepted for now and none blocking:
       Needs Review's: it needs a removal this page's realtime missed,
       and costs one photo missing from a browsed list. Feature 004
       design §1's claim that these sets only grow is corrected there.
+      **Taken by Feature 013 (K4; design §6, P8), 2026-12-05:** both
+      sections move to keyset paging there, with the shared Library
+      filter. This box is ticked when Feature 013's US-64 rows pass and
+      its Phase A is live (its T5.3), not before.
 
 ## Phase 2 — The migration (the ten predicates)
 
@@ -704,6 +708,12 @@ reviews, and their presence live is confirmed. Rounds so far:
         report, the row fills on a phone, exactly as for the owner.
       - **No `test:db` case is needed here:** Feature 012 T6.2 already
         covers who may send and who may receive.
+      **Amended by Feature 013 (K4; design §4c, §10), 2026-12-05:**
+      also **omit "Select all matching"** in the Library for
+      co-approvers *(Feature 013 P2)*, and "Delete all matching" once
+      its Phase B exists. "Select all shown" stays for both roles. The
+      approver scenario gains a row: no "Select all matching" offer
+      after "Select all shown" on a full Library page.
 - [ ] T5.4 Confirm the refusals are real, not cosmetic: as a
       co-approver, attempt from the browser console an `events` update,
       an approver-link read, a `photos` **delete**, and a

@@ -350,6 +350,17 @@ the next photo, due 01-15 in the same window) makes the next photo
 appear the instant a decision lands, under the same thumb. Without this
 rule, K6 turns every accidental double tap into an unseen approval.
 
+> **Amended 2026-12-05: K6 is designed in Feature 015 (§2, §4), and
+> relies on this rule exactly as built.** The next photo is fetched by
+> an image object that is never put in the page, at the same address.
+> When it is shown, its new `<img>` is already `complete` as it mounts
+> (observed in the harness's Chrome on 2026-12-05; unverified in iOS
+> Safari), so the ref callback marks it loaded then, and its 400 ms
+> start when it appears. **The trap to avoid** is taking "loaded" from
+> the preload itself, or from a hidden element later moved on screen:
+> the photo would be decidable the instant it appeared. Feature 015
+> writes a row that is seen failing against exactly that breakage.
+
 *Rejected:* no rule, today's behaviour (above); and a confirmation
 dialog on Approve, which doubles the taps on the common case and
 becomes reflexive within a dozen photos, so it stops guarding anything.
@@ -1110,7 +1121,7 @@ Deliberately **not** amended:
 - A `decided_at` column (§6).
 - Undo (decision 4).
 - Thumbnails (Feature 004 §5), and preloading (Feature 008 K6, which
-  depends on §3g).
+  depends on §3g). *Preloading designed in Feature 015, 2026-12-05.*
 - The dashboard's event list beyond §5's note, the login page, and the
   guest pages: not the screens this review covers.
 - Splitting `PhotoManager` into a provider and sections (§4a): worth

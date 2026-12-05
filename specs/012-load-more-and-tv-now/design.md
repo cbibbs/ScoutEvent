@@ -996,6 +996,9 @@ K4's spec must either move these sections to keyset paging or record
 why not. Feature 004 §1's amendment is corrected in place (§1e item 1),
 and Feature 009 T1.13 records the deferral.
 
+> **Settled 2026-12-05: K4 does it** (Feature 013 §6, P8). Both sections
+> move to keyset paging there, through one shared Library filter.
+
 ## 7. Verification (US-59)
 
 ### 7a. The fixture harness, not jsdom — P13
@@ -1378,6 +1381,12 @@ here.
   hazard decision 1 avoided for an empty grid. A fix would mark decided
   cards in place, as the phone's TV list does (Feature 010 US-46).
   Worth raising with the organizer after the dry run.
+  *Amended 2026-12-05 (Feature 013 §1d, §5):* the same shift happens
+  after the person's **own** decision, so a double click on Approve can
+  approve the card that slid under it. Feature 013 makes every card
+  control in the three desktop grids ignore a click within 400 ms of a
+  card leaving, which covers both. Marking in place is still not
+  designed: it would change what "empty" means for the top-up.
 - **"Show more" on the phone's TV list** (decision 2).
 - **Keyset paging for Slideshow and Library** (§6, P12).
 - **The TV reporting what a guest's screen shows.** Only the TV

@@ -175,6 +175,10 @@ done by hand (Feature 009 tasks.md, Phase 1 status).
   before it learns of the deletion (design §13).
 - **The background refresh's cost** (Feature 008 K5). This feature
   constrains its shape (design §5c) and does not change it.
+  *Specced 2026-12-05 as Feature 014*, built after this feature. It
+  keeps every criterion here, and fixes a loss this feature would
+  otherwise make visible: above 1,000 photos the refresh's list is cut
+  short (Feature 014 §1b).
 - **Knowing which photo the TV is showing at this moment** (Feature 010
   design §6).
   *Amended 2026-12-03:* Feature 012 (US-57) designs this. It is built

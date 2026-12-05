@@ -279,14 +279,18 @@ Feature 009's four untested paths close this way.
   review on the review screen. Nothing to page there.
 - **Moving the Slideshow and Library sections' "Load more" to the same
   paging as Needs review** (Feature 009 T1.13). Deferred, with reasons,
-  in design §6.
+  in design §6. *Taken by Feature 013 (US-64), 2026-12-05.*
 - **Cards moving in the grid when a photo in the middle of it is
   decided elsewhere.** Today the cards after it close the gap. It is
   the same hazard the organizer's decision 1 avoids, but it is not what
   the decision covered (design §11).
+  *Amended 2026-12-05 (Feature 013 US-61):* the cards still close the
+  gap, but a click within 400 ms of it no longer acts, which also
+  covers the person's own double click on Approve.
 - **The desktop layout's slideshow section.** It keeps playing order
   and gains no now row (P10).
 - **Which photo a guest's screen is showing.** Only the TV reports.
 - **Select-all and a larger review page** (Feature 008 K4), **the
   bounded slideshow refresh** (K5) and **preloading in review** (K6).
+  *Specced 2026-12-05 as Features 013, 014 and 015.*
 - **Undo** (Feature 010, the organizer's decision 4).

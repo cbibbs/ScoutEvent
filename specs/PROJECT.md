@@ -403,8 +403,9 @@ check whether its conclusion depended on it before reusing it (Feature
 |---|---|---|
 | Supabase database | 500MB | Metadata only; storage binds long before this. 1,500 photo rows is under 1MB — not a constraint at any scale this project has |
 | Supabase storage | 1GB | ~1,500-1,800 display copies at the measured 0.3-0.46MB, **shared across every event ever created**. The real capacity constraint. Rejection does not free it, and deleting an event row does not either — rows cascade, storage objects do not (Feature 008 §3). **Nor did deleting a photograph, until 2026-10-05**: in-app deletion removed the row and left the bytes, so the live project's usage figure includes every photo ever "deleted" through Manage Event. Freeing bytes requires `20261005000000` applied *and* verified; the already-orphaned files are not found by anything in the app and need the README's dashboard procedure |
-| Supabase egress | **5GB/mo** (verified 2026-10-04) | Display objects are served `cache-control: no-cache` with an `ETag` (**measured**, Feature 006 §1b), so a warm client revalidates and gets zero-byte `304`s. Per-client cost is therefore **(distinct photos displayed) × (display-copy size)**, not watch-time × rate — an all-day projector costs about one pass. What that model does *not* make cheap is many *different* clients: 65 viewers × 100-300 distinct photos is 2.6-7.8GB, which is why Feature 008 exists. Three further contributors no spec had costed: the slideshow's unbounded 30s poll, moderation loading full-size copies, and bulk retrieval (Feature 008 §2b). The `no-cache` round trip per slide remains a latency problem (Feature 006 T2.3/T2.4) |
+| Supabase egress | **5GB/mo** (verified 2026-10-04) | Display objects are served `cache-control: no-cache` with an `ETag` (**measured**, Feature 006 §1b), so a warm client revalidates and gets zero-byte `304`s. Per-client cost is therefore **(distinct photos displayed) × (display-copy size)**, not watch-time × rate — an all-day projector costs about one pass. What that model does *not* make cheap is many *different* clients: 65 viewers × 100-300 distinct photos is 2.6-7.8GB, which is why Feature 008 exists. Three further contributors no spec had costed: the slideshow's unbounded 30s poll, moderation loading full-size copies, and bulk retrieval (Feature 008 §2b). The `no-cache` round trip per slide remains a latency problem (Feature 006 T2.3/T2.4). *2026-12-05:* the poll is not unbounded but cut at 1,000 rows (row below), and Feature 014 (K5, specced) makes it ids-only, ~34 KB a refresh at 750 photos instead of ~218 KB |
 | Supabase cached egress | **5GB/mo, metered separately** (verified 2026-10-04) | Newly recorded. **Which of the two meters a CDN-served display copy lands on is unknown and is the single most decision-relevant unmeasured fact in the project** — a ~60× swing on the largest egress term, because every slideshow client starts at the same photo and requests the same objects. Feature 008 T2.2 measures it |
+| Supabase Data API: rows per response | **1,000 by default** ("Max rows", Settings → API). From the installed client's documentation (`@supabase/postgrest-js` 2.116.0, `PostgrestQueryBuilder.ts:124`); **the live project's value is unverified** (Feature 014 T0.1). *Added 2026-12-05* | **Truncates silently**: the request succeeds with the first 1,000 rows, while a `count` still reports the full number. Every list of photos the app reads is paged below this except the slideshow's (its page load and 30 s refresh), which loses the newest photos past 1,000 until Feature 014 (K5) pages it. **Rule:** a read that must be complete pages by a stable key, with a count on every page, and never trusts a page's length (Feature 014 §2b). If K5 is cut, raise the setting above the event's photo limit before S1 |
 | Supabase realtime | 200 concurrent peak connections; 2M messages/mo | Messages have ~6× headroom at this project's scale (Feature 008 §4). Concurrency is unclear: each slideshow client opens **two** channels over one socket, so 80 viewers is either 85/200 or 170/200 depending on what the meter counts (Feature 008 T0.3). On refusal, clients fall back to the 30s poll — which is the most expensive query in the app, so the failure mode is an egress rise, not an outage |
 | **Exceeding any of the above** | **unknown** | Not documented on the pricing page. Bill, throttle, refuse, or stop the project — the difference between an irritation and a ruined event. Feature 008 T0.1 settles it from documentation; T0.2 only on a disposable project, never on the live one |
 | Supabase auth email (default service) | **2 messages per hour**, and **only to addresses on the project's team** | **Verified against the provider's SMTP documentation on 2026-10-05**, and worse than this table previously said ("a few per hour", with no mention of the team restriction). Two separate facts: (a) the rate limit is 2/hour; (b) **without custom SMTP the service refuses to deliver to any address that is not a project team member** — so a second organizer cannot receive a login link *at all*. That is categorical, not a delay. Both fail *silently* from the app's side: it says "link sent" and nothing arrives. The provider calls the default service "best-effort only", intended for exploring Auth and testing templates, and urges custom SMTP for everything else. (c) **Editing the templates does require custom SMTP** — the dashboard gates it: *"Set up custom SMTP to edit templates. Emails will be sent using the default templates."* An earlier revision of this row claimed the opposite, taken from the provider's SMTP documentation, which lists template setup as a supported use of the default service; **the product gates what the documentation permits, and the dashboard is what is true**. So `supabase/templates/magic-link.html` cannot be installed at all without custom SMTP. **A paid plan does not fix any of it**; only custom SMTP does (`CONSTITUTION.md` open decision 6). Consequence to state plainly: **the owner is a single point of failure for all authenticated access** — nobody else can be given an account on the free tier. Feature 009's approver link is what keeps that from also meaning "a single point of failure for moderation", since co-approvers never receive an email |
@@ -689,6 +690,14 @@ provider's documentation:
   poll made cheaper must still be able to report that a row has gone
   (Feature 008 §2b-i). Feature 011 T4.3 observes this; correct this
   paragraph from what it finds.
+  *Added 2026-12-05 (Feature 014, specced, not built):* the slideshow's
+  poll keeps that ability with a smaller answer. It reads the ids in
+  the slideshow, paged past the row cap (Free-tier limits), fetches
+  full rows only for ids the screen lacks, and applies the result
+  through Feature 011's rotation. A hidden screen does not poll and
+  polls at once on return, and **a poll unanswered for 25 s is
+  abandoned**, because one poll runs at a time and a hung one would
+  otherwise stop every later removal on a signed-out screen.
 - **Broadcast for state that is not stored.** *Added 2026-12-03 (Feature
   012 §4a-§4d; specced, not built).* The TV's "now showing" report is a
   Broadcast message on a private channel. It writes no row, so **there
@@ -725,6 +734,10 @@ and the organizer's laptop is busy running the TV.
   and a decision is accepted only on a photo that has loaded and been on
   screen briefly **each time it is shown** (Feature 010 US-43; P5 and P6
   confirmed 2026-12-01).
+  *Added 2026-12-05 (Feature 015):* "briefly" runs from the moment the
+  photo **appears**, including a photo fetched ahead, whose image has
+  loaded before it is shown. Take "loaded" only from the element on
+  screen, never from a preload.
 - **Nothing moves under a finger.** A list whose tap acts on a photo
   marks an acted-on item in place rather than removing it, until the
   person refreshes (Feature 010 US-46; P10 confirmed 2026-12-01). That
@@ -744,6 +757,13 @@ and the organizer's laptop is busy running the TV.
   - **A grid that refills itself** does so only when it is empty, so
     nothing already shown moves. The new cards ignore decisions for
     400 ms.
+  - *Added 2026-12-05 (Feature 013, specced, not built), for the desktop
+    grids:* **a card that slides** because another left its grid, for
+    any reason including the person's own decision, ignores clicks on
+    its buttons and selection box for 400 ms; the time is taken in a
+    layout effect, so no click can see the new layout first. **A
+    selection never moves the grid**: the selection control and the
+    bulk actions share one fixed-height row above it.
 - Keyboard hints only at `lg` with a fine pointer.
 - **Hide on a plain wrapper, never on a component class.** `.chip`,
   `.select-chip`, `.btn` and `.section-label` are unlayered CSS that set
@@ -751,6 +771,30 @@ and the organizer's laptop is busy running the TV.
   same element. Put `hidden` / `lg:block` / `max-lg:hidden` on a plain
   `div` around them. Hide the inactive width's heading with
   `display: none`, not `sr-only`, so a screen reader hears one heading.
+
+## Bulk actions on photos nobody has looked at
+
+*Added 2026-12-05 (Feature 013 §4a, P1, to be confirmed by the
+organizer). Binding on every later feature that acts on many photos at
+once, bulk download's selection included.*
+
+- **An action over photos nobody has looked at may only take photos
+  off the screen**: Remove from slideshow, Reject, Delete. It never
+  approves, restores or adds to the slideshow. Putting a photo in front
+  of the room needs a person to have seen it (`CONSTITUTION.md`
+  principle 1).
+- **Why "add" is included:** the data cannot tell a photo curated off
+  the TV from one pulled off it because it should not be there. Both
+  are approved and out of the slideshow, so "put all of Friday back"
+  would put back the pulled ones too.
+- **"Seen" means its image loaded on the person's screen.** "Select
+  all shown" selects only those; "select all matching" covers photos
+  never loaded, so it gets only the actions above.
+- **Such an action names its event first** (`event_id`) and carries the
+  expected status in its filter, like every other decision (Access
+  control rule 2; Feature 009 §6). The owner holds two events at once
+  for the course, and RLS alone would let an unfiltered write reach
+  both.
 
 ## Automated checks
 
@@ -786,3 +830,15 @@ reach further without breaking that rule.
   live project** (Feature 012 T9.4), because no local check can see the
   provider's enforcement. That check uses a one-off script run by hand,
   never by a command in this table.
+
+*Added 2026-12-05 (Features 013-015; specced, not built).* The fake
+gets closer to the provider in two ways, and records one more thing:
+- **The row cap.** Every `photos` read returns at most 1,000 rows, its
+  count unaffected, as the provider does by default (Free-tier limits).
+  An existing row that fails under it was relying on more than
+  production returns.
+- **The event lock.** A `photos` update with neither an `id` filter
+  nor an `event_id` filter is answered 400, as an `events` update
+  without an `id` already is.
+- **Image requests are logged** as they arrive, so a row can say which
+  photos were fetched ahead.

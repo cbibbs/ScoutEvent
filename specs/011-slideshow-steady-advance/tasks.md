@@ -234,6 +234,10 @@ changes before T1.1.
 - **Feature 008 K5** (bounded refresh) inherits design §5c: a
   signed-out screen must still learn of removals. Recorded in Feature
   008 §2b-i.
+  *Specced 2026-12-05 as Feature 014.* It adds a `membership` action to
+  `rotation.ts` after this feature merges (design §8a, amended). Nothing
+  here changes for it. If this feature lands on a branch before
+  Feature 014, Feature 014's Phase 2 builds on it.
 - **Feature 008 W3** (where a screen starts) may choose the starting
   photo by the clock, but must advance by identity. Recorded in Feature
   008 §7.
