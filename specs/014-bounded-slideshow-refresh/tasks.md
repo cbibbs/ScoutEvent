@@ -80,6 +80,9 @@ Can be done before Feature 011 merges.
       every request).
       **Verify:** the cases pass, including 1,050 members under caps of
       1,000 and 300.
+      **Done** with T1.2, in `8eeac6f`. The tests and code share that
+      commit. The cold review re-ran the page-length mutation, and 4
+      cases fail.
 
 ## Phase 2 — The rotation's `membership` action, test-first (US-67, US-70; design §2d, §10a)
 
@@ -204,12 +207,55 @@ After Feature 011's T2.2 is merged.
       failed. `npm run test:layout`, all five projects: 845 passed, 310 skipped, 0 failed (the 10
       ✘ lines are `guard.spec.ts`'s expected-failure rows). Seen in a browser only through the
       layout harness (headless Chrome against the fake); nothing was run against the live project.
-- [ ] T5.2 **Cold review** by the `reviewer` agent of the diff against
+- [x] T5.2 **Cold review** by the `reviewer` agent of the diff against
       US-67 to US-70 and design §2-§8, briefed with the spec and the
       diff, **not** the implementer's account (`CLAUDE.md`). Ask it to
       re-run the red rows against Feature 011's merged code. Record
       each round here.
+      **Round 1, 2026-12-05 (`7b72122..2ae2318`): Go.**
+      - No way found to show a removed photo beyond the spec's bound,
+        lose photos past 1,000, stop refreshing, double-dispatch, or
+        stick, blank or loop.
+      - Nine mutations were re-run and caught, and T3.1's rows fail 20
+        of 20 against Feature 011's code.
+      - Counts match T5.1: `npm test` 490; `test:db` 115;
+        `test:layout` 845 passed, 310 skipped.
+      - Findings 1-5 are fixed before merging, as T5.2a.
+      - Finding 6's records: T1.3 gained its Done line. `PROJECT.md`'s
+        "specced, not built" notes are corrected at T5.3. Feature 011
+        §8b gains a superseded note.
+- [ ] T5.2a **Fixes from the cold review, before merging** (planner
+      role; design §2d's and §5's new boxes). Test-first, each seen red
+      against the current code.
+      1. **A row that sees an abandoned refresh dispatch nothing.**
+         Deleting `if (signal.aborted) return;` currently leaves all 27
+         slideshow rows green. Suggested row: the photos read answers
+         with a removal while the events or count read is held past
+         25 s. The removed photo is still showing at 56-59 s, and gone
+         after the 60 s refresh. It must go red with that line deleted.
+      2. **At most 2 by-id chunks (100 ids) per refresh, in parallel.**
+         - Unit: `missingIds` / `fetchSlideshowRows` read at most 2
+           chunks; 300 missing gives 2 requests, not 6.
+         - Row: 300 approved while hidden, return. The first refresh
+           makes the ids read plus 2 by-id reads. Removals apply at
+           once. The rest join over the next refreshes.
+      3. **Going out of view abandons the refresh in flight** (§5's box).
+         Row: hide mid-refresh, with the read held. Return, and a fresh
+         refresh starts at once and applies a removal made while hidden.
+      4. **§2b's stop rule to the letter** (§2d's box): a non-finite
+         count, an empty page short of the count, and a non-advancing
+         last id each fail the read; the walk has a bounded page count.
+         Unit cases, one per rule.
+      5. **The `membership` ≡ `refreshed`-of-snapshot equivalence on
+         every `refreshed` case** (§10a). Make it table-driven over the
+         existing `refreshed` cases, including the 300-photo bulk case,
+         remove-then-put-back during a refresh, and two
+         `refreshStarted`s before one answer. Test-only.
+      Then re-run T5.1 in full and update its counts.
 - [ ] T5.3 **Deploy.** Push to `main`; confirm a Production deployment
+      *At deploy (added 2026-12-05):* correct `PROJECT.md`'s notes calling
+      this feature "specced, not built": the Realtime/poll paragraph, the
+      egress row, and the rows-per-response row.
       reached a terminal state and the live site serves it (`PROJECT.md`,
       deploy order). No migration. Record the live commit. Target:
       **2027-01-15**.

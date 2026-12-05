@@ -171,6 +171,29 @@ anywhere we found. The status filters matter: an id that left between
 the two reads is not returned, so it is not added. A refresh normally
 finds none to five new photos.
 
+> **Amended 2026-12-05, from the cold review (planner role; T5.2a).**
+> - **At most 100 new ids' details per refresh: 2 chunks of 50, read
+>   in parallel.**
+>   - Reading every missing chunk one after another could exceed 25 s.
+>     Take a phone hidden while 300 photos are approved, coming back on
+>     congested wifi at about 4 s a request: 1 + 6 sequential reads,
+>     about 28 s. Under §5's strict runner, every refresh would then be
+>     abandoned, including the removals its ids read had found, and that
+>     phone would never learn of them.
+>   - Now a refresh costs the ids read plus one parallel round. Ids
+>     beyond the first 100 missing join at later refreshes, which US-67
+>     already allows ("may join at a later refresh").
+>   - Removals always apply in full.
+> - **§2b's stop rule, to the letter:**
+>   - a count that is not a finite number fails the read (`NaN` from
+>     `Content-Range: …/*`);
+>   - an empty page while fewer ids than the count have been read
+>     fails the read;
+>   - a page whose last id does not advance past the previous page's
+>     fails the read;
+>   - the walk, the page load's included, never runs more than
+>     `ceil(count / pageSize) + 1` pages.
+
 ### 2d. A `membership` action in the rotation (amends Feature 011 §8a)
 
 ```ts
@@ -233,6 +256,15 @@ everything (§2a step 3).
 - **The TV** is full screen in the room and in view. A TV whose tab is
   hidden is not being watched, so skipping its refreshes changes
   nothing anyone sees.
+
+> **Amended 2026-12-05, from the cold review (T5.2a): going out of view
+> abandons the refresh in flight.** A phone locked mid-refresh would
+> otherwise have its return's refresh swallowed by the guard. The refresh
+> in flight would then land with membership from before the lock, or be
+> abandoned, so a photo removed while the phone was locked could stay up
+> to 30 s after unlock. On `hidden`, abort the refresh in flight, through
+> the runner, so the guard is released. The refresh on return then reads
+> current membership. The runner is not disposed.
 
 ## 5. Abandoning a refresh that never answers (US-69) — P4
 

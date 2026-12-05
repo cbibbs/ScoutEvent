@@ -561,7 +561,10 @@ and the QR are untouched.
   unchanged (`dispatch` is stable).
 - The refresh: a ref records that one is in flight; the interval
   callback returns at once if so, otherwise sets it, dispatches
-  `refreshStarted`, and clears it in a `finally` after the answer. A
+  `refreshStarted`, and clears it in a `finally` after the answer. *(Superseded by Feature 014's
+  `refreshRunner.ts` (its §5, "Settled 2026-12-05 at the build"): one
+  refresh at a time, released by the answer or by the 25 s abandon,
+  and an aborted refresh dispatches nothing.)* A
   photos answer with data dispatches `refreshed`. The event and count
   halves are unchanged.
 - The auto-advance interval dispatches `advance` where it called
