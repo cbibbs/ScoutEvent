@@ -220,9 +220,15 @@ T2.2-T2.5 are free-branch tasks, conditional on Q2.
         whatever quality setting each had. S1's uploads replace this
         figure (design §3a).
 
+      **After cleanup, 2026-12-05, organizer:** the 15 orphans were
+      deleted in the dashboard (Storage → photos) and the query re-run.
+      - **B = 13,302,702 bytes (13 MB), 70 files.**
+      - **Orphans: 0.**
+      - Originals: 0.
+      - s is unchanged: 186 kB mean, 126 kB median, 412 kB p90, over 70
+        files.
+
       **Still to do:**
-      - **After cleanup:** delete the 15 orphans in the dashboard
-        (README), re-run the query, and record B again.
       - **Then the planner** replaces the 0.4 MB placeholder in design
         §2b with s and re-derives §2 and §3's tables.
       - **K0's budget** is min(150 MB, 700 MB − B). B is about 13 MB

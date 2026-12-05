@@ -194,6 +194,10 @@ overturns one, change the spec before the code:
       order by 1;
       ```
 
+      **Dashboard read, 2026-12-05, organizer:** Realtime → Settings →
+      **"Allow public access to channels" is on**, as §4b item 4
+      expects. It stays on. The query above is still to run.
+
       What each answer means:
       - **Row 4 shows a policy:** record it. The new policies must not
         widen it, so tell the planner before T6.3.
