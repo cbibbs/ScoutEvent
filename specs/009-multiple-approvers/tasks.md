@@ -775,6 +775,71 @@ reviews, and their presence live is confirmed. Rounds so far:
       specified. Item 8: the never-failing `/dashboard` filter was dropped
       for the `page.url()` check beside it. Item 9: counts corrected to 11
       (panel) and 13 (access).
+      **Cold review, Phases 3-5 and T6.6.**
+      - **Round 1, 2026-12-05 (`c80c1a5..f1b25d3`): Go.** One medium
+        finding (the session-read error) and seven low ones, fixed above
+        before merging.
+      - **Round 2 (`119ddb5..46766cb`): Go.** The reviewer re-ran its
+        probe against real supabase-js 2.116: the account session
+        survives every press, with no sign-up and no claim. It also
+        drove the real server pages and the proxy against a local fake
+        auth server:
+        - `/approve` with no session renders;
+        - an expired token is refreshed once, with the cookie set;
+        - `/dashboard/new` sends an anonymous session to `/dashboard`
+          and keeps the form for accounts, failing open to the form on
+          an auth error.
+      - Counts at `46766cb`: lint clean; build with no `/fixtures` route;
+        `npm test` 429; `test:db` 115; `test:layout` 825 passed, 280
+        skipped. The reviewer's run had one flaky failure; see T3.7.
+      - **Live 2026-12-05 as `46766cb`.** `main` was fast-forwarded from
+        `3b7c43c`, and the Production deployment reached `success`. In
+        production:
+        - an invalid token shows "This link is no longer valid / Ask the
+          organizer for a current one.", with `referrer: no-referrer`
+          and `robots: noindex, nofollow` in `<head>`;
+        - `/fixtures/approve` is a 404.
+
+        No migration was involved.
+- [ ] T3.7 **Residuals from round 2** (none blocks; carry them in the
+      next push that touches these files).
+      1. **A flaky row.** `approver-panel.spec.ts:49-51` reads
+         `net.requests` straight after `click()`, before the rotate
+         request has arrived. It fails about once in twenty runs. Wait
+         with `expect.poll`, or after the new link is visible.
+      2. **A row that depends on timing.** `approve.spec.ts:213-216`
+         checks requests before the press has finished. Wait for the
+         button to disappear first.
+      3. **The no-session press on a full link says nothing.** The
+         button only vanishes. Show "This browser doesn't hold a place
+         on this link." as `role="alert"`, so someone who expected to
+         hold a place (a new phone, cleared data) knows why. Row.
+- [ ] T3.8 **The organizer's live pass for Phases 3-5** (about 10
+      minutes; the review's list). This closes T3.3a, T3.5, T5.2, T5.3's
+      live look and T5.4:
+      1. **As the owner,** open the event's reviewer link. It should say
+         "This is your event", with Manage. The places count is
+         unchanged, and `/dashboard` still lists your events. Repeat once
+         after more than an hour idle.
+      2. **As a different organizer account** (if one is available), the
+         same link should show the private-window explanation. Nothing
+         changes, and that account stays signed in.
+      3. **A phone in a private window claims a place.** It lands on the
+         event's manage page, not `/login`. Reloading `/dashboard` shows
+         "Events shared with you".
+      4. **On that phone:**
+         - review and "pull from TV" work;
+         - there is no Stop/Resume, Settings, reviewer panel or Delete,
+           and the upload row is read-only;
+         - `/dashboard/new` lands on `/dashboard`;
+         - another event's address gives the same 404 as a made-up
+           one.
+      5. **The owner taps Replace link.** The phone's next navigation is
+         a 404.
+      6. *(Optional, T5.4)* From the phone's console, an `events`
+         update, a `photos` delete and a storage remove each change
+         nothing. The owner deleting the same junk photo works.
+
 
 ## Phase 4 — The owner's approver panel
 
