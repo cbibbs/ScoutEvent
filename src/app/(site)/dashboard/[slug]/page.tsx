@@ -7,6 +7,7 @@ import {
   SLIDESHOW_PAGE_SIZE,
   SLIDESHOW_RECENT_COUNT,
 } from "@/components/manage/constants";
+import { roleForEvent } from "@/lib/approver/access";
 import { loadPanelState } from "@/lib/approver/panel";
 import { resolveOrigin } from "@/lib/requestOrigin";
 import { countPendingAll, fetchPendingPage } from "@/lib/review/keyset";
@@ -31,9 +32,12 @@ export default async function ManageEventPage({
     .eq("slug", slug)
     .maybeSingle<Event>();
 
-  // Only the owning organizer may manage an event (requirements.md US-6);
-  // events are otherwise publicly readable for the guest/slideshow pages.
-  if (!event || !user || event.organizer_id !== user.id) {
+  // The owner, or someone holding a place on the event's reviewer link.
+  // Anything else is the same answer as for an event that does not exist
+  // (Feature 009 US-35); events are otherwise publicly readable for the
+  // guest/slideshow pages. The approver check fails false on any error.
+  const role = event ? await roleForEvent(supabase, event, user) : null;
+  if (!event || !role) {
     notFound();
   }
 
@@ -44,7 +48,7 @@ export default async function ManageEventPage({
   // The owner's reviewer-link panel. A missing migration or a failed read
   // comes back as a state to render, never a throw: this page carries Stop
   // uploads (design §12).
-  const approverPanel = await loadPanelState(supabase, event.id);
+  const approverPanel = role === "owner" ? await loadPanelState(supabase, event.id) : undefined;
 
   const [needsReviewPage, needsReviewCount, slideshowRes, libraryRes, totalRes, tvRecentRes] = await Promise.all([
     // Same (created_at, id) order as "Load more", so rows sharing a
@@ -90,6 +94,7 @@ export default async function ManageEventPage({
       needsReviewCountKnown={needsReviewCount !== null}
       tvRecentOk={tvRecentRes.ok}
       approverPanel={approverPanel}
+      role={role}
     />
   );
 }

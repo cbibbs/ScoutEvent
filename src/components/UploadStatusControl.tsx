@@ -36,6 +36,7 @@ export function UploadStatusControl({
   initialPhotoLimit,
   initialPhotoCount,
   className = "",
+  readOnly = false,
 }: {
   eventId: string;
   initialUploadStartsAt: string | null;
@@ -45,6 +46,12 @@ export function UploadStatusControl({
   initialPhotoCount: number;
   /** Extra classes for the card, e.g. its place in the phone order. */
   className?: string;
+  /**
+   * A co-approver sees the state and the count but cannot change them: Stop
+   * and Resume are the owner's alone (Feature 009 US-34). The control is
+   * omitted, not disabled.
+   */
+  readOnly?: boolean;
 }) {
   const [supabase] = useState(() => createClient());
   const [uploadStartsAt, setUploadStartsAt] = useState(initialUploadStartsAt);
@@ -170,7 +177,9 @@ export function UploadStatusControl({
             // Rejecting doesn't free capacity — the cap counts rows of
             // every status — so "raise the limit" alone steers away from
             // the remedy that costs nothing (design.md §7).
-            " — event is full. Delete photos to free capacity, or raise the limit in Settings."}
+            (readOnly
+              ? " — event is full. Tell the owner."
+              : " — event is full. Delete photos to free capacity, or raise the limit in Settings.")}
         </p>
         {error && <p className="mt-1 text-sm text-danger">{error}</p>}
       </div>
@@ -178,14 +187,16 @@ export function UploadStatusControl({
       {/* Renders regardless of window state (design.md §5) — an organizer
           setting up before the window opens still needs to be able to
           pre-emptively pause, and paused always wins over the schedule. */}
-      <button
-        type="button"
-        onClick={togglePaused}
-        disabled={pending}
-        className={`${paused ? "btn btn-secondary" : "btn btn-accent"} max-lg:min-h-11`}
-      >
-        {paused ? "Resume uploads" : "Stop uploads"}
-      </button>
+      {!readOnly && (
+        <button
+          type="button"
+          onClick={togglePaused}
+          disabled={pending}
+          className={`${paused ? "btn btn-secondary" : "btn btn-accent"} max-lg:min-h-11`}
+        >
+          {paused ? "Resume uploads" : "Stop uploads"}
+        </button>
+      )}
     </section>
   );
 }

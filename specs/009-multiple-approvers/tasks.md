@@ -748,13 +748,22 @@ reviews, and their presence live is confirmed. Rounds so far:
       migration, which needs a project this work may not reach.
 ## Phase 5 — What a co-approver sees
 
-- [ ] T5.1 `/dashboard`: **one list, chosen by session type** — an
+- [x] T5.1 `/dashboard`: **one list, chosen by session type** — an
       account session lists the events it owns (today's query,
       unchanged); an anonymous approver session lists only the events
       it holds places on. Do not run both and merge. A failed
       membership query degrades to an empty shared list and must never
       suppress or alter the owned list. Design §5, §5a, §12 (US-35).
-- [ ] T5.1a The site header (`src/components/Header.tsx`) must not
+      **Done 2026-12-05.** `src/components/DashboardView.tsx` plus the page:
+      `isApproverSession(user)` picks one query, never both; the account
+      branch is today's query unchanged; `sharedEvents` (`src/lib/approver/access.ts`)
+      reads the session's own membership rows, then those events, and any
+      failure is an empty list. An approver sees "Events shared with you" and
+      no "New event" (the database would refuse the insert anyway). Unit
+      `access.test.ts` (14 cases) was **red** (module absent). Rows
+      `approver-views.spec.ts`, dashboard fixture: owner, approver, both
+      empties. **Red first:** all failed against a stub view.
+- [x] T5.1a The site header (`src/components/Header.tsx`) must not
       offer "Organizer sign in" to an approver session, and signing out
       must read as leaving review. A co-approver who signs in with an
       email in the same browser **loses their place and cannot
@@ -767,10 +776,26 @@ reviews, and their presence live is confirmed. Rounds so far:
       reviewer link and a free place. The review screen has no site
       header at all (Feature 010 §3a), so the trapdoor is already absent
       from the screen co-approvers use most.
+      **Done 2026-12-05.** The header's "Organizer sign in" was already not
+      shown to a signed-in (anonymous) session; what changed is that an
+      approver session's button reads "Leave review" and its confirmation says
+      "Leave review? You'll give up your place. Getting back in needs the
+      reviewer link and a free place." Rows: no "Sign out", no "Organizer sign
+      in", the confirmation text exactly, declining sends no auth request,
+      accepting posts the logout, 44 x 44 on phones, the owner's header and
+      warning unchanged. **Red first:** 4 of 5 failed (the owner row passed, as
+      it should).
 - [ ] T5.2 Manage and review page guards become owner-or-approver, with
       the approver check failing *false* on error so the owner path is
       untouched when the migration is absent. A visitor who is neither
       gets `notFound()`, the same response as a missing event (US-35).
+      **Code done 2026-12-05; not ticked.** Both pages now call `roleForEvent`
+      (owner decided from the event row alone, so the owner path never reads
+      the membership table; approver check fails false on error; neither is
+      `notFound()`). The unit cases cover each branch and direction of
+      failure (`access.test.ts`). The server pages themselves are not
+      renderable in the fixture harness, so the `notFound()` for a stranger is
+      left for the live pass (and for T5.4).
 - [ ] T5.3 Role-aware rendering per design §5's table: settings form,
       Stop/Resume, **every delete control** (per-card Delete, "Delete
       selected" in the Library bulk toolbar, delete event) and the
@@ -797,6 +822,21 @@ reviews, and their presence live is confirmed. Rounds so far:
       its Phase B exists. "Select all shown" stays for both roles. The
       approver scenario gains a row: no "Select all matching" offer
       after "Select all shown" on a full Library page.
+      **Core done 2026-12-05; not ticked, because two amendment rows wait on
+      code that does not exist yet.** `ManageEventView` takes `role`;
+      for a co-approver it omits (not disables) Stop/Resume, Settings, the
+      reviewer-link panel, the per-card Delete and the bulk "Delete"
+      (`PhotoManager` takes `canDelete`); the upload row and count stay,
+      read-only, in position, and at the limit say "Tell the owner." instead of
+      pointing at Delete and Settings. Rows (`approver-views.spec.ts`, phone-390
+      and desktop-1280; the full run covers all five): the omissions with the
+      owner as contrast, read-only row, full-event wording, Share present and
+      collapsed on a phone, phone order with no gap, no sideways scroll, no
+      Delete in the Library cards or bulk bar. **Breakage seen:** passing
+      `canDelete={true}` and `readOnly={false}` failed three rows; restored.
+      **Waiting:** Feature 012's "On the TV now" row (Merge B) and Feature
+      013's "Select all matching" are not built, so their approver rows
+      cannot be written.
 - [ ] T5.4 Confirm the refusals are real, not cosmetic: as a
       co-approver, attempt from the browser console an `events` update,
       an approver-link read, a `photos` **delete**, and a
@@ -815,7 +855,8 @@ reviews, and their presence live is confirmed. Rounds so far:
       succeed, the co-approver's must not. A run before the migration
       must not be recorded as a pass. See design §4 row 9 and
       `PROJECT.md` Access control rule 4.
-
+      **Not done: live only** (a console session as a real co-approver
+      against the real project, which this work may not reach).
 ## Phase 6 — Verification
 
 - [ ] T6.1 **Negative RLS pass.** As a co-approver on event A: can read

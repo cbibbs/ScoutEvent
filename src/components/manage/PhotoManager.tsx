@@ -76,7 +76,13 @@ export function PhotoManager({
   tvRecent,
   tvRecentOk = true,
   needsReviewCountKnown = true,
+  canDelete = true,
 }: {
+  /**
+   * Deleting is the owner's alone (Feature 009 §0a). False omits every delete
+   * control. The database refuses a co-approver's delete whatever this says.
+   */
+  canDelete?: boolean;
   eventId: string;
   eventSlug: string;
   needsReview: SectionState;
@@ -1287,15 +1293,17 @@ export function PhotoManager({
                   >
                     Add to slideshow
                   </button>
-                  <button
-                    className="btn btn-sm bg-danger text-white"
-                    disabled={[...librarySelected].some((id) => busyIds.has(id))}
-                    onClick={() => bulkDelete(librarySelected, library.items)}
-                  >
-                    {[...librarySelected].some((id) => busyIds.has(id))
-                      ? "Deleting…"
-                      : "Delete"}
-                  </button>
+                  {canDelete && (
+                    <button
+                      className="btn btn-sm bg-danger text-white"
+                      disabled={[...librarySelected].some((id) => busyIds.has(id))}
+                      onClick={() => bulkDelete(librarySelected, library.items)}
+                    >
+                      {[...librarySelected].some((id) => busyIds.has(id))
+                        ? "Deleting…"
+                        : "Delete"}
+                    </button>
+                  )}
                   <button
                     className="btn btn-ghost btn-sm text-white/60"
                     onClick={() => setLibrarySelected(new Set())}
@@ -1367,13 +1375,15 @@ export function PhotoManager({
                             >
                               Reject
                             </button>
-                            <button
-                              disabled={busyIds.has(photo.id)}
-                              onClick={() => deleteOne(photo)}
-                              className="btn btn-danger-outline btn-sm flex-1"
-                            >
-                              Delete
-                            </button>
+                            {canDelete && (
+                              <button
+                                disabled={busyIds.has(photo.id)}
+                                onClick={() => deleteOne(photo)}
+                                className="btn btn-danger-outline btn-sm flex-1"
+                              >
+                                Delete
+                              </button>
+                            )}
                           </div>
                         </>
                       ) : (
@@ -1385,13 +1395,15 @@ export function PhotoManager({
                           >
                             Restore
                           </button>
-                          <button
-                            disabled={busyIds.has(photo.id)}
-                            onClick={() => deleteOne(photo)}
-                            className="btn btn-danger-outline btn-sm w-full"
-                          >
-                            Delete
-                          </button>
+                          {canDelete && (
+                            <button
+                              disabled={busyIds.has(photo.id)}
+                              onClick={() => deleteOne(photo)}
+                              className="btn btn-danger-outline btn-sm w-full"
+                            >
+                              Delete
+                            </button>
+                          )}
                         </>
                       )}
                     </div>

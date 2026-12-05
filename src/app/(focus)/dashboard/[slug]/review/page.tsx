@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { roleForEvent } from "@/lib/approver/access";
 import { ReviewQueue } from "@/components/manage/ReviewQueue";
 import {
   countPendingThrough,
@@ -27,7 +28,9 @@ export default async function ReviewOneAtATimePage({
     .eq("slug", slug)
     .maybeSingle<Event>();
 
-  if (!event || !user || event.organizer_id !== user.id) {
+  // Owner or approver; anyone else gets the answer for a missing event
+  // (Feature 009 US-35). The approver check fails false on any error.
+  if (!event || !(await roleForEvent(supabase, event, user))) {
     notFound();
   }
 

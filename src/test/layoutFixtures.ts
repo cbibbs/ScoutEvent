@@ -413,3 +413,32 @@ export function panelScenario(name: string): PanelState {
       throw new Error(`Unknown panel scenario: ${name}`);
   }
 }
+
+// ---------------------------------------------------------------------------
+// The dashboard's list, by session type (Feature 009 T5.1).
+
+export type DashboardScenario = { events: Event[]; approver: boolean };
+
+export function dashboardScenario(name: string): DashboardScenario {
+  const events = [
+    fixtureEvent(),
+    fixtureEvent({
+      id: "00000000-0000-4000-8000-0000000000e2",
+      name: "Troop Camporee",
+      slug: "troop-camporee",
+      event_date: null,
+    }),
+  ];
+  switch (name) {
+    case "owner":
+      return { events, approver: false };
+    case "owner-empty":
+      return { events: [], approver: false };
+    case "approver":
+      return { events: [events[0]], approver: true };
+    case "approver-empty":
+      return { events: [], approver: true };
+    default:
+      throw new Error(`Unknown dashboard scenario: ${name}`);
+  }
+}

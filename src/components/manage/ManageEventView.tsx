@@ -77,6 +77,7 @@ export function ManageEventView({
         initialUploadsPaused={event.uploads_paused}
         initialPhotoLimit={event.photo_limit}
         initialPhotoCount={totalPhotoCount}
+        readOnly={role !== "owner"}
       />
 
       <div
@@ -86,15 +87,18 @@ export function ManageEventView({
           <ShareLinks slug={event.slug} origin={origin} />
         </PhoneDisclosure>
         {/* The reviewer-link panel: owner only, collapsed below lg (design §4f). */}
-        <ApproverPanel eventId={event.id} origin={origin} initial={approverPanel} />
+        {role === "owner" && (
+          <ApproverPanel eventId={event.id} origin={origin} initial={approverPanel} />
+        )}
         {/* The form renders its own PhoneDisclosure so the header can show
             "Unsaved" from the form's state (T5.6). */}
-        <EventSettingsForm event={event} />
+        {role === "owner" && <EventSettingsForm event={event} />}
       </div>
 
       <PhotoManager
         eventId={event.id}
         eventSlug={event.slug}
+        canDelete={role === "owner"}
         needsReview={needsReview}
         slideshow={slideshow}
         library={library}
