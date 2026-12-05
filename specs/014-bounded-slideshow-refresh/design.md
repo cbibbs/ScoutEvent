@@ -192,7 +192,11 @@ finds none to five new photos.
 >   - a page whose last id does not advance past the previous page's
 >     fails the read;
 >   - the walk, the page load's included, never runs more than
->     `ceil(count / pageSize) + 1` pages.
+>     `ceil(count / pageSize) + 1` pages, where `pageSize` is **the
+>     length the first page actually came back at**, not the requested
+>     1,000. *(Settled at the build.)* With a service cap of 300, the
+>     nominal size would allow 3 pages for 1,050 members, where §10a
+>     needs 4.
 
 ### 2d. A `membership` action in the rotation (amends Feature 011 §8a)
 
@@ -334,7 +338,7 @@ The event page's reads are not on this path and are left as they are.
 | The cap lowered to 500 | Three reads; nothing lost |
 | A page's count missing | The refresh fails; nothing changes |
 | The rows read fails | Removals apply; the new photos join at a later refresh |
-| 120 new photos at once | Rows read 50, 50 and 20 ids at a time |
+| 120 new photos at once | Rows read 50 and 50 ids, in parallel, at the first refresh; the other 20 at the next (§2d's box, T5.2a) |
 | The screen holds nothing | Every member's full row, paged; `refreshed` (P5) |
 | Hidden | No requests; on return, a refresh at once |
 | A refresh unanswered for 25 s | Abandoned; the next one starts on time |
@@ -463,7 +467,7 @@ On the slideshow fixture, desktop-1280 and phone-390, time driven by
 | The photo on screen taken out of the fake's rows: the next refresh cuts to its successor | US-67 |
 | **1,050 photos, the one on screen sorting after the 1,000th by id:** after a refresh it is still on screen; two ids reads, the second with `id=gt.` | US-68 (P2) |
 | The rows read failing: a removal in the same refresh still cuts; the new photo comes up after the next | US-67 |
-| 120 photos added at once: rows read 50, 50, 20 ids at a time | US-67 |
+| 120 photos added at once: rows read 50 and 50 at the first refresh, 20 at the next (amended 2026-12-05, T5.2a) | US-67 |
 | Hidden for 90 s: no photos, events or count request; visible: a refresh at once | US-69 (P3) |
 | A photo removed while hidden and on screen at return: cut within that refresh | US-69 |
 | A refresh held for 26 s is abandoned, and the one at 30 s is sent and applied | US-69 (P4) |
