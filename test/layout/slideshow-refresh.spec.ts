@@ -158,15 +158,92 @@ test("the rows read failing: a removal in the same refresh still cuts, and the n
   expect(seen, "photo 70 came up after the next refresh").toBe(true);
 });
 
-test("120 photos added at once: their rows are read 50, 50 and 20 ids at a time", async ({ page, net }) => {
+// Amended 2026-12-05 (T5.2a item 2): at most two chunks of 50 a refresh, in parallel; the rest
+// join at later refreshes. This replaces "rows read 50, 50 and 20 at once".
+test("120 photos added at once: the first refresh reads 50 and 50 ids, and the other 20 follow at the next refresh", async ({
+  page,
+  net,
+}) => {
   await open(page, net);
   const added = Array.from({ length: 120 }, (_, i) => tvPhoto(100 + i));
   net.scenario.db = [...net.scenario.db, ...added];
-  await page.clock.runFor(sec(31));
+  await page.clock.runFor(sec(31)); // the refresh at 30
   await refreshLanded(page, net, 1);
+  await expect.poll(() => rowsByIdReads(net).length).toBe(2);
+  expect(rowsByIdReads(net).map((r) => idsNamed(r).length)).toEqual([50, 50]);
+  await page.clock.runFor(sec(30)); // the refresh at 60
+  await refreshLanded(page, net, 2);
   await expect.poll(() => rowsByIdReads(net).length).toBe(3);
   expect(rowsByIdReads(net).map((r) => idsNamed(r).length)).toEqual([50, 50, 20]);
   expect(new Set(rowsByIdReads(net).flatMap(idsNamed))).toEqual(new Set(added.map((p) => p.id)));
+});
+
+test("300 approved while hidden, then back: the ids and two by-id reads, the removal at once, the rest over the next refreshes", async ({
+  page,
+  net,
+}) => {
+  await open(page, net);
+  await setVisibility(page, "hidden");
+  await page.clock.runFor(sec(5)); // t = 5: photo 20 is up
+  await expectShowing(page, 20);
+  const added = Array.from({ length: 300 }, (_, i) => tvPhoto(100 + i));
+  net.scenario.db = [...net.scenario.db.filter((p) => p.id !== tvPhoto(20).id), ...added];
+  await setVisibility(page, "visible");
+  await refreshLanded(page, net, 1);
+  await expect.poll(() => rowsByIdReads(net).length).toBe(2);
+  await page.waitForTimeout(300);
+  expect(idReads(net)).toHaveLength(1);
+  expect(rowsByIdReads(net).map((r) => idsNamed(r).length)).toEqual([50, 50]);
+  await expectShowing(page, 30); // the removal applied at once, whatever was left to fetch
+  await page.clock.runFor(sec(30)); // t = 35: the refresh at 30
+  await refreshLanded(page, net, 2);
+  await expect.poll(() => rowsByIdReads(net).length).toBe(4);
+  await page.clock.runFor(sec(30)); // t = 65: the refresh at 60
+  await refreshLanded(page, net, 3);
+  await expect.poll(() => rowsByIdReads(net).length).toBe(6);
+  expect(rowsByIdReads(net).map((r) => idsNamed(r).length)).toEqual([50, 50, 50, 50, 50, 50]);
+  expect(new Set(rowsByIdReads(net).flatMap(idsNamed))).toEqual(new Set(added.map((p) => p.id)));
+});
+
+test("going out of view abandons the refresh in flight: on return a fresh one starts at once and applies a removal made meanwhile", async ({
+  page,
+  net,
+}) => {
+  await open(page, net);
+  net.hangNextPhotoReads(); // the refresh at 30: its photos read is never answered
+  await page.clock.runFor(sec(31));
+  await expect.poll(() => photoReads(net).length).toBe(1);
+  await expectShowing(page, 20);
+  await setVisibility(page, "hidden");
+  net.scenario.db = net.scenario.db.filter((p) => p.id !== tvPhoto(20).id);
+  await setVisibility(page, "visible"); // no time passes
+  await expect.poll(() => photoReads(net).length).toBe(2); // not swallowed by the guard
+  expect(params(photoReads(net)[1]).get("select")).toBe("id");
+  await refreshLanded(page, net, 1);
+  await expectShowing(page, 30);
+});
+
+test("an abandoned refresh applies nothing, even a photos answer that arrived: the photo stays until the next refresh", async ({
+  page,
+  net,
+}) => {
+  await open(page, net);
+  await page.clock.runFor(sec(29));
+  net.scenario.db = net.scenario.db.filter((p) => p.id !== tvPhoto(30).id); // photo 30 is taken off the TV
+  const release = net.holdEventReads(); // the refresh's event read is never answered in time
+  await page.clock.runFor(sec(2)); // t = 31: the refresh at 30; its ids read answers, without photo 30
+  await expect.poll(() => photoReads(net).length).toBe(1);
+  await page.waitForTimeout(300);
+  await page.clock.runFor(sec(26)); // t = 57: abandoned at 55; photo 30 came up at 56
+  await expectShowing(page, 30); // nothing from the abandoned refresh was applied
+  release();
+  await page.clock.runFor(sec(3)); // t = 60: the refresh at 60, answered in full
+  await expect.poll(() => photoReads(net).length).toBe(2);
+  await refreshLanded(page, net, 1);
+  for (let i = 0; i < 7; i++) {
+    await page.clock.runFor(sec(4));
+    await expect(onScreen(page)).not.toHaveAttribute("alt", guest(30));
+  }
 });
 
 test("hidden for 90 s: no photos, events or count request; shown again, a refresh at once", async ({ page, net }) => {

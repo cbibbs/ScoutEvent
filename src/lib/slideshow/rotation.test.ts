@@ -544,35 +544,53 @@ describe("membership (Feature 014 §2d)", () => {
     return out;
   }
 
-  // Every `refreshed` case above, restated as a start and an answer. For each,
-  // `membership` is exactly `refreshed` of its snapshot.
-  const answers: { name: string; start: () => Rotation; answer: Photo[] }[] = [
+  // Every `refreshed` case above, restated as a start, the actions before the answer, and
+  // the answer (T5.2a item 5). For each, `membership` is exactly `refreshed` of its snapshot.
+  const bulk = Array.from({ length: 400 }, (_, i) => ph((i + 1) * 10));
+  const answers: { name: string; start: () => Rotation; pre?: RotationAction[]; answer: Photo[] }[] = [
+    // "refresh and update in place"
     { name: "the same membership in another order", start: () => showing(ten(5), 30), answer: [ph(50), ph(20), ph(40), ph(10), ph(30)] },
     { name: "an identical refresh", start: () => showing(ten(5), 30), answer: ten(5).photos },
+    { name: "a refresh that leaves the current in place takes the row's columns", start: () => showing(ten(2), 10), answer: [ph(10, { uploader_name: "From refresh" }), ph(20)] },
     { name: "duplicate ids", start: () => ten(2), answer: [ph(10), ph(20), ph(20), ph(10)] },
     {
       name: "rows that are not approved or not in the slideshow",
       start: () => showing(ten(2), 10),
       answer: [ph(10), ph(20, { status: "rejected" }), ph(30, { in_slideshow: false }), ph(40, { status: "pending" })],
     },
-    { name: "a refreshed row's own columns", start: () => showing(ten(2), 10), answer: [ph(10, { uploader_name: "From refresh" }), ph(20)] },
+    // "bulk removal": the current and the next 299 leave in one refresh
+    { name: "bulk: the current and the next 299 leaving", start: () => initRotation(bulk), answer: bulk.slice(300) },
+    // "a removed photo never comes back by itself", each as the pre-actions and the answer
+    { name: "removed during the request, listed by the answer", start: () => showing(ten(3), 20), pre: [START, remove(20)], answer: [ph(10), ph(20), ph(30)] },
+    { name: "a photo not on screen removed during the request, listed", start: () => showing(ten(3), 10), pre: [START, remove(30)], answer: [ph(10), ph(20), ph(30)] },
+    { name: "an id that was not present removed during the request, listed", start: () => ten(2), pre: [START, remove(77)], answer: [ph(10), ph(20), ph(77)] },
+    { name: "upserted during the request, not listed", start: () => showing(ten(2), 10), pre: [START, upsert(ph(99))], answer: [ph(10), ph(20)] },
+    {
+      name: "the screen's own upserted row over the answer's older one",
+      start: () => ten(2),
+      pre: [START, upsert(ph(20, { uploader_name: "Live" }))],
+      answer: [ph(10), ph(20, { uploader_name: "Stale" })],
+    },
+    { name: "removed then put back during the request", start: () => showing(ten(3), 10), pre: [START, remove(20), upsert(ph(20))], answer: [ph(10), ph(30)] },
+    { name: "added then removed during the request, listed", start: () => showing(ten(2), 10), pre: [START, upsert(ph(99)), remove(99)], answer: [ph(10), ph(20), ph(99)] },
+    { name: "two refreshStarteds before one answer", start: () => ten(3), pre: [START, remove(30), START], answer: [ph(10), ph(20), ph(30)] },
+    { name: "with nothing pending, a refresh is applied as it is", start: () => ten(3), pre: [remove(30)], answer: [ph(10), ph(20), ph(30)] },
+    { name: "a second answer after the first, no new request", start: () => ten(3), pre: [START, remove(30), refreshed(ph(10), ph(20))], answer: [ph(10), ph(20), ph(30)] },
+    // beyond the existing cases: the answer changes the screen's membership
     { name: "the photo on screen leaving", start: () => showing(ten(3), 20), answer: [ph(10), ph(30)] },
     { name: "a new photo joining", start: () => showing(ten(3), 20), answer: [ph(10), ph(15), ph(20), ph(30)] },
     { name: "an emptied answer", start: () => showing(ten(3), 20), answer: [] },
     { name: "an answer into an empty screen", start: () => initRotation([]), answer: [ph(10), ph(20)] },
   ];
-  for (const { name, start, answer } of answers) {
+  for (const { name, start, pre = [], answer } of answers) {
     it(`equals refreshed of its snapshot: ${name}`, () => {
       const idList = answer.map((p) => p.id);
-      const s = start();
-      expect(rotationReducer(s, membership(idList, answer))).toEqual(
-        rotationReducer(s, refreshed(...snapshotOf(s, idList, answer))),
-      );
-      // With a refresh pending, too.
-      const p = run(s, START, upsert(ph(99)), remove(10));
-      expect(rotationReducer(p, membership(idList, answer))).toEqual(
-        rotationReducer(p, refreshed(...snapshotOf(p, idList, answer))),
-      );
+      // As the case is, and with the same pre-actions on a screen that is also mid-request.
+      for (const before of [run(start(), ...pre), run(start(), START, upsert(ph(99)), remove(10), ...pre)]) {
+        expect(rotationReducer(before, membership(idList, answer))).toEqual(
+          rotationReducer(before, refreshed(...snapshotOf(before, idList, answer))),
+        );
+      }
     });
   }
 

@@ -136,6 +136,7 @@ export class Net {
   private failListsOn = false;
   private failImagesOn = false;
   private failRowsOn = false;
+  private eventGate: Promise<void> | null = null;
   /** Makes the next `events` updates fail with a 500. */
   failEventUpdate = false;
   private localHost: string;
@@ -205,6 +206,16 @@ export class Net {
   /** Answers list reads (see holdListReads) with a server error, after any hold. */
   failListReads(on = true): void {
     this.failListsOn = on;
+  }
+
+  /** Reads of the `events` row are held (not answered) until the returned function is called. */
+  holdEventReads(): () => void {
+    let release!: () => void;
+    this.eventGate = new Promise<void>((res) => (release = res));
+    return () => {
+      release();
+      this.eventGate = null;
+    };
   }
 
   /** Answers reads of photos by id (`id=in.(...)`, the slideshow's details for new photos) with a server error. */
@@ -345,6 +356,7 @@ export class Net {
     }
 
     if (path === "/rest/v1/events" && method === "GET" && this.scenario.event) {
+      if (this.eventGate) await this.eventGate;
       const { page } = evaluate([this.scenario.event as Row], url.searchParams);
       const accept = req.headers()["accept"] ?? "";
       if (accept.includes("vnd.pgrst.object")) {

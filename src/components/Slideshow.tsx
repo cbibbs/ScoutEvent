@@ -287,8 +287,12 @@ export function Slideshow({
     const id = setInterval(() => runner.tick(), POLL_FALLBACK_MS);
     // A phone brought back from the lock screen catches up at once, and the join
     // QR's state with it, instead of showing what it missed until the next tick.
+    // One going out of view abandons the refresh in flight, so the guard cannot
+    // swallow the refresh on return, which then reads current membership (Feature
+    // 014 design §4's box).
     const onVisibility = () => {
       if (document.visibilityState === "visible") runner.tick();
+      else runner.abandon();
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => {

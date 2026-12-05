@@ -224,7 +224,7 @@ After Feature 011's T2.2 is merged.
       - Finding 6's records: T1.3 gained its Done line. `PROJECT.md`'s
         "specced, not built" notes are corrected at T5.3. Feature 011
         §8b gains a superseded note.
-- [ ] T5.2a **Fixes from the cold review, before merging** (planner
+- [x] T5.2a **Fixes from the cold review, before merging** (planner
       role; design §2d's and §5's new boxes). Test-first, each seen red
       against the current code.
       1. **A row that sees an abandoned refresh dispatch nothing.**
@@ -252,6 +252,35 @@ After Feature 011's T2.2 is merged.
          remove-then-put-back during a refresh, and two
          `refreshStarted`s before one answer. Test-only.
       Then re-run T5.1 in full and update its counts.
+      **Done 2026-12-05.** Each seen red against the code before the fix.
+      1. Row "an abandoned refresh applies nothing" (events read held, photos
+         answer a removal of photo 30): green as written, and red with
+         `if (signal.aborted) return;` deleted (photo 30 gone at 56, expected
+         up), on both projects. Needed `Net.holdEventReads()`.
+      2. Units: 300 missing ids made 6 requests (2 expected), and the 120-id case
+         read 50, 50, 20. Rows: the 300-while-hidden row got 6 by-id reads in the
+         first refresh (2 expected), and the 120 row 3. Both rows were seen red by
+         running them with the old `membership.ts`.
+      3. `runner.abandon()` units (3) failed on "not a function"; the row (hang the
+         refresh at 30 s, hide, remove, show) saw 1 photos read, not 2, on both
+         projects, then passes.
+      4. Units, one per rule: non-finite count (NaN, Infinity, a string), an empty
+         page short of the count, a repeated page, and the page bound (a stub that
+         never stops: 3 pages for count 5 at 2 a page). All failed before.
+      5. Table-driven, 20 start/pre/answer entries, each also under a pending
+         request: the 300-photo bulk, remove-then-put-back, two `refreshStarted`s
+         and the §4c cases. All passed at once (test-only, as specified).
+      **Two things the spec left, decided here:** (a) the page bound uses the size the
+      first page actually came back at, because with a service cap of 300 the nominal
+      page of 1,000 would bound 1,050 members to 3 pages, and design §10a requires
+      four; (b) my T3.1 row and `fetchSlideshowRows` case "120 added: 50, 50, 20 in one
+      refresh" contradict item 2 and design §6/§10c's table (not yet amended). I
+      changed both to 50 and 50 in the first refresh and the 20 at the next: no
+      assertion loosened, but the spec's tables should say so.
+      **Counts:** lint clean; build with no `/fixtures` route; `npm test` 510 passed
+      in 28 files; `test:db` 115; `test:layout` all five projects 851 passed, 319
+      skipped, 0 failed (one run showed `approver-panel` desktop-1024 "says what a
+      link does" failed once under load; it passed 3 of 3 alone and in the re-run).
 - [ ] T5.3 **Deploy.** Push to `main`; confirm a Production deployment
       *At deploy (added 2026-12-05):* correct `PROJECT.md`'s notes calling
       this feature "specced, not built": the Realtime/poll paragraph, the

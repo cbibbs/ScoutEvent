@@ -4,6 +4,7 @@ import {
   fetchMembershipIds,
   fetchSlideshowAll,
   fetchSlideshowRows,
+  MAX_ROWS_CHUNKS,
   MEMBERSHIP_PAGE,
   missingIds,
   ROWS_BY_ID_CHUNK,
@@ -136,6 +137,59 @@ describe("fetchMembershipIds (§2b)", () => {
     expect(await fetchMembershipIds(db, EVENT)).toEqual({ ok: false });
   });
 
+  // T5.2a item 4: §2b's stop rule to the letter.
+  it("a count that is not a finite number fails the read (NaN from Content-Range …/*)", async () => {
+    for (const bad of [NaN, Infinity, "5" as unknown as number]) {
+      const { db } = spy(createModelDb(members(5)), (r) => ({ ...r, count: bad }));
+      expect(await fetchMembershipIds(db, EVENT)).toEqual({ ok: false });
+      expect(await fetchSlideshowAll(db, EVENT)).toEqual({ ok: false });
+    }
+  });
+
+  it("an empty page while the count says some are left fails the read", async () => {
+    const { db } = spy(createModelDb(members(700), { rowCap: 300 }), (r, n) =>
+      n === 1 ? { ...r, data: [] } : r,
+    );
+    expect(await fetchMembershipIds(db, EVENT)).toEqual({ ok: false });
+    const all = spy(createModelDb(members(700), { rowCap: 300 }), (r, n) => (n === 1 ? { ...r, data: [] } : r));
+    expect(await fetchSlideshowAll(all.db, EVENT)).toEqual({ ok: false });
+  });
+
+  it("a page whose last id does not advance fails the read", async () => {
+    // Page 2 repeats page 1: its last id is the previous page's, so the walk would loop.
+    for (const fetchIt of [fetchMembershipIds, fetchSlideshowAll] as const) {
+      let first: unknown = null;
+      const { db } = spy(createModelDb(members(700), { rowCap: 300 }), (r, n) => {
+        if (n === 0) first = r.data;
+        return n === 1 ? { ...r, data: first } : r;
+      });
+      expect(await fetchIt(db, EVENT)).toEqual({ ok: false });
+    }
+  });
+
+  it("the walk runs at most ceil(count / page) + 1 pages, however the pages answer", async () => {
+    // Every page: 2 fresh, advancing ids, with a count that never shrinks (a count of 5).
+    for (const fetchIt of [fetchMembershipIds, fetchSlideshowAll] as const) {
+      let calls = 0;
+      let next = 0;
+      const stub = {
+        from() {
+          calls++;
+          // (Past 20 pages the stub ends the walk, so a walk with no bound fails an
+          // assertion instead of running for ever.)
+          const data = calls > 20 ? [] : [{ id: pid(next++) }, { id: pid(next++) }];
+          const b: Record<string, unknown> = {};
+          for (const m of ["select", "eq", "gt", "order", "limit", "abortSignal"]) b[m] = () => b;
+          b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data, error: null, count: calls > 20 ? 0 : 5 }).then(ok);
+          return b;
+        },
+      };
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect(await fetchIt(stub as any, EVENT)).toEqual({ ok: false });
+      expect(calls).toBe(Math.ceil(5 / 2) + 1);
+    }
+  });
+
   it("a read error fails the read", async () => {
     const model = createModelDb(members(5), { failReads: true });
     expect(await fetchMembershipIds(spy(model).db, EVENT)).toEqual({ ok: false });
@@ -190,15 +244,28 @@ describe("fetchSlideshowRows (§2c)", () => {
     expect(queries).toHaveLength(0);
   });
 
-  it("reads 120 ids as chunks of 50, 50 and 20", async () => {
+  // Amended 2026-12-05 (T5.2a item 2, design §2d's box): at most 2 chunks a refresh, in
+  // parallel; the rest join at later refreshes. This replaces "120 ids as 50, 50 and 20".
+  it("reads 120 ids as the first two chunks of 50 only", async () => {
     const { db, queries } = spy(createModelDb(members(120)));
     const r = await fetchSlideshowRows(db, EVENT, members(120).map((m) => m.id));
-    expect(r.ok && r.rows).toHaveLength(120);
+    expect(r.ok && r.rows.map((p) => p.id)).toEqual(members(100).map((m) => m.id));
     expect(queries.map((q) => (callsOf(q, "in")[0][1] as string[]).length)).toEqual([
       ROWS_BY_ID_CHUNK,
       ROWS_BY_ID_CHUNK,
-      20,
     ]);
+  });
+
+  it("300 missing ids make 2 requests, not 6, and both are sent before either answers", () => {
+    const { db, queries } = spy(createModelDb(members(300)));
+    void fetchSlideshowRows(db, EVENT, members(300).map((m) => m.id));
+    expect(queries).toHaveLength(MAX_ROWS_CHUNKS); // synchronously: in parallel, not one after another
+    expect(MAX_ROWS_CHUNKS).toBe(2);
+  });
+
+  it("a failed chunk among the two fails the read", async () => {
+    const { db } = spy(createModelDb(members(300)), (r, n) => (n === 1 ? { ...r, data: null, error: { message: "x" } } : r));
+    expect(await fetchSlideshowRows(db, EVENT, members(300).map((m) => m.id))).toEqual({ ok: false });
   });
 
   it("returns only rows still approved and in the slideshow, this event's, with all three filters on every read", async () => {

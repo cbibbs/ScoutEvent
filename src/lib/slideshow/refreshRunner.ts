@@ -5,6 +5,8 @@
 export type RefreshRunner = {
   /** Starts a refresh unless one is in flight or `skip()` says not to. True if one started. */
   tick(): boolean;
+  /** The screen went out of view: abort the refresh in flight and release the guard. The runner goes on. */
+  abandon(): void;
   /** The screen is going away: abort what is in flight, clear the timer, start nothing more. */
   dispose(): void;
 };
@@ -53,6 +55,12 @@ export function createRefreshRunner(opts: {
       // A failed refresh changes nothing; the next tick starts afresh.
       started.catch(() => {}).finally(() => release(c));
       return true;
+    },
+    abandon() {
+      if (!inFlight) return;
+      const c = inFlight;
+      c.abort();
+      release(c);
     },
     dispose() {
       disposed = true;

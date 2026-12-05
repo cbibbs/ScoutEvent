@@ -8,6 +8,8 @@ type Db = Pick<SupabaseClient<Database>, "from">;
 
 export const MEMBERSHIP_PAGE = 1000;
 export const ROWS_BY_ID_CHUNK = 50;
+/** At most this many chunks a refresh, read in parallel; the rest join at later refreshes (design §2c, T5.2a). */
+export const MAX_ROWS_CHUNKS = 2;
 
 type Failed = { ok: false };
 
@@ -26,8 +28,11 @@ async function pagedMembers<T extends { id: string }>(
 ): Promise<{ ok: true; rows: T[] } | Failed> {
   const all: T[] = [];
   let last: string | null = null;
+  // The walk's bound: ceil(count / the size a page actually came back at) + 1, from the
+  // first page, so a service cap below MEMBERSHIP_PAGE means more pages, not a failure.
+  let maxPages = Infinity;
   try {
-    for (;;) {
+    for (let page = 1; ; page++) {
       let q = supabase
         .from("photos")
         .select(columns, { count: "exact" })
@@ -42,10 +47,18 @@ async function pagedMembers<T extends { id: string }>(
         error: unknown;
         count: number | null;
       };
-      if (error || !data || typeof count !== "number") return { ok: false };
+      if (error || !data || typeof count !== "number" || !Number.isFinite(count)) return { ok: false };
+      if (data.length === 0) {
+        // The count says what is left after `last`: an empty page ends the walk only if none is.
+        return count === 0 ? { ok: true, rows: all } : { ok: false };
+      }
+      const newLast = data[data.length - 1].id;
+      if (last !== null && !(newLast > last)) return { ok: false }; // the id did not advance
+      if (page === 1) maxPages = Math.ceil(count / data.length) + 1;
       all.push(...data);
-      if (data.length === 0 || data.length >= count) return { ok: true, rows: all };
-      last = data[data.length - 1].id;
+      if (data.length >= count) return { ok: true, rows: all };
+      if (page >= maxPages) return { ok: false };
+      last = newLast;
     }
   } catch {
     return { ok: false };
@@ -62,32 +75,40 @@ export async function fetchMembershipIds(
   return r.ok ? { ok: true, ids: r.rows.map((p) => p.id) } : r;
 }
 
-/** Full rows for these ids that are still approved and in the slideshow, 50 a request (§2c). */
+/** Full rows for the first 100 of these ids that are still approved and in the slideshow, 2 requests of 50 in parallel (§2c, T5.2a). */
 export async function fetchSlideshowRows(
   supabase: Db,
   eventId: string,
   ids: string[],
   signal?: AbortSignal,
 ): Promise<{ ok: true; rows: Photo[] } | Failed> {
-  const rows: Photo[] = [];
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length && chunks.length < MAX_ROWS_CHUNKS; i += ROWS_BY_ID_CHUNK) {
+    chunks.push(ids.slice(i, i + ROWS_BY_ID_CHUNK));
+  }
   try {
-    for (let i = 0; i < ids.length; i += ROWS_BY_ID_CHUNK) {
-      let q = supabase
-        .from("photos")
-        .select("*")
-        .eq("event_id", eventId)
-        .eq("status", "approved")
-        .eq("in_slideshow", true)
-        .in("id", ids.slice(i, i + ROWS_BY_ID_CHUNK));
-      if (signal) q = q.abortSignal(signal);
-      const { data, error } = (await q) as unknown as { data: Photo[] | null; error: unknown };
+    const answers = await Promise.all(
+      chunks.map(async (chunk) => {
+        let q = supabase
+          .from("photos")
+          .select("*")
+          .eq("event_id", eventId)
+          .eq("status", "approved")
+          .eq("in_slideshow", true)
+          .in("id", chunk);
+        if (signal) q = q.abortSignal(signal);
+        return (await q) as unknown as { data: Photo[] | null; error: unknown };
+      }),
+    );
+    const rows: Photo[] = [];
+    for (const { data, error } of answers) {
       if (error || !data) return { ok: false };
       rows.push(...data);
     }
+    return { ok: true, rows };
   } catch {
     return { ok: false };
   }
-  return { ok: true, rows };
 }
 
 /** Every member's full row, paged as §2b (§2a step 3, §3). */

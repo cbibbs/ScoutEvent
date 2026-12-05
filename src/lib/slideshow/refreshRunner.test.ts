@@ -145,3 +145,35 @@ describe("dispose (unmount, Feature 011 T4.2b item 3)", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe("abandon (the screen goes out of view; Feature 014 T5.2a item 3)", () => {
+  it("aborts the refresh in flight and releases the guard, so the next tick starts at once", () => {
+    const { runner, run, signals } = harness();
+    runner.tick();
+    runner.abandon();
+    expect(signals[0].aborted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(runner.tick()).toBe(true);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(signals[1].aborted).toBe(false);
+  });
+
+  it("is not a dispose: the runner goes on running refreshes", async () => {
+    const { runner, run } = harness();
+    runner.abandon(); // nothing in flight: nothing happens
+    expect(runner.tick()).toBe(true);
+    runner.abandon();
+    expect(runner.tick()).toBe(true);
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it("the abandoned run settling late does not release the guard of the one after it", async () => {
+    const { runner, settle } = harness();
+    runner.tick();
+    runner.abandon();
+    runner.tick();
+    settle[0].resolve();
+    await flush();
+    expect(runner.tick()).toBe(false);
+  });
+});
