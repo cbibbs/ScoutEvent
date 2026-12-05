@@ -468,7 +468,11 @@ Behaviour, which the tests in §9a pin down:
   removes it from `added`. An id not present changes nothing else, and
   with no refresh pending returns the same state object. If it is the
   current photo: the current becomes the first photo after its place
-  among those left, or null; `fresh` is set if there is one.
+  among those left, wrapping to the first if it was the last, or null
+  only if none are left; `fresh` is set if there is one. *(Clarified
+  2026-12-05 at the build: "or null" read as "past the end" contradicted
+  §2's cycle and the invariant that the current is null exactly when the
+  screen is empty. A unit case pins the wrap.)*
 - **`refreshStarted`**: `pending` becomes two empty sets, replacing any
   left by a refresh that failed.
 - **`refreshed`**: keeps rows approved and in the slideshow,
