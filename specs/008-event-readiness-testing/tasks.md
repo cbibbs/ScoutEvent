@@ -204,6 +204,29 @@ T2.2-T2.5 are free-branch tasks, conditional on Q2.
       Record **s**, the average display copy. The sample is small; S1's
       real uploads replace it, and event 2's limit is recomputed from
       them (design §3a).
+      **Before cleanup, 2026-12-05, run by the organizer.** The query
+      was read-only, over the `photos` and `originals` buckets (bytes
+      from `metadata->>'size'`; orphans as the README defines them).
+      - **B = 17,850,501 bytes (17 MB), 85 files.**
+      - **Orphans: 15 files, 4,441 kB.** 85 = 70 with a row + 15
+        orphans, so the figures agree.
+      - **Originals bucket: 0 files** (the budget is 0).
+      - **s, over the 70 display copies with a row: mean 186 kB,
+        median 126 kB, p90 412 kB.** That is under half of design
+        §2b's 0.4 MB placeholder.
+      - **Distribution:** 45 under 200 kB, 16 at 200-400 kB, 9 at
+        400-800 kB, none at 800 kB or more.
+      - *Caveat:* 70 test photos from the organizer's own events, at
+        whatever quality setting each had. S1's uploads replace this
+        figure (design §3a).
+
+      **Still to do:**
+      - **After cleanup:** delete the 15 orphans in the dashboard
+        (README), re-run the query, and record B again.
+      - **Then the planner** replaces the 0.4 MB placeholder in design
+        §2b with s and re-derives §2 and §3's tables.
+      - **K0's budget** is min(150 MB, 700 MB − B). B is about 13 MB
+        after cleanup, so that is **150 MB**.
 - [ ] T2.2 **The decision-dominant measurement (design §2c): when N
       clients fetch the same objects, which meter moves?** Fetch a
       known byte-count of known objects from, say, 10 independent
