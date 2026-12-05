@@ -264,6 +264,23 @@ slideshow's refresh.
   a request that hangs it becomes one extra interval, instead of
   never.
 
+> **Settled 2026-12-05 at the build (planner role).** The refresh runner
+> (`src/lib/slideshow/refreshRunner.ts`, which absorbed Feature 011
+> T4.2b item 1) is stricter than the bullets above, and that is
+> accepted:
+> - **The abandon timer releases the in-flight guard itself,** not only
+>   the `finally`. A run stuck where the signal cannot reach (e.g.
+>   supabase-js's `getAccessToken()` before the fetch) can therefore
+>   never hold the guard past 25 s.
+> - **A refresh whose signal has aborted dispatches nothing,** even a
+>   part of its answer that did arrive. This is US-69's "change nothing
+>   because of it". It removes Feature 011 T4.2b item 4's "photos answer
+>   dispatched up to 25 s late" case.
+> - A stuck run's requests may overlap the next refresh's on the
+>   network, but only the current run can dispatch.
+> - `REFRESH_ABANDON_MS` stays in `src/components/manage/constants.ts`,
+>   Feature 011's, rather than moving to `membership.ts` (§7).
+
 > **Brought forward 2026-12-05 into Feature 011 (its T4.2a, design §4b's
 > box)**, after Feature 011's cold review found that its one-at-a-time
 > guard made a hung request stop every later refresh. Feature 011 builds
