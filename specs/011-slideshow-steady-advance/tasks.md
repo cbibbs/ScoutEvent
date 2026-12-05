@@ -144,9 +144,10 @@ changes before T1.1.
 
 ## Phase 4 — Verify and ship
 
-- [ ] T4.1 **Everything green:** `npm run lint`, `npm run build`,
+- [x] T4.1 **Everything green:** `npm run lint`, `npm run build`,
       `npm test`. Record the counts. A case that cannot pass is a spec
       problem: stop and fix the spec, do not loosen the assertion.
+      **Done 2026-12-05**, after T5.1's rows were added (counts are the final ones). `npm run lint` clean. `npm run build` passes; its route list has no `/fixtures` route. `npm test` 375 passed in 21 files (308 before this feature, +67). `npm run test:db` 115 passed, 0 failed. `npm run test:layout`, all five projects: **578 passed, 257 skipped, 0 failed** (before T5.1's rows: 572 passed, 233 skipped; the six new rows run on desktop-1280 only and skip on the other four projects). The 10 ✘ lines in the list reporter are `guard.spec.ts`'s two expected-failure rows per project, which count as passed.
 - [ ] T4.2 **Cold review**, by the `reviewer` agent, of the diff against
       this spec, briefed with the spec and the diff and **not** the
       implementer's account (`CLAUDE.md`). Record each round's findings
@@ -192,7 +193,7 @@ changes before T1.1.
 
 ## Phase 5 — Follow-on, not on C26's critical path
 
-- [ ] T5.1 **Browser check of the wiring** (design §9b), once Feature
+- [x] T5.1 **Browser check of the wiring** (design §9b), once Feature
       010 T1.1-T1.2 (the layout harness and its network fake) exist. If
       they exist before T2.1, do this inside this change. A fixture page
       `src/app/fixtures/slideshow/page.fixture.tsx` renders `Slideshow`
@@ -214,6 +215,9 @@ changes before T1.1.
       the signed-in path that "cannot be seen" in design §9b can be
       driven here if wanted.
 
+      **Done 2026-12-05**, inside this change (the harness and Feature 012's realtime fake already existed). Files: `src/app/fixtures/slideshow/page.fixture.tsx` (the real `Slideshow` on the scenario "steady": six photos, 4 s display time, so ticks fall at 4, 8, ... 28, 32 s either side of the 30 s refresh); `slideshowScenario`/`tvPhoto` in `src/test/layoutFixtures.ts`; an `rpc/event_photo_count` route in `test/layout/net.ts` (the `events` PATCH 400 rule and the silent-by-default realtime fake are untouched); `test/layout/slideshow.spec.ts`. The page does not have Feature 012's `?report=1` switch; that is 012's to add. The clock is paused once the page is hydrated (and, for live rows, both channels joined), then moved only by `page.clock.runFor`. Six rows, desktop-1280 only: (1) a photo joins and another leaves at the refresh: same photo, same element (marked in the DOM), then the new photo comes up last in its pass; (2) live arrivals (an INSERT in the middle, an UPDATE taking a photo off) then a re-sorting refresh: nothing moves; (3) the photo on screen rejected live is cut at once, and a refresh already in flight (held read, answer still containing it) cannot bring it back across a whole pass; (4) signed-out: the removal arrives only by the refresh, cut to the next photo, which gets a full display time; (5) no second refresh starts while one waits; (6) a burst of live arrivals every second does not stall the advance.
+      **Seen failing against the pre-C26 component** (`src/components/Slideshow.tsx` from `74f011a`, identical to `a920500`, swapped in and then restored): rows 1-5 fail (row 1: expected Guest 20, received Guest 30; row 2: expected Guest 25, received Guest 30; rows 3 and 4: expected Guest 30, received Guest 40; row 5: a second `photos` read, 2 not 1); row 6 passes there, as it should: it guards a wiring fault the old component did not have. **Row 6 seen failing** by deliberate breakage, then restored: adding `rotation` to the advance effect's dependencies restarts the interval on every live arrival and the screen stays on Guest 10 (expected Guest 40). **Passing against the new component:** all six, and the full `npm run test:layout` is green (T4.1).
+      **Two things found while writing it, neither a spec problem:** (a) the realtime fake delivers a DELETE only when its `old_record` carries `event_id`, because the filter is applied to it; a DELETE with just an id, which is all the default replica identity gives, is not delivered, which is design §1c's reading made visible. So row 2 takes a photo off with an UPDATE (what a signed-in screen is told) rather than a DELETE. (b) The `hydrated` helper in `helpers.ts` waits on a button or link, and the slideshow has neither, so the row waits on the `<img>`'s React props instead.
 ## Conditional — only if T0.1 overturns P1
 
 - [ ] T6.1 **Hold, then show ahead of the rotation** (design §3c, as

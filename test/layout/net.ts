@@ -332,6 +332,14 @@ export class Net {
       return route.fulfill({ status: 204, headers: CORS });
     }
 
+    // The slideshow's refresh asks for the event's photo count (Feature 011 §9b):
+    // rows of every status in the event, as the real security-definer function counts.
+    if (path === "/rest/v1/rpc/event_photo_count" && method === "POST") {
+      const eventId = (body as { p_event_id?: string } | null)?.p_event_id;
+      const count = this.scenario.db.filter((p) => p.event_id === eventId).length;
+      return route.fulfill({ status: 200, headers: CORS, json: count });
+    }
+
     return this.violate(route, "request the fixture fake does not recognise", 501);
   }
 }

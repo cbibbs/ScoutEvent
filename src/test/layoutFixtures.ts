@@ -307,3 +307,31 @@ export function manageScenario(name: string): ManageScenario {
       throw new Error(`Unknown manage scenario: ${name}`);
   }
 }
+
+// ---------------------------------------------------------------------------
+// The slideshow (Feature 011 design §9b).
+
+export type SlideshowScenario = {
+  event: Event;
+  /** What the server page would pass as `initialPhotos`: six on the TV, n = 10 ... 60. */
+  initial: Photo[];
+  /** What the fake database holds; a test replaces or edits it between refreshes. */
+  db: Photo[];
+};
+
+/** A photo on the TV: `n` places it in upload order (10, 20, ... so a test can slip one between). */
+export function tvPhoto(n: number, over: Partial<Photo> = {}): Photo {
+  return fixturePhoto(n, { status: "approved", in_slideshow: true, ...over });
+}
+
+export function slideshowScenario(name: string): SlideshowScenario {
+  if (name !== "steady") throw new Error(`Unknown slideshow scenario: ${name}`);
+  // Six photos and a 4-second display time: the ticks fall at 4, 8, ... 28, 32 s,
+  // clear of the 30-second refresh, so a test can say which photo is up when it lands.
+  const initial = [10, 20, 30, 40, 50, 60].map((n) => tvPhoto(n));
+  return {
+    event: fixtureEvent({ slideshow_interval_seconds: 4, photo_limit: 250 }),
+    initial,
+    db: [...initial],
+  };
+}
