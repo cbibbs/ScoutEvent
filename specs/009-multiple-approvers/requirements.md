@@ -111,8 +111,11 @@ immediately, without an account, an email, or a sign-in step.
   person as admitted. A silent failure here is the failure mode this
   feature exists to avoid (see US-34's note on email).
 - WHEN a person has taken a place, THE SYSTEM SHALL NOT leave the
-  approver link visible in their browser's address bar or history after
-  it has been used.
+  approver link visible in their browser's address bar or **session
+  history** (the Back button) after it has been used. *Clarified
+  2026-12-05 at the cold review:* `router.replace` removes the token from
+  the tab's back stack; no web API can remove it from the browser's
+  global History list, so "history" means session history.
 
 ### US-34: Co-approvers can act on photographs, and on nothing else
 
