@@ -209,6 +209,57 @@ changes before T1.1.
       1. `slideshow.spec.ts`: rows 1, 3 and 4 now call `noRefreshYet` after their opening `runFor` (waits 300 ms, asserts no photos read has happened, with a message naming the cause), and the pause is `pauseAt(now + 250)`, read in the same step as the time. **Forced-gap experiment** (a `waitForTimeout(1400)` before the pause, scratch edit, restored): against the new component rows 1, 3 and 4 now **fail** (as does row 2, on timing); against the pre-C26 component rows 1-5 fail. Before, with the same gap, row 4 passed on the old component and row 3 passed with the resurrection bug, per the review.
       2. `REFRESH_ABANDON_MS = 25_000` in `src/components/manage/constants.ts`; in `Slideshow.tsx` an `AbortController` per refresh, aborted by a `setTimeout`, `.abortSignal()` on the photos read, the event read and the count, `clearTimeout` and the in-flight clear in the `finally`; an abort dispatches nothing (the client returns a null answer). New row 7 (signed-out, the first photos read never answered, via a new additive `net.hangNextPhotoReads()`): **seen red first** against the code without the abort (`Expected: >= 2, Received: 1` reads; the removal never arrives). Green now. **Row 5 changed, not loosened by choice:** its old claim, "no second refresh is started while the first waits, still at 61 s", is the exact behaviour the box replaces, and with a 25 s abandon under a 30 s tick no second refresh can be seen starting while the first waits. It became "a slow answer inside 25 s (released at 50 s) is still applied, and the tick at 60 starts a fresh refresh". The one-at-a-time guard itself is now unobservable at this cadence; it stays as a guard against timer drift.
       3. `rotation.test.ts`: the property run is now a function; a small-pool variant (seed 20261205, 5 ids, 2 initial, 15% empty answers). It was **seen failing first** on coverage, not on an invariant: at 2,500 actions only 2 first photos arrived by a refresh (asserted at least 3), so it runs **6,000** actions. Result: the screen emptied 101 times (51 by the last photo leaving by `remove`, 50 by a refresh) and refilled 101 times (88 by `upsert`, 13 by `refreshed`); asserted at least 10 empties and 10 fills and at least 3 of each route. The wrong comment is replaced: with a pool of 30 an empty answer by chance is vanishingly unlikely, so the big run sets the empty-answer chance to 0 and says so.
+      **Round 2, 2026-12-05 (`17c0b0c..3b7c43c`): Go.**
+      - The forced-gap experiment now fails rows 1, 3 and 4 loudly at
+        `noRefreshYet`, against the new code, the old code and the
+        resurrection bug.
+      - A late answer after an abort is not dispatched. Row 7 goes red
+        without the abort.
+      - Rows 5 and 7 together pin the abandon between 20 and 30 s.
+      - Row 5's change is forced by §4b's box, not a loosening.
+      - Counts: lint clean; build with no `/fixtures` route; `npm test`
+        376; `test:layout` 579 passed, 261 skipped, 0 failed.
+      - **Record corrections:**
+        - The time is read and the pause made in two calls, not one.
+          If more than 250 ms pass between them, the row fails loudly.
+        - Under the forced gap, the new row 5 passes against the old
+          component, as it does at normal timing.
+        - Row 7 also fails on timing under the gap.
+      - Residuals are in T4.2b.
+- [ ] T4.2b **Residuals from T4.2 round 2** (none blocks; planner role,
+      2026-12-05). Carry them in the next push that touches these files:
+      the follow-up batch, or Feature 014's build, which reworks the
+      refresh.
+      1. **The one-at-a-time guard is untested.** Deleting
+         `if (refreshInFlightRef.current) return;` leaves every row
+         green, because with a 25 s abandon under a 30 s tick nothing
+         reaches it.
+         - Move the refresh runner (guard, controller, timer, `finally`)
+           into a small module, e.g. `src/lib/slideshow/refreshRunner.ts`.
+         - Unit-test it with Vitest fake timers and a run function that
+           ignores the signal. A tick while one is in flight must start
+           nothing.
+         - Seen red with the guard removed. Feature 014 T3.2 may absorb
+           this.
+      2. **The property models live removals but not §4c race 2.** If a
+         first photo arriving by `upsert` while a refresh is pending
+         were not recorded in `added`, all 68 tests would still pass.
+         Add to the property's model: ids upserted since the last
+         `refreshStarted` survive its `refreshed`. Seen red under that
+         mutation.
+      3. **The abandon timer survives unmount.** Clear it, and abort, in
+         the effect's cleanup. It is harmless today, because it fires
+         once within 25 s.
+      4. **Recorded, no change:**
+         - The signal covers each fetch, not supabase-js's
+           `getAccessToken()` before it. A signed-in TV whose token
+           refresh hangs still holds the guard past 25 s; signed-out
+           screens have no session.
+         - If only the event or count read hangs, the photos answer is
+           dispatched when the abort settles the others, up to 25 s
+           late. The pending sets cover that interval, so it is safe.
+           §4b's "nothing is dispatched" holds only for a hung photos
+           read.
 - [ ] T4.3 **Deploy, then the owner's five-minute check** (P3; design
       §9c). Push to `main`; confirm a Production deployment reached a
       terminal state and the live site serves it (`PROJECT.md`, deploy
@@ -243,6 +294,13 @@ changes before T1.1.
       or a pulled photo lingering on the signed-in TV, goes back to the
       spec, not to a quiet fix.
       Target: live by **2027-01-15**, before the staff weekend.
+      **Deployed 2026-12-05 as `3b7c43c`.** `main` was fast-forwarded from
+      `5a7ab39`. The Production deployment reached `success`, the site
+      answers 200, and `/fixtures/slideshow` is a 404 in production. No
+      migration was involved. **The owner's check is still to do.**
+      Steps 1-5 above can run whenever the organizer has five minutes;
+      Feature 012's T9.4 does not need to be in the same sitting now that
+      this is live first. The box stays open until then.
 - [ ] T4.4 **Hand to the dry run** (Feature 008 §12c, D6): ask the
       coordinator to have the TV opened from the owner's signed-in
       browser (P2), and to note any jump when photos are approved and
