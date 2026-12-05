@@ -43,7 +43,7 @@ existing row green.
 
 ## Phase 1 — The pure parts, test-first (US-71, US-72; design §2a, §3, §5, §6a)
 
-- [ ] T1.1 **Skeletons and the whole test files.**
+- [x] T1.1 **Skeletons and the whole test files.**
       `src/lib/review/preload.ts` exporting `preloadTarget`, and
       `PREFETCH_AT` and `pageWanted` in `session.ts`, each body
       throwing "not implemented"; every case of design §6a in
@@ -51,8 +51,21 @@ existing row green.
       **Verify:** `npm test` runs; every new case fails on "not
       implemented"; every existing case still passes. Record both
       counts.
-- [ ] T1.2 **Implement** `preloadTarget` and `pageWanted`.
+      *Done 2026-12-05.* Before: 28 files, 510 tests, all passing.
+      With skeletons and cases: 40 new cases failed on "not implemented"
+      (7 `preloadTarget`, 32 `pageWanted` combinations of length 0-3 x
+      exhausted x `fetchFailed` x `backgroundFailed`, 1 foreground-after-
+      background-failure); 512 passed (510 existing + 2 new that pass
+      without code: `PREFETCH_AT === 2`, and the `appendPage`-with-held-
+      photos case, which tests existing behaviour). That `appendPage`
+      case was seen red against a named breakage (`fresh = rows`,
+      dropping the held/gone filter), then restored.
+- [x] T1.2 **Implement** `preloadTarget` and `pageWanted`.
       **Verify:** the cases pass; `npm run lint` clean.
+      *Done:* 29 files, 552 tests pass; lint clean. `pageWanted`
+      reading: `fetchFailed` only matters for the foreground case (a
+      stale `fetchFailed` with photos held is unreachable, since a
+      failure with photos held is classed background).
 
 ## Phase 2 — Rows, written red (design §6b, §6c)
 

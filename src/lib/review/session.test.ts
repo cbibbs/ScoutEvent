@@ -14,6 +14,8 @@ import {
   elsewhereMessage,
   initQueue,
   isCurrentDisplaced,
+  PREFETCH_AT,
+  pageWanted,
   progressFigures,
   reviewSkipped,
   skipCurrent,
@@ -246,5 +248,61 @@ describe("notices (T1.4, T1.10)", () => {
   it("copes with a row that is gone or not readable", () => {
     expect(elsewhereMessage("deleted")).toBe("That photo was deleted by someone else.");
     expect(elsewhereMessage(null)).toBe("Already decided by someone else.");
+  });
+});
+
+describe("pageWanted (Feature 015 §3, P3)", () => {
+  it("fetches ahead when two or fewer are left", () => {
+    expect(PREFETCH_AT).toBe(2);
+  });
+
+  const queueOf = (n: number, exhausted: boolean) => ({
+    ...initQueue(ps(1, Math.max(n, 1)), 10),
+    queue: n === 0 ? [] : ps(1, n),
+    exhausted,
+  });
+  const failures = [
+    { fetchFailed: false, backgroundFailed: false },
+    { fetchFailed: false, backgroundFailed: true },
+    { fetchFailed: true, backgroundFailed: false },
+    { fetchFailed: true, backgroundFailed: true },
+  ];
+  for (const len of [0, 1, 2, 3]) {
+    for (const exhausted of [false, true]) {
+      for (const f of failures) {
+        const want = (() => {
+          if (exhausted) return "none";
+          if (len === 0) return f.fetchFailed ? "none" : "foreground";
+          if (len <= 2) return f.backgroundFailed ? "none" : "background";
+          return "none";
+        })();
+        it(`len ${len}, exhausted ${exhausted}, fetchFailed ${f.fetchFailed}, backgroundFailed ${f.backgroundFailed}: ${want}`, () => {
+          expect(pageWanted(queueOf(len, exhausted), f)).toBe(want);
+        });
+      }
+    }
+  }
+
+  it("a background failure does not stop the foreground try when the queue runs out", () => {
+    expect(
+      pageWanted(queueOf(0, false), { fetchFailed: false, backgroundFailed: true }),
+    ).toBe("foreground");
+  });
+});
+
+describe("appendPage while photos are still held (Feature 015 §6a)", () => {
+  it("keeps the held order and skips rows already held, skipped or gone", () => {
+    let s = initQueue(ps(1, 10), 10);
+    s = skipCurrent(s); // id-01 skipped
+    s = dropDecided(s, ["id-11"]); // decided elsewhere before the page lands
+    const next = appendPage(s, [p(1), p(5), ...ps(11, 14)], 10);
+    expect(ids(next.queue)).toEqual([
+      ...ids(ps(2, 10)),
+      "id-12",
+      "id-13",
+      "id-14",
+    ]);
+    expect(ids(next.skipped)).toEqual(["id-01"]);
+    expect(next.cursor).toEqual(initQueue([p(1), p(5), ...ps(11, 14)], 10).cursor);
   });
 });

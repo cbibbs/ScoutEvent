@@ -207,3 +207,18 @@ export function elsewhereMessage(status: PhotoStatus | "deleted" | null): string
     return `Already decided by someone else (${status}).`;
   return "Already decided by someone else.";
 }
+
+/** §3: fetch the next batch when this many or fewer photos are left. */
+export const PREFETCH_AT = 2;
+
+/** §3: whether the queue wants its next page now, and how. */
+export function pageWanted(
+  q: QueueState,
+  opts: { fetchFailed: boolean; backgroundFailed: boolean },
+): "none" | "background" | "foreground" {
+  if (q.exhausted) return "none";
+  const left = q.queue.length;
+  if (left === 0) return opts.fetchFailed ? "none" : "foreground";
+  if (left <= PREFETCH_AT && !opts.backgroundFailed) return "background";
+  return "none";
+}
