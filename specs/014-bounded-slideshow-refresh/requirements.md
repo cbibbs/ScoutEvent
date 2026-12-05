@@ -90,7 +90,13 @@ As the organizer, I want every photo in the slideshow on every screen,
 at any number.
 
 - THE SYSTEM SHALL include every photo in the slideshow, however many,
-  when a screen opens and at every refresh. *(P2)*
+  when a screen opens and at every refresh. *(P2)* *Amended 2026-12-05
+  (T5.2a, design §2c's box):* every photo is **listed** at every
+  refresh, so removals always apply in full. The **details** of at most
+  100 new photos are fetched per refresh, so a refresh stays inside the
+  25 s abandon on a slow network. Every new photo therefore joins
+  within ceil(missing ÷ 100) refreshes, and none is starved, because
+  the missing list is worked out again each time.
 - WHEN the service returns only part of a list to one request, THE
   SYSTEM SHALL ask for the rest. *(P2)*
 - THE SYSTEM SHALL NOT treat a photo as having left the slideshow

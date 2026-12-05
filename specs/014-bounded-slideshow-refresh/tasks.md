@@ -225,7 +225,7 @@ After Feature 011's T2.2 is merged.
         "specced, not built" notes are corrected at T5.3. Feature 011
         §8b gains a superseded note.
 - [x] T5.2a **Fixes from the cold review, before merging** (planner
-      role; design §2d's and §5's new boxes). Test-first, each seen red
+      role; design §2c's and §4's new boxes, at the ends of those sections). Test-first, each seen red
       against the current code.
       1. **A row that sees an abandoned refresh dispatch nothing.**
          Deleting `if (signal.aborted) return;` currently leaves all 27
@@ -239,10 +239,10 @@ After Feature 011's T2.2 is merged.
          - Row: 300 approved while hidden, return. The first refresh
            makes the ids read plus 2 by-id reads. Removals apply at
            once. The rest join over the next refreshes.
-      3. **Going out of view abandons the refresh in flight** (§5's box).
+      3. **Going out of view abandons the refresh in flight** (§4's box).
          Row: hide mid-refresh, with the read held. Return, and a fresh
          refresh starts at once and applies a removal made while hidden.
-      4. **§2b's stop rule to the letter** (§2d's box): a non-finite
+      4. **§2b's stop rule to the letter** (§2c's box): a non-finite
          count, an empty page short of the count, and a non-advancing
          last id each fail the read; the walk has a bounded page count.
          Unit cases, one per rule.
@@ -281,19 +281,48 @@ After Feature 011's T2.2 is merged.
       in 28 files; `test:db` 115; `test:layout` all five projects 851 passed, 319
       skipped, 0 failed (one run showed `approver-panel` desktop-1024 "says what a
       link does" failed once under load; it passed 3 of 3 alone and in the re-run).
-- [ ] T5.3 **Deploy.** Push to `main`; confirm a Production deployment
-      *At deploy (added 2026-12-05):* correct `PROJECT.md`'s notes calling
-      this feature "specced, not built": the Realtime/poll paragraph, the
-      egress row, and the rows-per-response row.
+      **Round 2, 2026-12-05 (`2ae2318..a9869f0`): Go.**
+      - Every round-1 fix is caught when undone:
+        - the abort-guard row goes red on both projects;
+        - lifting the chunk cap turns the 300 and 120 rows red;
+        - removing the abandon on hidden gives 1 read instead of 2.
+      - A scratch stress test of 108 healthy walks (caps 1-5,000, sizes
+        0-3,000, joins and leaves mid-walk) all completed.
+      - The page-bound and "120: 100 then 20" decisions are forced by the
+        spec, not loosenings.
+      - Counts: lint clean; build with no `/fixtures` route; `npm test`
+        510; `test:layout` 851 passed, 319 skipped, 0 failed.
+      - The requirements now state the 100-per-refresh bound (US-68's
+        amendment). Nits are in T5.5.
+- [x] T5.3 **Deploy.** Push to `main`; confirm a Production deployment
       reached a terminal state and the live site serves it (`PROJECT.md`,
       deploy order). No migration. Record the live commit. Target:
       **2027-01-15**.
+      *At deploy (added 2026-12-05):* correct `PROJECT.md`'s notes calling
+      this feature "specced, not built": the Realtime/poll paragraph, the
+      egress row, and the rows-per-response row.
+      **Live 2026-12-05 as `a9869f0`, about six weeks ahead of target.**
+      - `main` was fast-forwarded from `46766cb`, and the Production
+        deployment reached `success`.
+      - The site answers 200, and `/fixtures/slideshow` is a 404 in
+        production.
+      - `PROJECT.md`'s three notes are corrected. Its fake note (shared
+        with Features 013 and 015) now says the row cap is built.
 - [ ] T5.4 **The live observation** (P6; design §10d). If this is live
       before Feature 011 T4.3's sitting, note in that sitting's record
       that step 2's signed-out removal went through this refresh, and
       the seconds it took. Otherwise ask the coordinator to have D6
       note it at the dry run. Then tick Feature 008's K5.
 
+- [ ] T5.5 **Nits from round 2** (none blocks; carry them in the next
+      push that touches these files).
+      1. **The NaN-count unit case doesn't isolate its rule.** Deleting
+         `|| !Number.isFinite(count)` leaves every case green, because the
+         empty-page rule fails NaN one page later. Without the check, a
+         NaN count disables the page bound (51 requests against a stub
+         that never empties). Assert the request count in that case.
+      2. **A stale comment.** `membership.ts`'s doc comment still says an
+         empty page ends the walk.
 ## Handed on, not done here
 
 - **A checksum for a nearly free quiet refresh**, if S1's meter
