@@ -47,9 +47,10 @@ function parseTerm(t: string): Pred {
   };
 }
 
-export function createModelDb(initial: Row[], opts: { failReads?: boolean } = {}) {
+export function createModelDb(initial: Row[], opts: { failReads?: boolean; rowCap?: number } = {}) {
   const table: Row[] = initial.map((r) => ({ ...r }));
-  const state = { failReads: opts.failReads ?? false };
+  // `rowCap` is the provider's max-rows: it truncates a read's rows, never its count.
+  const state = { failReads: opts.failReads ?? false, rowCap: opts.rowCap ?? null as number | null };
 
   const db = {
     from(name: string) {
@@ -76,6 +77,7 @@ export function createModelDb(initial: Row[], opts: { failReads?: boolean } = {}
           rows = [...rows].sort((a, b) => (o.asc ? 1 : -1) * cmp(a[o.col], b[o.col]));
         // stable multi-key sort: apply keys last-to-first
         if (lim !== null) rows = rows.slice(0, lim);
+        if (state.rowCap !== null) rows = rows.slice(0, state.rowCap);
         return {
           data: head ? null : rows.map((r) => ({ ...r })),
           error: null,
@@ -94,6 +96,8 @@ export function createModelDb(initial: Row[], opts: { failReads?: boolean } = {}
         },
         update(p: Record<string, unknown>) { mode = "update"; patch = p; return b; },
         eq(c: string, v: unknown) { preds.push((r) => r[c] === v); return b; },
+        gt(c: string, v: unknown) { preds.push((r) => cmp(r[c], v) > 0); return b; },
+        abortSignal() { return b; },
         neq(c: string, v: unknown) { preds.push((r) => r[c] !== v); return b; },
         in(c: string, vs: unknown[]) { preds.push((r) => vs.includes(r[c])); return b; },
         or(e: string) { preds.push(parseOr(e)); return b; },

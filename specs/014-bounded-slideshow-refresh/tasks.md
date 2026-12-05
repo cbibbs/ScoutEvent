@@ -58,18 +58,22 @@ change lands second rebases. Keep every existing row green.
 
 Can be done before Feature 011 merges.
 
-- [ ] T1.1 **The model.** `src/test/modelSupabase.ts` gains `gt`, an
+- [x] T1.1 **The model.** `src/test/modelSupabase.ts` gains `gt`, an
       optional row cap that truncates a read's rows but not its count,
       and `abortSignal` as a no-op (shared with Feature 013 T1.2: add
       each once). Its own tests.
       **Verify:** `npm test`; existing cases unchanged.
-- [ ] T1.2 **Skeleton and the whole test file.**
+      **Done 2026-12-05.** `src/test/modelSupabase.test.ts` (4 cases) written first: 3 failed (`gt` and
+      `abortSignal` not functions, no `rowCap`), the no-cap baseline passed. The cap is the
+      option `rowCap` and applies after `limit`, so a `limit` cannot lift it. Existing cases unchanged.
+- [x] T1.2 **Skeleton and the whole test file.**
       `src/lib/slideshow/membership.ts` with design §7's exports, every
       body throwing "not implemented", and `membership.test.ts` with
       every `membership.test.ts` case of design §10a.
       **Verify:** the new cases fail on "not implemented"; record the
       counts.
-- [ ] T1.3 **Implement** `fetchMembershipIds`, `fetchSlideshowRows`,
+      **Done 2026-12-05.** 21 cases in `membership.test.ts`; 21 of 21 failed on "not implemented".
+- [x] T1.3 **Implement** `fetchMembershipIds`, `fetchSlideshowRows`,
       `fetchSlideshowAll` and `missingIds` (§2b's stop rule: a page
       holds all its count, or is empty; a missing count fails the read;
       50 ids a request; the three filters on every read; the signal on
