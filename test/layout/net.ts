@@ -116,6 +116,7 @@ export class Net {
   private readGate: Promise<void> | null = null;
   private listGate: Promise<void> | null = null;
   private countGate: Promise<void> | null = null;
+  private hangReads = 0;
   private failListsOn = false;
   private failImagesOn = false;
   /** Makes the next `events` updates fail with a 500. */
@@ -177,6 +178,11 @@ export class Net {
       release();
       this.countGate = null;
     };
+  }
+
+  /** The next `count` reads of `photos` are never answered (a connection dropped silently); later ones are. */
+  hangNextPhotoReads(count = 1): void {
+    this.hangReads = count;
   }
 
   /** Answers list reads (see holdListReads) with a server error, after any hold. */
@@ -272,6 +278,10 @@ export class Net {
       }
       const prefer = req.headers()["prefer"] ?? "";
       if (method === "GET" || method === "HEAD") {
+        if (this.hangReads > 0 && method === "GET") {
+          this.hangReads--;
+          return new Promise<void>(() => {});
+        }
         if (this.readGate) await this.readGate;
         if (method === "HEAD" && this.countGate) await this.countGate;
         if (url.searchParams.has("limit")) {

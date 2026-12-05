@@ -4,7 +4,10 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { createClient } from "@/lib/supabase/client";
 import { computeUploadsOpen } from "@/lib/uploadWindow";
-import { POLL_FALLBACK_MS } from "@/components/manage/constants";
+import {
+  POLL_FALLBACK_MS,
+  REFRESH_ABANDON_MS,
+} from "@/components/manage/constants";
 import {
   actionFromChange,
   currentPhoto,
@@ -210,6 +213,13 @@ export function Slideshow({
       if (refreshInFlightRef.current) return;
       refreshInFlightRef.current = true;
       dispatch({ type: "refreshStarted" });
+      // A request that never answers must not stop every later refresh: after
+      // REFRESH_ABANDON_MS the refresh is abandoned, which is a failed refresh
+      // (nothing dispatched; the next tick starts afresh). A setTimeout, not
+      // AbortSignal.timeout(), so the layout harness's clock drives it
+      // (design §4b, Feature 014 §5).
+      const abort = new AbortController();
+      const abandonTimer = setTimeout(() => abort.abort(), REFRESH_ABANDON_MS);
       try {
         const [
           { data: freshPhotos },
@@ -223,6 +233,7 @@ export function Slideshow({
             .eq("status", "approved")
             .eq("in_slideshow", true)
             .order("created_at", { ascending: true })
+            .abortSignal(abort.signal)
             .returns<Photo[]>(),
           supabase
             .from("events")
@@ -230,12 +241,15 @@ export function Slideshow({
               "upload_starts_at, upload_ends_at, moderation_enabled, uploads_paused, photo_limit",
             )
             .eq("id", eventId)
+            .abortSignal(abort.signal)
             .maybeSingle<PolledEventFields>(),
           // Rows of every status count toward the cap (design.md §2), which
           // an anonymous `select count(*)` on photos cannot see past its
           // RLS policy — event_photo_count() is security definer for
           // exactly this (design.md §3).
-          supabase.rpc("event_photo_count", { p_event_id: eventId }),
+          supabase
+            .rpc("event_photo_count", { p_event_id: eventId })
+            .abortSignal(abort.signal),
         ]);
         if (freshPhotos) dispatch({ type: "refreshed", photos: freshPhotos });
         if (freshEvent) {
@@ -252,6 +266,7 @@ export function Slideshow({
         }
         if (typeof freshCount === "number") setPhotoCount(freshCount);
       } finally {
+        clearTimeout(abandonTimer);
         refreshInFlightRef.current = false;
       }
     }, POLL_FALLBACK_MS);

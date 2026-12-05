@@ -48,13 +48,28 @@ async function open(
       .toBeGreaterThanOrEqual(2);
   }
   // Stop the clock where it is: from here only `runFor` moves it.
+  // The margin is wide so the call cannot arrive after the time it names
+  // ("Cannot fast-forward to the past"); the rows below assert that this gap
+  // did not carry the page past the first refresh (`noRefreshYet`).
   const now = await page.evaluate(() => Date.now());
-  await page.clock.pauseAt(now + 50);
+  await page.clock.pauseAt(now + 250);
 }
 
 const onScreen = (page: Page) => page.locator("img");
 const expectShowing = (page: Page, n: number) =>
   expect(onScreen(page)).toHaveAttribute("alt", guest(n));
+/**
+ * The phase the rows depend on: the page was paused soon enough after mount
+ * that no refresh has been asked for yet. A slow start fails here, loudly,
+ * instead of passing against the wrong clock.
+ */
+const noRefreshYet = async (page: Page, net: Net) => {
+  await page.waitForTimeout(300); // a request already fired reaches the fake
+  expect(
+    photoReads(net),
+    "a photo read has already happened: the clock was paused too late after mount",
+  ).toHaveLength(0);
+};
 const photoReads = (net: Net) =>
   net.requests.filter(
     (r) => r.method === "GET" && r.path === "/rest/v1/photos",
@@ -81,6 +96,7 @@ test("a photo joins and another leaves at the refresh: the screen keeps its phot
   await open(page, net);
   await expectShowing(page, 10);
   await page.clock.runFor(sec(29)); // ticks at 4 ... 28: seven advances
+  await noRefreshYet(page, net);
   await expectShowing(page, 20);
   await onScreen(page).evaluate(
     (el) => ((el as HTMLElement).dataset.mark = "same element"),
@@ -144,6 +160,7 @@ test("the photo on screen is taken off over a live update: cut at once, and a re
 }) => {
   await open(page, net, { live: true });
   await page.clock.runFor(sec(29)); // seven advances: photo 20
+  await noRefreshYet(page, net);
   await expectShowing(page, 20);
 
   const release = net.holdPhotoReads();
@@ -175,6 +192,7 @@ test("a signed-out screen learns of a removal only from the refresh: cut to the 
 }) => {
   await open(page, net); // the realtime fake is silent: no live updates
   await page.clock.runFor(sec(29));
+  await noRefreshYet(page, net);
   await expectShowing(page, 20);
 
   net.scenario.db = net.scenario.db.filter((p) => p.id !== tvPhoto(20).id);
@@ -188,7 +206,10 @@ test("a signed-out screen learns of a removal only from the refresh: cut to the 
   await expectShowing(page, 40);
 });
 
-test("a refresh is not started while the previous one is still waiting for its answer", async ({
+// Replaces "a refresh is not started while the previous one waits": design §4b's
+// box (2026-12-05) bounds the wait at 25 s, under the 30 s tick, so a second
+// refresh can no longer be seen starting while the first still waits.
+test("a slow answer inside 25 s is still applied, and the next tick starts a fresh refresh", async ({
   page,
   net,
 }) => {
@@ -196,13 +217,14 @@ test("a refresh is not started while the previous one is still waiting for its a
   const release = net.holdPhotoReads();
   await page.clock.runFor(sec(31)); // the refresh at 30
   await expect.poll(() => photoReads(net).length).toBe(1);
-  await page.clock.runFor(sec(30)); // t = 61: the refresh at 60 finds one outstanding
-  await page.waitForTimeout(300);
-  expect(photoReads(net)).toHaveLength(1);
-
-  release();
+  await page.clock.runFor(sec(19)); // t = 50: twelve advances, back on photo 10
+  await expectShowing(page, 10);
+  net.scenario.db = net.scenario.db.filter((p) => p.id !== tvPhoto(10).id);
+  release(); // 20 s after it was asked: slow, not abandoned
   await refreshLanded(page, net, 1);
-  await page.clock.runFor(sec(30)); // t = 91: the refresh at 90
+  await expect(onScreen(page)).not.toHaveAttribute("alt", guest(10));
+  expect(photoReads(net)).toHaveLength(1);
+  await page.clock.runFor(sec(11)); // t = 61: the refresh at 60
   await expect.poll(() => photoReads(net).length).toBe(2);
 });
 
@@ -218,4 +240,29 @@ test("a burst of live arrivals does not stall the advance", async ({
     net.realtime.pushChange("INSERT", tvPhoto(100 + i * 10));
   }
   await expectShowing(page, 40); // ticks at 4, 8, 12
+});
+
+test("a refresh that never answers is abandoned after 25 s, and the next one delivers a removal", async ({
+  page,
+  net,
+}) => {
+  await open(page, net); // signed out: the refresh is the only way to learn of a removal
+  net.hangNextPhotoReads(); // the first refresh's photos read is never answered
+  await page.clock.runFor(sec(31)); // the refresh at 30
+  await expect.poll(() => photoReads(net).length).toBe(1);
+  await expectShowing(page, 20);
+
+  // Photo 40 is taken off the TV while that request hangs.
+  net.scenario.db = net.scenario.db.filter((p) => p.id !== tvPhoto(40).id);
+  await page.clock.runFor(sec(25)); // t = 56: the abandon at 55 has fired
+  await page.clock.runFor(sec(5)); // t = 61: the refresh at 60 is a fresh one
+  await refreshLanded(page, net, 2);
+  expect(photoReads(net)).toHaveLength(2);
+  await expect(onScreen(page)).not.toHaveAttribute("alt", guest(40));
+
+  // And it does not come back: a whole pass and more without Guest 40.
+  for (let i = 0; i < 7; i++) {
+    await page.clock.runFor(sec(4));
+    await expect(onScreen(page)).not.toHaveAttribute("alt", guest(40));
+  }
 });

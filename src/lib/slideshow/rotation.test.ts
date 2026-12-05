@@ -578,6 +578,11 @@ describe("the property: only advance, or the current photo leaving, changes the 
   const SEED = 20261201;
   const ACTIONS = 2500;
   const POOL = 30;
+  // The small-pool variant (T4.2a): five ids, two on screen at the start, so the
+  // run keeps passing through the empty state.
+  const SMALL_SEED = 20261205;
+  const SMALL_POOL = 5;
+  const SMALL_ACTIONS = 6000;
 
   function mulberry32(seed: number) {
     let a = seed >>> 0;
@@ -590,14 +595,32 @@ describe("the property: only advance, or the current photo leaving, changes the 
     };
   }
 
-  it(`holds over ${ACTIONS} actions (seed ${SEED})`, () => {
-    const rand = mulberry32(SEED);
+  type Stats = {
+    counts: Record<string, number>;
+    /** Times an action took the screen from showing a photo to empty. */
+    emptied: number;
+    emptiedByRemove: number;
+    emptiedByRefresh: number;
+    /** Times an action took the screen from empty to showing a photo. */
+    filled: number;
+    filledByUpsert: number;
+    filledByRefresh: number;
+  };
+
+  /**
+   * One seeded run. `emptyAnswer` is the chance that a refresh's whole answer is
+   * empty: with a pool of 30 an empty answer by chance is vanishingly unlikely,
+   * so the big run sets it to 0 and only the small-pool variant forces it.
+   */
+  function runProperty(seed: number, actions: number, pool: number, initial: number, emptyAnswer: number): Stats {
+    const rand = mulberry32(seed);
     const pick = (n: number) => Math.floor(rand() * n);
     // Each id has one fixed place in playing order; its other columns vary by version.
     const row = (n: number, version = 0, over: Partial<Photo> = {}) =>
       ph(n, { uploader_name: `v${version}`, ...over });
 
-    let state = initRotation(Array.from({ length: 10 }, (_, i) => row(i * 3 + 1)));
+    const step = Math.max(1, Math.floor(pool / initial));
+    let state = initRotation(Array.from({ length: initial }, (_, i) => row(i * step + 1)));
     let seq = 0;
     let version = 0;
     let lastStart = -1;
@@ -606,11 +629,12 @@ describe("the property: only advance, or the current photo leaving, changes the 
     const removedLive = new Map<string, number>();
     const counts: Record<string, number> = {};
     const used = (k: string) => (counts[k] = (counts[k] ?? 0) + 1);
+    const stats: Stats = { counts, emptied: 0, emptiedByRemove: 0, emptiedByRefresh: 0, filled: 0, filledByUpsert: 0, filledByRefresh: 0 };
 
-    for (let i = 0; i < ACTIONS; i++) {
+    for (let i = 0; i < actions; i++) {
       seq++;
       const before = state;
-      const n = pick(POOL) + 1;
+      const n = pick(pool) + 1;
       const r = rand();
       let action: RotationAction;
       if (r < 0.3) action = { type: "advance" };
@@ -619,14 +643,15 @@ describe("the property: only advance, or the current photo leaving, changes the 
       else if (r < 0.8) action = { type: "refreshStarted" };
       else if (outstanding) {
         const photos: Photo[] = [];
-        for (let m = 1; m <= POOL; m++) {
+        for (let m = 1; m <= pool; m++) {
           if (rand() < 0.5) {
             const q = rand();
             photos.push(row(m, ++version, q < 0.1 ? { status: "pending" } : q < 0.2 ? { in_slideshow: false } : {}));
           }
         }
-        // Occasionally the whole answer is empty, and occasionally a duplicate rides along.
-        if (photos.length > 0 && rand() < 0.1) photos.push(photos[0]);
+        // Sometimes the whole answer is empty (see `emptyAnswer`), and sometimes a duplicate rides along.
+        if (rand() < emptyAnswer) photos.length = 0;
+        else if (photos.length > 0 && rand() < 0.1) photos.push(photos[0]);
         action = { type: "refreshed", photos };
       } else action = { type: "advance" };
       used(action.type);
@@ -648,6 +673,19 @@ describe("the property: only advance, or the current photo leaving, changes the 
       }
 
       state = rotationReducer(state, action);
+
+      const wasEmpty = before.photos.length === 0;
+      const isEmpty = state.photos.length === 0;
+      if (!wasEmpty && isEmpty) {
+        stats.emptied++;
+        if (action.type === "remove") stats.emptiedByRemove++;
+        if (action.type === "refreshed") stats.emptiedByRefresh++;
+      }
+      if (wasEmpty && !isEmpty) {
+        stats.filled++;
+        if (action.type === "upsert") stats.filledByUpsert++;
+        if (action.type === "refreshed") stats.filledByRefresh++;
+      }
 
       // Invariants (§8a).
       const got = ids(state);
@@ -672,9 +710,28 @@ describe("the property: only advance, or the current photo leaving, changes the 
       }
     }
 
+    return stats;
+  }
+
+  it(`holds over ${ACTIONS} actions (seed ${SEED})`, () => {
+    const { counts } = runProperty(SEED, ACTIONS, POOL, 10, 0);
     // The run exercised every kind of action.
     for (const k of ["advance", "upsert", "remove", "refreshStarted", "refreshed"]) {
       expect(counts[k] ?? 0, `${k} was exercised`).toBeGreaterThan(50);
     }
+  });
+
+  it(`holds over ${SMALL_ACTIONS} actions on a small pool that keeps emptying (seed ${SMALL_SEED})`, () => {
+    const st = runProperty(SMALL_SEED, SMALL_ACTIONS, SMALL_POOL, 2, 0.15);
+    for (const k of ["advance", "upsert", "remove", "refreshStarted", "refreshed"]) {
+      expect(st.counts[k] ?? 0, `${k} was exercised`).toBeGreaterThan(50);
+    }
+    // It passes through the empty state again and again, by each route (US-51, US-52).
+    expect(st.emptied, "times the screen emptied").toBeGreaterThanOrEqual(10);
+    expect(st.emptiedByRemove, "the last photo leaving by a live remove").toBeGreaterThanOrEqual(3);
+    expect(st.emptiedByRefresh, "a refresh emptying the screen").toBeGreaterThanOrEqual(3);
+    expect(st.filled, "times a first photo arrived").toBeGreaterThanOrEqual(10);
+    expect(st.filledByUpsert, "a first photo arriving by upsert").toBeGreaterThanOrEqual(3);
+    expect(st.filledByRefresh, "a first photo arriving by a refresh").toBeGreaterThanOrEqual(3);
   });
 });

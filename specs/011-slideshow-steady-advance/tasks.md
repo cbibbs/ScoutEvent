@@ -147,7 +147,7 @@ changes before T1.1.
 - [x] T4.1 **Everything green:** `npm run lint`, `npm run build`,
       `npm test`. Record the counts. A case that cannot pass is a spec
       problem: stop and fix the spec, do not loosen the assertion.
-      **Done 2026-12-05**, after T5.1's rows were added (counts are the final ones). `npm run lint` clean. `npm run build` passes; its route list has no `/fixtures` route. `npm test` 375 passed in 21 files (308 before this feature, +67). `npm run test:db` 115 passed, 0 failed. `npm run test:layout`, all five projects: **578 passed, 257 skipped, 0 failed** (before T5.1's rows: 572 passed, 233 skipped; the six new rows run on desktop-1280 only and skip on the other four projects). The 10 ✘ lines in the list reporter are `guard.spec.ts`'s two expected-failure rows per project, which count as passed.
+      **Done 2026-12-05**, after T5.1's rows were added (counts are the final ones). `npm run lint` clean. `npm run build` passes; its route list has no `/fixtures` route. `npm test` 376 passed in 21 files (308 before this feature, +68). `npm run test:db` 115 passed, 0 failed. `npm run test:layout`, all five projects: **579 passed, 261 skipped, 0 failed** (re-run after T4.2a, which added row 7; the 578/257 above were before it) (before T5.1's rows: 572 passed, 233 skipped; the six new rows run on desktop-1280 only and skip on the other four projects). The 10 ✘ lines in the list reporter are `guard.spec.ts`'s two expected-failure rows per project, which count as passed.
 - [ ] T4.2 **Cold review**, by the `reviewer` agent, of the diff against
       this spec, briefed with the spec and the diff and **not** the
       implementer's account (`CLAUDE.md`). Record each round's findings
@@ -165,7 +165,7 @@ changes before T1.1.
         It was raised in the implementer's report and clarified in §8a
         (`17c0b0c`). It is consistent with US-50 and US-51, so nothing
         on screen changes.
-- [ ] T4.2a **Fixes from T4.2 round 1, before merging** (planner role,
+- [x] T4.2a **Fixes from T4.2 round 1, before merging** (planner role,
       2026-12-05).
       1. **The rows' timing assumption is checked, not assumed.**
          `slideshow.spec.ts` pauses the clock after hydration, so rows
@@ -205,6 +205,10 @@ changes before T1.1.
          - Correct the comment claiming "Occasionally the whole answer is
            empty".
       Then re-run T4.1 in full and update its counts.
+      **Done 2026-12-05.**
+      1. `slideshow.spec.ts`: rows 1, 3 and 4 now call `noRefreshYet` after their opening `runFor` (waits 300 ms, asserts no photos read has happened, with a message naming the cause), and the pause is `pauseAt(now + 250)`, read in the same step as the time. **Forced-gap experiment** (a `waitForTimeout(1400)` before the pause, scratch edit, restored): against the new component rows 1, 3 and 4 now **fail** (as does row 2, on timing); against the pre-C26 component rows 1-5 fail. Before, with the same gap, row 4 passed on the old component and row 3 passed with the resurrection bug, per the review.
+      2. `REFRESH_ABANDON_MS = 25_000` in `src/components/manage/constants.ts`; in `Slideshow.tsx` an `AbortController` per refresh, aborted by a `setTimeout`, `.abortSignal()` on the photos read, the event read and the count, `clearTimeout` and the in-flight clear in the `finally`; an abort dispatches nothing (the client returns a null answer). New row 7 (signed-out, the first photos read never answered, via a new additive `net.hangNextPhotoReads()`): **seen red first** against the code without the abort (`Expected: >= 2, Received: 1` reads; the removal never arrives). Green now. **Row 5 changed, not loosened by choice:** its old claim, "no second refresh is started while the first waits, still at 61 s", is the exact behaviour the box replaces, and with a 25 s abandon under a 30 s tick no second refresh can be seen starting while the first waits. It became "a slow answer inside 25 s (released at 50 s) is still applied, and the tick at 60 starts a fresh refresh". The one-at-a-time guard itself is now unobservable at this cadence; it stays as a guard against timer drift.
+      3. `rotation.test.ts`: the property run is now a function; a small-pool variant (seed 20261205, 5 ids, 2 initial, 15% empty answers). It was **seen failing first** on coverage, not on an invariant: at 2,500 actions only 2 first photos arrived by a refresh (asserted at least 3), so it runs **6,000** actions. Result: the screen emptied 101 times (51 by the last photo leaving by `remove`, 50 by a refresh) and refilled 101 times (88 by `upsert`, 13 by `refreshed`); asserted at least 10 empties and 10 fills and at least 3 of each route. The wrong comment is replaced: with a pool of 30 an empty answer by chance is vanishingly unlikely, so the big run sets the empty-answer chance to 0 and says so.
 - [ ] T4.3 **Deploy, then the owner's five-minute check** (P3; design
       §9c). Push to `main`; confirm a Production deployment reached a
       terminal state and the live site serves it (`PROJECT.md`, deploy

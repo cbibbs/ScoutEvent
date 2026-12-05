@@ -5,6 +5,13 @@ export const LIBRARY_PAGE_SIZE = 24;
 
 export const POLL_FALLBACK_MS = 30_000;
 
+// A slideshow refresh that has not been answered by now is abandoned, so a
+// request that hangs cannot stop every later refresh (Feature 011 design §4b,
+// brought forward from Feature 014 §5). Under POLL_FALLBACK_MS, so a hung
+// refresh never delays the next one; above the client's own retries of a
+// failed read (up to three, after 1, 2 and 4 s).
+export const REFRESH_ABANDON_MS = 25_000;
+
 // After a change lands, re-ask the server for section counts rather than
 // guessing them locally (design.md §3). Debounced so a burst of uploads
 // or one bulk action collapses into a single refresh.
