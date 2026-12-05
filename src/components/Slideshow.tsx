@@ -1,10 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { createClient } from "@/lib/supabase/client";
 import { computeUploadsOpen } from "@/lib/uploadWindow";
 import { POLL_FALLBACK_MS } from "@/components/manage/constants";
+import {
+  actionFromChange,
+  currentPhoto,
+  initRotation,
+  rotationReducer,
+} from "@/lib/slideshow/rotation";
 import type { Event, Photo } from "@/lib/supabase/types";
 
 // The QR card scales with the display rather than staying a fixed pixel
@@ -67,11 +73,20 @@ export function Slideshow({
   initialPhotoCount: number;
 }) {
   const supabase = useMemo(() => createClient(), []);
-  const [photos, setPhotos] = useState(initialPhotos);
-  // Monotonically increasing counter; the photo shown is derived from it
-  // via `% photos.length` at render time, so it never needs reclamping
-  // when the photo list shrinks or grows.
-  const [tick, setTick] = useState(0);
+  // The photos in playing order and *which one is on screen, by id*
+  // (Feature 011 design §2). The screen never works out its photo from a
+  // count and the list's length, so a photo joining or leaving, or a
+  // refresh, cannot move it; only an advance, or the photo itself leaving,
+  // does (src/lib/slideshow/rotation.ts).
+  const [rotation, dispatch] = useReducer(
+    rotationReducer,
+    initialPhotos,
+    initRotation,
+  );
+  // True while a background refresh is waiting for its answer, so refreshes
+  // never overlap and the reducer has exactly one request to reconcile
+  // against (design §4c). Written only inside the refresh's callback.
+  const refreshInFlightRef = useRef(false);
   const [uploadsOpen, setUploadsOpen] = useState(initialUploadsOpen);
   // Whether moderation is on gates the join QR the same as the upload
   // window does (design.md §4): nothing should invite a roomful of
@@ -103,8 +118,10 @@ export function Slideshow({
     upload_ends_at: initialUploadEndsAt,
   });
 
-  // Realtime: append newly-approved photos, drop ones no longer approved
-  // (design.md §6).
+  // Realtime: a photo that joins takes its place in playing order and is
+  // shown when the rotation reaches it; one that leaves is dropped, and the
+  // screen cuts away only if it was the one on screen (Feature 011 design
+  // §3, §4). The mapping from a change to an action is rotation.ts's.
   useEffect(() => {
     const channel = supabase
       .channel(`photos-${eventId}`)
@@ -117,25 +134,15 @@ export function Slideshow({
           filter: `event_id=eq.${eventId}`,
         },
         (payload) => {
-          const row = payload.new as Photo | undefined;
-          const oldRow = payload.old as Partial<Photo> | undefined;
-
-          if (payload.eventType === "DELETE") {
-            const deletedId = oldRow?.id;
-            if (deletedId) {
-              setPhotos((prev) => prev.filter((p) => p.id !== deletedId));
-            }
-            return;
-          }
-
-          if (!row) return;
-
-          setPhotos((prev) => {
-            const withoutThis = prev.filter((p) => p.id !== row.id);
-            return row.status === "approved" && row.in_slideshow
-              ? [...withoutThis, row]
-              : withoutThis;
-          });
+          const action = actionFromChange(
+            {
+              eventType: payload.eventType,
+              new: payload.new as Partial<Photo>,
+              old: payload.old as Partial<Photo>,
+            },
+            eventId,
+          );
+          if (action) dispatch(action);
         },
       )
       .subscribe();
@@ -186,7 +193,11 @@ export function Slideshow({
   }, [eventId, supabase]);
 
   // Self-healing poll in case the realtime subscription silently drops on
-  // a screen left running for hours (design.md §6). Also re-reads the
+  // a screen left running for hours (design.md §6). It is also the only
+  // path guaranteed to tell a signed-out screen that a photo has left
+  // (Feature 011 design §1c), so it applies the answer as the full
+  // membership through the reducer, which keeps what live updates changed
+  // since the request was made (design §4c). Also re-reads the
   // event's upload window alongside the photos, so an organizer
   // shortening upload_ends_at mid-show takes effect here within one poll
   // — the fixed-cutoff case below is immediate, but a live edit to the
@@ -194,8 +205,17 @@ export function Slideshow({
   // (design.md §2).
   useEffect(() => {
     const id = setInterval(async () => {
-      const [{ data: freshPhotos }, { data: freshEvent }, { data: freshCount }] =
-        await Promise.all([
+      // One refresh at a time: a slow network skips a beat rather than
+      // piling requests up (design §4c).
+      if (refreshInFlightRef.current) return;
+      refreshInFlightRef.current = true;
+      dispatch({ type: "refreshStarted" });
+      try {
+        const [
+          { data: freshPhotos },
+          { data: freshEvent },
+          { data: freshCount },
+        ] = await Promise.all([
           supabase
             .from("photos")
             .select("*")
@@ -217,25 +237,31 @@ export function Slideshow({
           // exactly this (design.md §3).
           supabase.rpc("event_photo_count", { p_event_id: eventId }),
         ]);
-      if (freshPhotos) setPhotos(freshPhotos);
-      if (freshEvent) {
-        uploadWindowRef.current = freshEvent;
-        setUploadsOpen(
-          computeUploadsOpen(
-            freshEvent.upload_starts_at,
-            freshEvent.upload_ends_at,
-          ),
-        );
-        setModerationEnabled(freshEvent.moderation_enabled);
-        setUploadsPaused(freshEvent.uploads_paused);
-        setPhotoLimit(freshEvent.photo_limit);
+        if (freshPhotos) dispatch({ type: "refreshed", photos: freshPhotos });
+        if (freshEvent) {
+          uploadWindowRef.current = freshEvent;
+          setUploadsOpen(
+            computeUploadsOpen(
+              freshEvent.upload_starts_at,
+              freshEvent.upload_ends_at,
+            ),
+          );
+          setModerationEnabled(freshEvent.moderation_enabled);
+          setUploadsPaused(freshEvent.uploads_paused);
+          setPhotoLimit(freshEvent.photo_limit);
+        }
+        if (typeof freshCount === "number") setPhotoCount(freshCount);
+      } finally {
+        refreshInFlightRef.current = false;
       }
-      if (typeof freshCount === "number") setPhotoCount(freshCount);
     }, POLL_FALLBACK_MS);
     return () => clearInterval(id);
   }, [eventId, supabase]);
 
-  // Auto-advance. Also re-evaluates "are uploads open" on every tick
+  // Auto-advance: shows the photo after the current one, as the collection
+  // then stands (design §2, §6). Nothing that changes the collection touches
+  // this timer, so a photo that stays on screen keeps its display time. Also
+  // re-evaluates "are uploads open" on every tick
   // rather than on a second timer, so a slideshow left running for hours
   // stops advertising the QR within one slide of the cutoff without
   // anyone reloading the screen (design.md §2). Reads uploadWindowRef
@@ -247,7 +273,7 @@ export function Slideshow({
   useEffect(() => {
     const ms = Math.max(2, intervalSeconds) * 1000;
     const id = setInterval(() => {
-      setTick((t) => t + 1);
+      dispatch({ type: "advance" });
       setUploadsOpen(
         computeUploadsOpen(
           uploadWindowRef.current.upload_starts_at,
@@ -258,7 +284,7 @@ export function Slideshow({
     return () => clearInterval(id);
   }, [intervalSeconds]);
 
-  const current = photos.length > 0 ? photos[tick % photos.length] : undefined;
+  const current = currentPhoto(rotation);
 
   // The join QR is the broadcast invitation to a roomful of strangers
   // (design.md §4, US-21/US-22/US-23): it shows only while uploads are

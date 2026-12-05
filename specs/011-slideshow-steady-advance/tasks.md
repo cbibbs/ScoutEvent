@@ -100,7 +100,7 @@ changes before T1.1.
 
 ## Phase 2 — Wiring (design §8b)
 
-- [ ] T2.1 **`Slideshow.tsx` uses the reducer.** Replace `photos` and
+- [x] T2.1 **`Slideshow.tsx` uses the reducer.** Replace `photos` and
       `tick` with `useReducer(rotationReducer, initialPhotos,
       initRotation)`; render `currentPhoto(rotation)` with
       `<img key={current.id}>` kept; the auto-advance interval
@@ -114,7 +114,8 @@ changes before T1.1.
       effect's dependencies are `intervalSeconds` (and at most the
       stable `dispatch`); the event-row channel and the QR are
       untouched. Record each.
-- [ ] T2.2 **The refresh goes through the reducer** (design §4c, §8b).
+      **Done 2026-12-05.** `npm run lint` clean (React Compiler rules), `npm run build` passes, `npm test` 375 green. In the diff: no `tick`/`setTick`, no `% photos.length`, no `setPhotos` (the word "tick" remains only in comments about the interval); the advance effect's dependencies are `[intervalSeconds]` alone; the photos channel's are unchanged `[eventId, supabase]`; the event-row channel and the QR are untouched; `<img key={current.id}>` kept; the interval's upload-window re-check is unchanged. Not seen in a browser by this task (T5.1 does).
+- [x] T2.2 **The refresh goes through the reducer** (design §4c, §8b).
       A ref marks a refresh in flight; the interval callback returns at
       once while it is set; otherwise it sets it, dispatches
       `refreshStarted`, and clears it in a `finally`. A photos answer
@@ -124,6 +125,7 @@ changes before T1.1.
       only inside callbacks, and a failed photos query dispatches
       nothing. Record each.
 
+      **Done 2026-12-05.** Lint and build pass. In the diff: `refreshInFlightRef` is written only inside the interval callback (set before `refreshStarted`, cleared in a `finally`); the callback returns at once while it is set; `refreshed` is dispatched only inside `if (freshPhotos)`, so a failed photos query dispatches nothing; the event and count halves are unchanged. Exercised in a browser by T5.1.
 ## Phase 3 — Records
 
 - [x] **Amendments, made while writing this feature** (design §12),
