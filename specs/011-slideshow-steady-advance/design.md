@@ -317,6 +317,25 @@ watches. Provisional because it is an instruction to the organizer, and
 because its speed rests on §1c's reading of the documentation until
 T4.3 observes it.
 
+> **Amended 2026-12-05, from T4.2's cold review (planner role; T4.2a).**
+> "Skipped until it answers" had no bound when a request **never**
+> answers. The guard would then stay set for the life of the page, and
+> a signed-out screen would stop learning of removals. The old code
+> polled every 30 s whatever happened, so this was new with this
+> feature.
+> - **Fix:** Feature 014 §5's rule is brought forward. Each refresh gets
+>   an `AbortController`, aborted by a `setTimeout` of **25 s**
+>   (`REFRESH_ABANDON_MS`), and passes its signal to every request it
+>   makes, with `.abortSignal()`.
+> - **An abandoned refresh is a failed one:** nothing is dispatched for
+>   it, the `finally` clears the in-flight mark, and the next tick
+>   starts a fresh refresh. `refreshStarted` replaces the sets it left.
+> - **The removal bound** is unchanged while requests are answered. If
+>   a request hangs, the bound becomes one extra interval instead of
+>   never.
+> - Feature 014 keeps §5 for its own new requests, and reuses this
+>   constant.
+
 ### 4c. A removed photo never comes back by itself
 
 Two races exist because a refresh takes time to answer:

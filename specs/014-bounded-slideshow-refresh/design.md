@@ -260,6 +260,14 @@ slideshow's refresh.
   a request that hangs it becomes one extra interval, instead of
   never.
 
+> **Brought forward 2026-12-05 into Feature 011 (its T4.2a, design §4b's
+> box)**, after Feature 011's cold review found that its one-at-a-time
+> guard made a hung request stop every later refresh. Feature 011 builds
+> `REFRESH_ABANDON_MS` and the abort for today's three requests. This
+> feature passes the same signal to its new ones (`fetchMembershipIds`,
+> `fetchSlideshowRows`, `fetchSlideshowAll`), and its §10c abandon row
+> may reuse Feature 011's.
+
 The event page's reads are not on this path and are left as they are.
 
 ## 6. Edge cases

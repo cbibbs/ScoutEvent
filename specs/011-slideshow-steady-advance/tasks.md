@@ -152,6 +152,59 @@ changes before T1.1.
       this spec, briefed with the spec and the diff and **not** the
       implementer's account (`CLAUDE.md`). Record each round's findings
       and fixes here.
+      **Round 1, 2026-12-05 (`a920500..17c0b0c`): Go.**
+      - No defect in the reducer or the wiring. Every mutation tried was
+        caught. Rows 1-5 fail against the old `Slideshow.tsx` exactly as
+        recorded, and row 6 fails under its named breakage.
+      - Counts: lint clean; build with no `/fixtures` route; `npm test`
+        375; `test:db` 115; `test:layout` 578 passed, 257 skipped, 0
+        failed.
+      - Findings 1-3 are fixed before merging, as T4.2a.
+      - Finding 4 is a record gap: the "last photo wraps" reading of §8a
+        was pinned by a unit case in `d0c7ecf` before the spec said so.
+        It was raised in the implementer's report and clarified in §8a
+        (`17c0b0c`). It is consistent with US-50 and US-51, so nothing
+        on screen changes.
+- [ ] T4.2a **Fixes from T4.2 round 1, before merging** (planner role,
+      2026-12-05).
+      1. **The rows' timing assumption is checked, not assumed.**
+         `slideshow.spec.ts` pauses the clock after hydration, so rows
+         1, 3 and 4 assume less than 1 s passed between mount and the
+         pause.
+         - The review forced a gap of about 1.4 s. Row 4 then passed
+           against the old component, and row 3 passed with the
+           resurrection bug (the `removed` filter dropped from
+           `refreshed`).
+         - After each row's opening `runFor`, assert the phase the row
+           depends on, e.g. that no photo read has happened yet. A slow
+           start then fails loudly instead of passing.
+         - Also make `pauseAt(now + 50)` unable to throw "Cannot
+           fast-forward to the past", e.g. with a wider margin, or a
+           time read in the same `evaluate`.
+         - Re-run the review's forced-gap experiment: rows 3 and 4 must
+           now fail, not pass, under it.
+      2. **A refresh unanswered for 25 s is abandoned** (design §4b's
+         box).
+         - Add `REFRESH_ABANDON_MS = 25_000` and an `AbortController`
+           per refresh, aborted by a `setTimeout`, with `.abortSignal()`
+           on all three of the refresh's requests (the photos read, the
+           event read and the count).
+         - An abort dispatches nothing, and the `finally` clears the
+           in-flight mark and the timer.
+         - Row, written red against the current code: a signed-out
+           screen, its photos read held and never answered. After 25 s,
+           the next tick starts a second refresh, which delivers a
+           removal, and the removed photo leaves.
+         - The current code makes only one read, and the photo stays.
+      3. **The property test reaches an empty screen.** Add a seeded
+         variant with a small pool (e.g. 5 ids, 2 initial) that passes
+         through the empty state at least 10 times per run, asserted.
+         - It must cover a first photo arriving on an empty screen by
+           `upsert` and by `refreshed`, a refresh emptying the screen,
+           and the last photo leaving.
+         - Correct the comment claiming "Occasionally the whole answer is
+           empty".
+      Then re-run T4.1 in full and update its counts.
 - [ ] T4.3 **Deploy, then the owner's five-minute check** (P3; design
       §9c). Push to `main`; confirm a Production deployment reached a
       terminal state and the live site serves it (`PROJECT.md`, deploy
