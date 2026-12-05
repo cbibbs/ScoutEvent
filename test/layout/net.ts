@@ -6,6 +6,7 @@ import {
 } from "../../src/test/layoutFixtures";
 import type { Photo } from "../../src/lib/supabase/types";
 import { RealtimeFake } from "./realtime";
+import { ApproverFake } from "./approver";
 
 // The layout check's network (Feature 010 design §7a, §7b).
 //
@@ -110,6 +111,8 @@ export class Net {
   requests: RecordedRequest[] = [];
   /** The realtime fake: silent until a test calls `realtime.answer()` (Feature 012 §7b). */
   realtime = new RealtimeFake();
+  /** The anonymous sign-in and reviewer-link endpoints (Feature 009 Phases 3-5). */
+  approver = new ApproverFake();
   scenario: Scenario = { db: [] };
   private imageGate: Promise<void> | null = null;
   private scriptGate: Promise<void> | null = null;
@@ -340,6 +343,13 @@ export class Net {
       const { matched } = evaluate(events, url.searchParams);
       for (const r of matched) Object.assign(r, body);
       return route.fulfill({ status: 204, headers: CORS });
+    }
+
+    // Feature 009: anonymous sign-in, the claim, and the reviewer-link tables.
+    if (
+      await this.approver.answer(route, method, path, url.searchParams, body, CORS)
+    ) {
+      return;
     }
 
     // The slideshow's refresh asks for the event's photo count (Feature 011 §9b):

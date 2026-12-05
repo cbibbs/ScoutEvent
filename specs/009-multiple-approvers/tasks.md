@@ -605,7 +605,7 @@ reviews, and their presence live is confirmed. Rounds so far:
 
 ## Phase 3 — Claiming a place
 
-- [ ] T3.1 Route `/approve/[token]`, outside the `/dashboard` proxy
+- [x] T3.1 Route `/approve/[token]`, outside the `/dashboard` proxy
       matcher, server-rendering `approver_link_preview`: event name,
       places remaining, one button. Nothing is consumed by loading the
       page — a messaging app's link preview must cost nothing.
@@ -615,16 +615,53 @@ reviews, and their presence live is confirmed. Rounds so far:
       48px tall, every failure message wrapping, no sideways scroll at
       360px. Add a claim-page scenario for each state to Feature 010's
       layout check (`npm run test:layout`).
-- [ ] T3.2 The claim action: use the existing session if there is one
+      **Done 2026-12-05 (Phase 3 build).** `/approve/[token]` (route
+      `src/app/approve/[token]/page.tsx`, view `src/components/approve/ClaimView.tsx`)
+      renders `approver_link_preview` server-side; the view creates no client
+      until the button is pressed. Rows `test/layout/approve.spec.ts`: every
+      state renders with no sideways scroll, "loading consumed nothing"
+      (no `/auth/` and no claim request), button at least 48 px and full
+      width, singular "1 place left". **Seen red first** against a stub
+      view that rendered nothing: 25 of 25 rows failed on phone-390. Layout
+      run: 123 passed, 2 skipped on five projects.
+      **One gap the spec left, taken in the least restrictive way:** a
+      full link (0 places left) must still let a holder through (US-33,
+      T3.4), but design §3 says "places full" with nothing to press. The
+      page says the places are taken and offers a secondary "I already have
+      a place here" button; pressing it is the idempotent claim. Planner to
+      confirm or change.
+- [x] T3.2 The claim action: use the existing session if there is one
       (never sign an owner out), otherwise anonymous sign-in, then
       `claim_approver_place`. Then `router.replace('/dashboard/<slug>')`
       so the token leaves the address bar and history. `no-referrer`
       and `noindex` on the page. Design §3 (US-33, last clause).
-- [ ] T3.3 Every failure state, each distinguishable and none of which
+      **Done 2026-12-05.** `src/lib/approver/claim.ts` (`claimPlace`): reuse
+      any session; account session stops before anything; otherwise
+      `signInAnonymously`, then the claim; `router.replace`; `referrer:
+      no-referrer` and `robots noindex` from `src/components/approve/metadata.ts`
+      (shared by the route and the fixture, row asserts both tags). 16 unit
+      tests, **seen red** (module absent). Layout rows: order is sign-up then
+      claim with the session's token, anonymous session reused (no second
+      sign-in), history length unchanged. **Breakage seen:** `router.push`
+      instead of `replace` failed the history row (Expected 2, Received 3);
+      restored. Net fake additions (`test/layout/approver.ts`, wired in
+      `net.ts`): `POST /auth/v1/signup` (ok / anonymous_provider_disabled 422 /
+      over_request_rate_limit 429 / 500), `/auth/v1/logout`, the claim RPC
+      (refused without a session token, as the database does), and the
+      reviewer-link tables and rotate RPC for Phase 4.
+- [x] T3.3 Every failure state, each distinguishable and none of which
       may look like success: unrecognized link (one message for
       rotated / deleted / never existed), places full, **anonymous
       sign-in disabled** (says it is a site configuration problem),
       rate-limited (retryable, says to wait). Design §3.
+      **Done 2026-12-05.** Rows for each: config (says site setting, nothing
+      to press, no claim sent), rate (says wait, retry then works), full,
+      withdrawn at press (becomes the "no longer valid" page), any other
+      failure (says it did not work and "not been given a place", retry
+      works), the four messages pairwise different, and wrapping at phone
+      widths; a refused claim shows no success and no navigation. The
+      "sign-in refused" and "claim refused" classifications are also in the
+      unit tests. **Seen red** with the stub, as above.
 - [ ] T3.3a **An account session is refused without being disturbed**
       (design §5b): no sign-out, no place taken, and one of two
       messages — "this is your event, here is how to manage it" if the
@@ -634,11 +671,31 @@ reviews, and their presence live is confirmed. Rounds so far:
       and confirm the signed-in dashboard is intact afterwards in both
       cases. This is the one path that could sign someone out of their
       own events at a campsite.
-- [ ] T3.4 Re-opening a current link while already holding a place
+      **Automated half done 2026-12-05; live half left, so not ticked.**
+      Rows: account that owns the event (message, link to manage, no
+      button, no auth or claim request); account that does not (email shown
+      and wrapped, private window named); an account session that appeared
+      after the page rendered (cookie seeded): pressing makes no sign-in,
+      no sign-out, no claim, and the session cookie is still there.
+      **Breakage seen:** removing the account guard in `claimPlace` failed
+      that last row; restored. The page's own server-side ownership check
+      (`event_approver_links` read under the owner policy) is what the live
+      pass must confirm, as the owner and as a different organizer.
+- [x] T3.4 Re-opening a current link while already holding a place
       returns to the event and consumes nothing (US-33).
+      **Done 2026-12-05 (the page half).** A holder pressing on a full link
+      is the idempotent claim, with no new sign-in (row, with an existing
+      anonymous session cookie). That the claim consumes no second place is
+      `claim_approver_place`'s own behaviour, already in the `test:db` cases.
 - [ ] T3.5 Confirm the proxy (`src/proxy.ts`) treats an anonymous
       session as signed in for `/dashboard`, so a fresh co-approver is
       not bounced to `/login`.
+      **Automated half done 2026-12-05; live half left, so not ticked.**
+      `src/proxy.test.ts`: an anonymous session passes `/dashboard`, no
+      session goes to `/login?next=`, `/approve` is outside the matcher.
+      **Breakage seen:** redirecting anonymous users failed the first case;
+      restored. Left for the live pass: a real anonymous token through the
+      real auth service.
 
 ## Phase 4 — The owner's approver panel
 

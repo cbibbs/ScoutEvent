@@ -335,3 +335,60 @@ export function slideshowScenario(name: string): SlideshowScenario {
     db: [...initial],
   };
 }
+
+// ---------------------------------------------------------------------------
+// The claim page (Feature 009 T3.1, Feature 010 §5): what the server page
+// would hand to the view, per state it renders on arrival.
+
+export type ApproveScenarioName =
+  | "open"
+  | "last"
+  | "full"
+  | "invalid"
+  | "account-owner"
+  | "account-other";
+export const APPROVE_SCENARIOS: ApproveScenarioName[] = [
+  "open",
+  "last",
+  "full",
+  "invalid",
+  "account-owner",
+  "account-other",
+];
+
+export const FIXTURE_TOKEN = "fixtureToken-0123456789abcdefghijklmnop";
+export const LONG_EMAIL = "bartholomew.featherstonehaugh-cholmondeley@a-very-long-domain-name.example.org";
+
+export type ApproveScenario = {
+  token: string;
+  preview: { eventName: string; placesRemaining: number } | null;
+  account: { email: string | null; ownedSlug: string | null } | null;
+};
+
+export function approveScenario(name: string): ApproveScenario {
+  const preview = (placesRemaining: number) => ({ eventName: fixtureEvent().name, placesRemaining });
+  switch (name) {
+    case "open":
+      return { token: FIXTURE_TOKEN, preview: preview(3), account: null };
+    case "last":
+      return { token: FIXTURE_TOKEN, preview: preview(1), account: null };
+    case "full":
+      return { token: FIXTURE_TOKEN, preview: preview(0), account: null };
+    case "invalid":
+      return { token: FIXTURE_TOKEN, preview: null, account: null };
+    case "account-owner":
+      return {
+        token: FIXTURE_TOKEN,
+        preview: preview(3),
+        account: { email: "owner@example.org", ownedSlug: FIXTURE_SLUG },
+      };
+    case "account-other":
+      return {
+        token: FIXTURE_TOKEN,
+        preview: preview(3),
+        account: { email: LONG_EMAIL, ownedSlug: null },
+      };
+    default:
+      throw new Error(`Unknown approve scenario: ${name}`);
+  }
+}
