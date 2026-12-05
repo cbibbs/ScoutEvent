@@ -68,6 +68,44 @@ for the reasoning and the full data model.
    If you change the subject here, change it on `/login` too; the page
    quotes it so people know what to look for.
 
+7. In **Authentication → Providers**, switch on **Allow anonymous
+   sign-ins**. This is what lets a co-approver take a place from a
+   reviewer link with no account and no email; it cannot be set from SQL.
+   **Switch it on only after
+   [`20261130000000_multiple_approvers.sql`](supabase/migrations/20261130000000_multiple_approvers.sql)
+   is applied**: that migration stops an anonymous session from creating
+   events, and until it is live the setting would let anyone holding the
+   public key do so. Anonymous sign-ins are rate limited (30 an hour per
+   IP address by default, adjustable under **Authentication → Rate
+   Limits**), and a venue shares one address, so a rehearsal that
+   repeatedly claims places can reach it.
+
+### Reviewer links (several people reviewing one event)
+
+An event's owner can give a **reviewer link** to staff so they can review
+photos without an account. It is made in the owner's event page under
+"Reviewer link", and looks like `https://<your site>/approve/<token>`.
+
+- `20261130000000_multiple_approvers.sql` adds the tables
+  `event_approver_links` (one link per event, readable only by the owner)
+  and `event_approvers` (who holds a place), the functions that make,
+  preview and claim a link, and the `can_moderate_event()` check that the
+  `photos` read and update policies now use. It also limits updates on
+  `photos` to the `status` and `in_slideshow` columns. Deleting photos and
+  changing event settings stay with the owner alone.
+- Opening the link shows the event's name and the places left. Nothing is
+  used up until the person presses the button, which signs them in
+  anonymously (unless they already have a session) and takes a place.
+  Pressing it again on the same device takes no second place.
+- The owner sets how many places a link has (1 to 20, default 4), sees how
+  many are taken, can **Replace link** (the old link stops working and
+  everyone using it needs the new one) or **Stop sharing**.
+- A signed-in organizer who opens a reviewer link is told why they cannot
+  take a place and is not signed out. To help review someone else's event
+  they use a private window.
+- If the migration is not applied yet, the panel says reviewer links are
+  not available yet and the rest of the page works as before.
+
 ## Running locally
 
 ```bash

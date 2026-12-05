@@ -910,8 +910,10 @@ reviews, and their presence live is confirmed. Rounds so far:
 - [ ] T6.5 **Deploy-order rehearsal**, both directions: code without
       migration (T4.3, T5.1, T5.2) and migration without code (T2.7).
       Confirm the owner never loses a capability in either state.
-- [ ] T6.6 Update `README.md`: the anonymous sign-ins toggle as a setup
+- [x] T6.6 Update `README.md`: the anonymous sign-ins toggle as a setup
       step, what the migration does, and what an approver link is.
+      **Done 2026-12-05:** README step 7 (the anonymous sign-ins toggle, with its ordering and
+      rate limit) and a "Reviewer links" section (what the migration does, what a link is).
 
 ## Phase 7 — Follow-through
 
