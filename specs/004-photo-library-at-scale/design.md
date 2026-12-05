@@ -96,6 +96,22 @@ if (search.trim()) q = q.ilike("uploader_name", `%${search.trim()}%`);
 > to after the course (Feature 012 P12). K4's spec must either do it or
 > record why not.
 
+> **Amended by Feature 013 (K4; design §2, §5, §6), 2026-12-05.**
+> - **Keyset for both sections** *(Feature 013 P8)*: the Slideshow
+>   section orders by `(created_at, id)` ascending and the Library by
+>   `(created_at, id)` in its sort, and "Load more" fetches rows
+>   strictly after the last held. The server's first pages gain the
+>   `id` tie-breaker. That closes the omission described above.
+> - **One definition of the Library's set**, `narrowToLibrary` in
+>   `src/lib/review/library.ts`, used by the list, "Load more", the
+>   count, the days list and "all matching". The three copies of the
+>   filter below and the server page's are replaced by it.
+> - **A day filter**, "Uploaded", by the device's local day *(P5)*.
+> - **The search matches literally** (`%`, `_` and `\` escaped, `*`
+>   removed) *(P11)*.
+> - **Page sizes** become 48 for Needs Review and Library; Slideshow
+>   stays 16 *(P3)*.
+
 `NEEDS_REVIEW_PAGE_SIZE`/`SLIDESHOW_PAGE_SIZE`/`LIBRARY_PAGE_SIZE` (start
 at 8/16/24 — matches the canvas mockup's "Showing 1-8 of 47" / "Showing
 1-16 of 58" / "Showing 1-24 of 220") are tuning constants, not protocol.
@@ -173,6 +189,25 @@ patch) — the same action as its per-card button, batched. Library keeps
 checkboxes behind an explicit "Select" toggle so ordinary browsing stays
 uncluttered.
 
+> **Amended by Feature 013 (K4; design §3-§5, §7), 2026-12-05.**
+> - **A selection row of fixed height** above each grid holds "Select
+>   all shown", the count and the bulk actions, so a selection starting
+>   or ending no longer moves the grid *(Feature 013 P6)*. "Select all
+>   shown" picks only cards whose image has loaded *(P4)*.
+> - **"Select all matching"**, in the Library, for the owner *(P2)*:
+>   the whole filtered set on the server, offered once every shown card
+>   is selected. It offers **only** Remove from slideshow and Reject
+>   *(P1)*, each confirmed with its count *(P7)*, each one filtered
+>   update carrying the expected status in its filter and `event_id`
+>   first, counted with `count: "exact"`, through `decideMatching` in
+>   `decidePhoto.ts` *(P9)*. Afterwards the Library and Slideshow
+>   sections reload their first page.
+> - **A card that moves** because another left its grid ignores clicks
+>   for 400 ms *(P6)*.
+> - **Delete all matching** (Phase B, the gap): reads the matching rows,
+>   confirms their exact count, and deletes exactly those through
+>   `deletePhotos`, with progress *(P10)*.
+
 ## 3. Realtime + polling at scale (revises Feature 003 §1)
 
 Feature 003 added a realtime subscription plus a 30s poll that
@@ -237,6 +272,14 @@ this feature removes. Revised behavior:
 >
 > "Load more" now shows whenever more photos are waiting than the grid
 > holds, including when it holds none, and says so when it fails.
+
+> **Amended by Feature 013 (K4; design §4e), 2026-12-05.** After an
+> action on all photos matching the Library's filters, the Library and
+> Slideshow sections **reload their first page**, replacing what they
+> held. That is not an insertion into a loaded page: the person has
+> just changed the whole set, and a reload is the honest view of it.
+> The reloaded cards ignore clicks for 400 ms. The realtime echoes of
+> the action still arrive and are applied idempotently, as above.
 
 ## 4. "Review one at a time"
 
@@ -303,6 +346,13 @@ US-6: only the owning organizer).
 > loaded and been on screen for 400ms (Feature 010 US-43), because a
 > mis-tapped Approve has no undo. The end screen can start a fresh
 > session in one tap. Session logic above is unchanged.
+
+> **Amended by Feature 015 (K6), 2026-12-05.** The screen fetches the
+> next photo's image once the current one has loaded or failed, and the
+> next page of ten when two photos are left, so a decision does not
+> wait on the network. The walk, the horizon, the keyset paging and
+> the two figures above are unchanged. The 400ms rule runs from the
+> moment a photo appears, whether or not it was fetched ahead.
 
 ## 5. Thumbnails — deferred, two options for later
 

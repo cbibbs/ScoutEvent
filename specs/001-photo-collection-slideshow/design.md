@@ -228,6 +228,17 @@ Supabase client:
 > change that takes a row out of its view (Feature 011 §1c, inferred
 > from the provider's documentation, not yet observed).
 
+> **Amended by Feature 014 (K5), 2026-12-05; specced, not built.**
+> Step 1's list and step 4's re-fetch were silently cut at 1,000 rows,
+> the service's default per request (Feature 014 §1b). Step 4 becomes:
+> every 30 s, while the screen is in view, read the ids of the photos
+> in the slideshow, paged by id with a count on every page so none is
+> lost past any cap; fetch full rows only for ids the screen lacks;
+> apply the result through the rotation so a removal still reaches
+> every screen. A hidden screen does not refresh and catches up at once
+> on return; a refresh unanswered for 25 s is abandoned. Step 1 pages
+> the same way.
+
 > **Note for the private-bucket change (Feature 006 §6).** Step 1's
 > photo list becomes a list of objects that must be *signed* before they
 > can be shown, and this screen is the hard case: it runs unattended for
@@ -239,6 +250,9 @@ Supabase client:
 > worst-case failure window, and a URL long-lived enough to skip
 > re-minting entirely is a public URL with extra steps. Design it in
 > that feature; it is listed here so it is not discovered there.
+> *Added 2026-12-05 (Feature 014 §8):* once Feature 014 is built, the
+> poll no longer carries every photo's path. Re-minting must sign from
+> the rows the screen already holds, not from the poll's answer.
 
 ## 7. Non-goals / deferred (tracked, not built in this feature)
 

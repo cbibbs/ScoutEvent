@@ -895,6 +895,10 @@ Each row is written first and seen failing against today's code.
          reads, so a request that never settles keeps "Loading…" until
          the browser gives up. This is true of every read in the app;
          planner to decide whether any read needs an abort.
+         *Decided 2026-12-05 for one read (Feature 014 §5, P4):* the
+         slideshow's refresh, because a hung one stops a signed-out
+         screen learning of removals. It is abandoned after 25 s. The
+         event page's reads are left as they are.
       3. **Nit:** `useMinWidth.ts`'s doc comment still says "`px` CSS
          pixels"; the parameter is a CSS length.
 

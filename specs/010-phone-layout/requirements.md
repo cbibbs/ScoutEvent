@@ -360,4 +360,7 @@ status). *(P15)*
 - **Preloading the next photo** (Feature 008 K6). It is separate work,
   but it makes US-43's second criterion necessary rather than prudent
   (design §3g).
+  *Designed in Feature 015 (US-71, US-72), 2026-12-05:* one photo
+  ahead, and US-43 unchanged, its interval running from the moment a
+  photo appears.
 - Thumbnails (Feature 004 §5) and the slideshow's own playing order.

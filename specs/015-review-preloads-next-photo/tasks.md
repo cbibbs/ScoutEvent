@@ -1,0 +1,123 @@
+# Tasks: The Review Screen Fetches the Next Photo Ahead
+
+Ordered. Each task names the requirement and design section it
+implements and says how it is verified. A box is ticked `[x]` only when
+the work is done **and exercised**, per `specs/CONSTITUTION.md`. A task
+that is built but unverified says so in its own text instead.
+
+**Schedule (design §8; Feature 008 §15f, K6).** Specced 2026-12-05.
+**Live by Fri 2027-01-15**, before the 01-20 cutoff. It depends on
+nothing in flight and can start whenever a lane frees, in December if
+one does.
+
+**At the Fri 2027-01-08 capacity checkpoint** K6 is **first** in the
+cut order (K6, then K5, then K4) put to the organizer (Feature 008
+§15g). Cutting it loses speed, not safety (design §8). Record the
+organizer's decision here.
+
+**How verification works here** (design §6):
+
+- **Test-first.** `preload.ts` and `pageWanted` get Vitest unit tests
+  (`npm test`), seen failing on "not implemented".
+- **The screen** gets rows in the Playwright fixture harness
+  (`npm run test:layout`), seen failing against today's code, and the
+  decision-rule row also against a named breakage.
+- **No SQL**, and **no live check by the organizer**: the dry run's D4
+  is where it first meets the venue's network.
+- **A row or case that cannot pass is a spec problem.** Stop and come
+  back to the planner. Never loosen an assertion, least of all one of
+  the decision rule's.
+
+**Before writing code**, read the relevant guide in
+`node_modules/next/dist/docs/` (`AGENTS.md`), and `PROJECT.md`:
+"Framework specifics" (React Compiler rules) and "Organizer screens on
+phones" (the decision rule).
+
+**Files shared with other work.** `test/layout/net.ts` is also changed
+by Features 013 and 014; whichever lands second rebases. Nothing else
+in flight changes `ReviewQueue.tsx` or `session.ts`. Keep every
+existing row green.
+
+**Provisional defaults.** All are the planner's calls (P1-P4, design
+§7). Nothing waits on the organizer.
+
+## Phase 1 — The pure parts, test-first (US-71, US-72; design §2a, §3, §5, §6a)
+
+- [ ] T1.1 **Skeletons and the whole test files.**
+      `src/lib/review/preload.ts` exporting `preloadTarget`, and
+      `PREFETCH_AT` and `pageWanted` in `session.ts`, each body
+      throwing "not implemented"; every case of design §6a in
+      `preload.test.ts` and `session.test.ts`.
+      **Verify:** `npm test` runs; every new case fails on "not
+      implemented"; every existing case still passes. Record both
+      counts.
+- [ ] T1.2 **Implement** `preloadTarget` and `pageWanted`.
+      **Verify:** the cases pass; `npm run lint` clean.
+
+## Phase 2 — Rows, written red (design §6b, §6c)
+
+- [ ] T2.1 **The image log.** `test/layout/net.ts` records each image
+      request as it arrives, held or not, with its path.
+      **Verify:** every existing row stays green.
+- [ ] T2.2 **The rows** of design §6c's table, in a new
+      `test/layout/preload.spec.ts`. Run them against today's code and
+      record which fail. Expected: every new row except the ~100 ms
+      decision-rule row, which passes today because the next photo is
+      still loading at 100 ms (design §6c).
+
+## Phase 3 — Wiring (design §2b, §3, §4)
+
+- [ ] T3.1 **The next batch** (§3; P3). The page-fetch effect is keyed
+      on `pageWanted` and the cursor; one fetch at a time
+      (`fetchingRef`, as today); a failure is shown only if the queue
+      has run out when it fails, and otherwise sets `backgroundFailed`,
+      which the next page's arrival clears.
+      **Verify:** the P3 rows pass; every existing review row stays
+      green, the end screens and "Couldn't load more photos" included.
+- [ ] T3.2 **The next image** (§2a, §2b; P1, P2). An effect keyed on
+      the target's address creates the image object, sets `decoding`
+      and `src`, calls `decode()` ignoring failures, and keeps it in a
+      ref. Nothing is added to the page, nothing renders from it, and
+      no state is set in the effect.
+      **Verify:** the P1 and P2 rows pass. In the diff: the `<img>`,
+      its `key`, its ref callback, `markLoaded`, `markFailed` and
+      `decide` are unchanged; no `setState` in the new effect. Record
+      each.
+- [ ] T3.3 **The breakage** (§4, §6c; P4). In the working tree, take
+      the load record's time from the preload's `load` event instead
+      of from the element on screen. Run the ~100 ms row and record its
+      failure. Restore the code, run it again, and record the pass.
+      **Verify:** both runs recorded here. A row that survives the
+      breakage is not accepted.
+
+## Phase 4 — Records
+
+- [x] **Amendments, made while writing this feature** (design §9),
+      listed so they can be checked: Feature 004 design §4; Feature 008
+      design §5a, §15e, §15f and §15g, and tasks K6; Feature 010
+      requirements "Out of scope", design §3g and §11; `PROJECT.md`
+      ("Organizer screens on phones").
+
+## Phase 5 — Verify and ship
+
+- [ ] T5.1 **Everything green:** `npm run lint`, `npm run build`,
+      `npm test`, `npm run test:layout`. Record the counts.
+- [ ] T5.2 **Cold review** by the `reviewer` agent of the diff against
+      US-71 to US-73 and design §2-§6, briefed with the spec and the
+      diff, **not** the implementer's account (`CLAUDE.md`). Ask it to
+      repeat T3.3's breakage itself. Record each round here.
+- [ ] T5.3 **Deploy.** Push to `main`; confirm a Production deployment
+      reached a terminal state and the live site serves it (`PROJECT.md`,
+      deploy order). No migration. Record the live commit. Target:
+      **2027-01-15**.
+- [ ] T5.4 **Hand to the dry run** (Feature 008 §12c, D4): tell the
+      coordinator that seconds per photo now include fetching ahead,
+      and ask staff on iPhones to note any "Loading photo…" between
+      decisions, since Safari is where §2c is unverified. A message,
+      not code. Then tick Feature 008's K6.
+
+## Handed on, not done here
+
+- **Two photos ahead**, if D4 shows reviewers outpacing one (design
+  §2a).
+- **Fetching ahead in the slideshow** (Feature 008 W5).

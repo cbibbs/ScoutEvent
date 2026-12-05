@@ -821,6 +821,20 @@ or Delete button that silently does nothing; omit them, and omit
 "Delete selected" from the bulk toolbar rather than letting a selection
 produce a refusal for every row in it.
 
+> **Amended by Feature 013 (K4; design §4c, §7), 2026-12-05.** Two rows
+> for the table above:
+>
+> | Element | Owner | Co-approver |
+> |---|---|---|
+> | "Select all shown" and page-level bulk actions | yes | yes |
+> | "Select all matching" in the Library (Remove from slideshow, Reject over the whole filtered set) | yes | **omitted** *(Feature 013 P2, to confirm)* |
+> | "Delete all matching" (Phase B) | yes | **omitted**, as every delete control |
+>
+> The all-matching omission is **not** a security boundary: RLS lets a
+> co-approver make the same filtered update by hand, as it already lets
+> them update photos by id. It guards an honest slip that empties the
+> TV. `CONSTITUTION.md` row 8 is unchanged.
+
 > **Amended by Feature 010 (design §5), 2026-11-30: the phone layout.**
 > Co-approvers will mostly use phones, and this table says what each
 > role sees, not where. Below `lg` the manage page follows Feature 010's

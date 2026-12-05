@@ -58,6 +58,11 @@ size.
   is a first page, not an insertion, so the criterion above still
   holds: nothing is added to a grid that holds photos except a page the
   organizer asks for, at the end.
+- **Added by Feature 013 (US-61, US-64), 2026-12-05.** The criterion
+  that no photo is omitted because others left the section now applies
+  to the Slideshow and Library sections too, not only Needs Review.
+  Needs Review and Library pages hold up to 48 photos *(Feature 013
+  P3)*.
 
 ### US-13: Find and act on photos in bulk
 
@@ -76,6 +81,21 @@ photo hundreds of times.
 - A bulk action SHALL have the same effect as applying it to each
   selected photo individually (same RLS, same side effects — e.g. bulk
   Delete still removes each file from storage), just in fewer requests.
+- **Added by Feature 013 (US-60, US-62, US-63), 2026-12-05.**
+  - WHEN an organizer chooses "Select all shown" in any section, THE
+    SYSTEM SHALL select every photo there whose image has loaded, and
+    no other *(Feature 013 P4)*.
+  - THE SYSTEM SHALL let the organizer filter the Library by the day a
+    photo was uploaded *(P5)*.
+  - WHERE the organizer is the event's owner, THE SYSTEM SHALL let them
+    select every photo matching the Library's filters, not only those
+    loaded *(P2)*, and SHALL offer for that selection **only actions
+    that take photos off the screen**: Remove from slideshow, Reject,
+    and Delete (from Feature 013's Phase B, planned for 2027-02-26
+    *(P10)*). It SHALL NOT approve, restore or add to the slideshow
+    photos nobody has looked at *(P1)*. Each such action is confirmed
+    first, with its count.
+  - Needs Review gets "Select all shown" only, never "all matching".
 
 ### US-14: Fast one-at-a-time triage
 

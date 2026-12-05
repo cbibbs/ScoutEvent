@@ -33,6 +33,19 @@ ascending, with **no tie-breaker** (bursts of uploads can share a
 timestamp: `src/lib/review/keyset.ts`, header comment) and no bound. It
 passes them to `Slideshow` as `initialPhotos`.
 
+> **Corrected 2026-12-05 (Feature 014 §1b).** "No bound" is wrong: the
+> service returns at most 1,000 rows to one request unless the
+> project's "Max rows" setting is changed (installed postgrest-js
+> 2.116.0, `PostgrestQueryBuilder.ts:124`; the live value is
+> unverified). Above 1,000 photos this load, and the refresh in §1b,
+> are silently cut short. Under this feature's design the refresh is
+> the authority on membership (§5b), so a photo past the 1,000th would
+> be treated as having left. **Nothing in this feature changes for
+> it**: the course's events are expected to stay under 1,000 in the
+> slideshow (Feature 014 §1b), and Feature 014 (K5) pages past the cap.
+> If K5 is cut, raise "Max rows" above the event's photo limit before
+> S1 instead (Feature 014 §11).
+
 ### 1b. Three things write the list
 
 `src/components/Slideshow.tsx` holds the list in `photos` (line 70).
@@ -373,6 +386,14 @@ row (§1c). Keeping a cheap full-membership read (ids, or ids with
 only for ids the screen does not have. If K5 changes the snapshot's
 shape, it amends §8 here. Recorded in Feature 008 §2b-i.
 
+> **Met by Feature 014 (K5), 2026-12-05,** in exactly that shape. Each
+> refresh reads the ids in the slideshow, paged by id with a count on
+> every page, and fetches full rows only for ids the screen lacks. A
+> new `membership` action (§8a, amended) builds the snapshot inside the
+> reducer and applies `refreshed` to it, so §4c's rule and every
+> invariant hold unchanged, and a signed-out screen still learns that
+> a photo left within one refresh.
+
 ## 6. Display time (US-50, US-51)
 
 **Decision.** The single interval stays, as Feature 005 §2 decided: it
@@ -487,6 +508,21 @@ Behaviour, which the tests in §9a pin down:
 - **The property US-50 rests on:** for every action except `advance`,
   if the photo on screen before it is still in `photos` after it,
   `currentId` is unchanged.
+
+> **Amended 2026-12-05 by Feature 014 (K5; its §2d), for after this
+> feature merges. Do not build it in this feature.** One more action:
+>
+> ```ts
+> | { type: "membership"; ids: string[]; rows: Photo[] }
+> // A refresh's answer: exactly these ids were members as of the request;
+> // `rows` holds full rows for some of them.
+> ```
+>
+> It builds a snapshot (for each listed id: the screen's own row, else
+> a listed fetched row that is approved and in the slideshow, else
+> nothing) and applies `refreshed` to it. `refreshed` stays. The
+> property and invariants above apply to it unchanged; Feature 014 T2.1
+> extends §9a's seeded run to include it.
 
 ### 8b. Changes to `src/components/Slideshow.tsx`
 
