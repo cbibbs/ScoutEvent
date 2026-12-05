@@ -1,7 +1,10 @@
 import { EventSettingsForm } from "@/components/EventSettingsForm";
 import { UploadStatusControl } from "@/components/UploadStatusControl";
 import { ShareLinks } from "@/components/ShareLinks";
+import { ApproverPanel } from "@/components/manage/ApproverPanel";
 import { PhotoManager } from "@/components/manage/PhotoManager";
+import type { Role } from "@/lib/approver/access";
+import type { PanelState } from "@/lib/approver/panel";
 import type { Event, Photo } from "@/lib/supabase/types";
 import { PhoneDisclosure } from "./PhoneDisclosure";
 import { phoneOrder } from "./phoneOrder";
@@ -24,6 +27,10 @@ export type ManageEventViewProps = {
   needsReviewCountKnown?: boolean;
   /** False when the server's "On the TV" fetch failed and `tvRecent` is a placeholder []. */
   tvRecentOk?: boolean;
+  /** Who is looking (Feature 009 design §5). Defaults to the owner. */
+  role?: Role;
+  /** What the owner's reviewer-link panel starts with. Owner only; ignored for an approver. */
+  approverPanel?: PanelState;
 };
 
 export function ManageEventView({
@@ -36,6 +43,8 @@ export function ManageEventView({
   totalPhotoCount,
   needsReviewCountKnown = true,
   tvRecentOk = true,
+  role = "owner",
+  approverPanel = { status: "none" },
 }: ManageEventViewProps) {
   return (
     <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-10 max-lg:flex max-lg:flex-col max-lg:gap-8">
@@ -76,8 +85,8 @@ export function ManageEventView({
         <PhoneDisclosure title="Share with guests">
           <ShareLinks slug={event.slug} origin={origin} />
         </PhoneDisclosure>
-        {/* Feature 009 Phase 4's reviewer-link panel goes here, owner only,
-            inside its own PhoneDisclosure (design §4f). */}
+        {/* The reviewer-link panel: owner only, collapsed below lg (design §4f). */}
+        <ApproverPanel eventId={event.id} origin={origin} initial={approverPanel} />
         {/* The form renders its own PhoneDisclosure so the header can show
             "Unsaved" from the form's state (T5.6). */}
         <EventSettingsForm event={event} />

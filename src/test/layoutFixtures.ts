@@ -1,3 +1,4 @@
+import type { PanelState } from "@/lib/approver/panel";
 import type { Event, Photo } from "@/lib/supabase/types";
 import type { Cursor } from "@/lib/review/keyset";
 import { cursorOf } from "@/lib/review/keyset";
@@ -390,5 +391,25 @@ export function approveScenario(name: string): ApproveScenario {
       };
     default:
       throw new Error(`Unknown approve scenario: ${name}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The owner's reviewer-link panel (Feature 009 T4.1-T4.3).
+
+export const FIXTURE_LINK_TOKEN = "fixtureLinkToken-abcdefghijklmnopqrstuvwx";
+
+export function panelScenario(name: string): PanelState {
+  switch (name) {
+    case "none":
+      return { status: "none" };
+    case "link":
+      return { status: "link", token: FIXTURE_LINK_TOKEN, placeLimit: 4, taken: 2 };
+    case "unavailable":
+      return { status: "unavailable" };
+    case "failed":
+      return { status: "failed" };
+    default:
+      throw new Error(`Unknown panel scenario: ${name}`);
   }
 }

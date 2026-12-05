@@ -699,7 +699,7 @@ reviews, and their presence live is confirmed. Rounds so far:
 
 ## Phase 4 — The owner's approver panel
 
-- [ ] T4.1 Owner-only card on the manage page: create link, show it as
+- [x] T4.1 Owner-only card on the manage page: create link, show it as
       selectable text **and** a QR (reusing `ShareLinks`' shape),
       "N of M places taken", places selector 1-20. Design §9 (US-38).
       Note the existing `ShareLinks` origin handling —
@@ -710,16 +710,42 @@ reviews, and their presence live is confirmed. Rounds so far:
       prop here. The card goes in the panels group between "Share with
       guests" and Settings, wrapped in `PhoneDisclosure`, so below `lg`
       it is collapsed and one tap from open.
-- [ ] T4.2 Replace link: confirmation naming the consequence
+      **Done 2026-12-05.** `src/components/manage/ApproverPanel.tsx`, in
+      the panels group between Share and Settings inside `PhoneDisclosure`
+      (collapsed below `lg`), fed `origin` as Feature 010 T1.5 does; the link
+      block reuses `CopyableLink` (now exported from `ShareLinks.tsx`). The
+      server page loads the state (`loadPanelState`). Rows
+      `test/layout/approver-panel.spec.ts` (phone-390 and desktop-1280): create,
+      URL as text plus one QR, "2 of 4 places taken", selector 1-20 writing
+      `place_limit` with an `event_id` filter, phone placement and 44 px
+      controls. **Seen red first:** 19 of 19 failed (no panel), on both
+      projects. Unit: `panel.test.ts`, 14 cases, red (module absent).
+      **Not built:** a poll of "places taken". The count is the server's at
+      page load and is reset or kept by the owner's own actions; a refresh
+      shows people who have claimed since. Say if live updating is wanted.
+- [x] T4.2 Replace link: confirmation naming the consequence
       ("all N people using it will need the new one"), then
       `rotate_approver_link`. Stop sharing: delete the link row,
       memberships cascade. Design §9.
+      **Done 2026-12-05.** Rows: the Replace confirmation reads exactly
+      "Replace this link? The old link stops working and all 2 people using it
+      will need the new one."; declining sends nothing; accepting rotates and
+      shows the new link with 0 taken; Stop sharing confirms, then sends one
+      DELETE naming the event and returns to "Create"; a failed write shows an
+      error and keeps the link on screen. A delete or update that matches
+      nothing is reported as a failure, not success. Red as above.
 - [ ] T4.3 With the migration **not** applied, the panel renders
       "reviewer links aren't available yet" and the rest of the manage
       page — including Stop uploads — works normally. Verify by
       pointing a local build at a project without the migration, not
       by reasoning about it. Design §12, `specs/PROJECT.md`.
-
+      **Automated half done 2026-12-05; not ticked.** Rows against the fake
+      with its tables missing (PGRST205) or the read failing: "Reviewer links
+      aren't available yet." / "Couldn't load the reviewer link" (a failed read
+      is never "no link yet"), and Stop uploads still stops
+      (`events` PATCH names its id). Unit: 42P01 and PGRST205 both map to
+      unavailable. Not done: pointing a build at a project without the
+      migration, which needs a project this work may not reach.
 ## Phase 5 — What a co-approver sees
 
 - [ ] T5.1 `/dashboard`: **one list, chosen by session type** — an

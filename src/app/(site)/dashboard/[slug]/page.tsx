@@ -7,6 +7,7 @@ import {
   SLIDESHOW_PAGE_SIZE,
   SLIDESHOW_RECENT_COUNT,
 } from "@/components/manage/constants";
+import { loadPanelState } from "@/lib/approver/panel";
 import { resolveOrigin } from "@/lib/requestOrigin";
 import { countPendingAll, fetchPendingPage } from "@/lib/review/keyset";
 import { fetchSlideshowRecent } from "@/lib/review/slideshowRecent";
@@ -40,6 +41,11 @@ export default async function ManageEventPage({
   // section (specs/004-photo-library-at-scale design.md §1), plus a
   // total-photos count for the header stat line, plus the phone's newest-first
   // "On the TV" window (Feature 010 §4c).
+  // The owner's reviewer-link panel. A missing migration or a failed read
+  // comes back as a state to render, never a throw: this page carries Stop
+  // uploads (design §12).
+  const approverPanel = await loadPanelState(supabase, event.id);
+
   const [needsReviewPage, needsReviewCount, slideshowRes, libraryRes, totalRes, tvRecentRes] = await Promise.all([
     // Same (created_at, id) order as "Load more", so rows sharing a
     // timestamp at the page boundary cannot be lost between the two.
@@ -83,6 +89,7 @@ export default async function ManageEventPage({
       totalPhotoCount={totalRes.count ?? 0}
       needsReviewCountKnown={needsReviewCount !== null}
       tvRecentOk={tvRecentRes.ok}
+      approverPanel={approverPanel}
     />
   );
 }

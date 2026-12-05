@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 
-function CopyableLink({ label, url }: { label: string; url: string }) {
+export function CopyableLink({ label, url }: { label: string; url: string }) {
   const [copied, setCopied] = useState(false);
 
   return (
