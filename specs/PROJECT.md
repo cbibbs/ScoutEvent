@@ -798,6 +798,22 @@ once, bulk download's selection included.*
 
 ## Automated checks
 
+> **Live service versions, read by the organizer 2026-12-06 (Project
+> Settings → General → Service versions):** Postgres **17.6.1.166**,
+> PostgREST **14.17**, Auth **2.199.0**. The dashboard offers an upgrade
+> to Postgres 17.12.0.002. **Leave it until after the course** unless the
+> provider forces it: it restarts the project, and nothing needs it.
+> - `npm run test:db` runs the migrations on a local **Postgres 16**. The
+>   SQL in this project uses nothing that differs between 16 and 17, and
+>   the live reads (Feature 006 T3P.19 and its successor block, Feature
+>   012 T0.3) check the hosted catalogue itself. Moving the harness to 17
+>   is a nice-to-have, not a blocker.
+> - The Data API's settings (incl. "Max rows") have moved under
+>   **Integrations → Data API** in the dashboard
+>   (`supabase.com/docs/guides/api/api-settings`, read 2026-12-06). Since
+>   Feature 014 pages by count, every list the app reads is complete
+>   whatever "Max rows" is set to, so reading it is no longer needed.
+
 None of these runs against the live project, and none needs anyone to
 sign in.
 

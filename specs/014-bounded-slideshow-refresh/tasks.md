@@ -47,13 +47,18 @@ change lands second rebases. Keep every existing row green.
 
 ## Phase 0 — Before code
 
-- [ ] T0.1 **Optional read, about a minute:** ask the organizer, in
+- [x] T0.1 **Optional read, about a minute:** ask the organizer, in
       Feature 012 T0.3's read-only session, for the project's "Max
       rows" (Settings → API). Record it here. Nothing in this design
       depends on it; if it is above the event's photo limit, today's
       slideshow is not exposed to design §1b before this ships. Not
       code.
 
+      **Closed 2026-12-06 without the read (planner role).** The setting
+      moved under Integrations → Data API, and the organizer couldn't find
+      it under Settings. The read is not needed: the walk pages by count,
+      so any cap (even 100) gives a complete list, as the 300-cap rows
+      show.
 ## Phase 1 — `membership.ts`, test-first (US-67, US-68; design §2b, §2c, §3, §7, §10a)
 
 Can be done before Feature 011 merges.
