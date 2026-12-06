@@ -491,6 +491,41 @@ changes before T1.1.
         the same millisecond but different microseconds could be placed
         by id where the server orders by the microsecond.
 
+- [ ] T4.6 **Settled after T4.5's build (planner role, 2026-12-06).**
+      Build before the cold review, so that one review covers T4.5,
+      Feature 010 T5.7 and this.
+      1. **An emptied section loads its first page by itself.** Taking
+         every photo off the TV and putting one back leaves the Slideshow
+         section with no held range, so nothing is inserted, and an empty
+         section renders no Load more. The photo is invisible until a
+         reload: the same class of fault as T4.5 item 2.
+         - **Rule:** Feature 012 §2's top-up (decision 1, P1), extended to
+           the Slideshow and Library sections. While a section holds no
+           cards and its count is above 0, load its first page.
+         - Use the same in-flight guard, and record failed and empty
+           outcomes by count generation. Apply the 400 ms landing rule.
+         - Nothing can move under a finger in an empty section.
+         - Rows, red first: take every photo off the TV, then put one back
+           (own action, and over realtime). The Slideshow section shows
+           it without a reload. The same for the Library emptied by its
+           filters, then a photo joining.
+      2. **The TV wording, everywhere.**
+         - "In the slideshow"/"Not in the slideshow" in the
+           confirmation's filter words (`library.ts`) become "On the
+           TV"/"Off the TV".
+         - The section heading "In the slideshow ·" becomes "On the TV ·".
+         - "N in slideshow" and "Showing 1–N of M in slideshow" become
+           "N on the TV" and "Showing 1–N of M on the TV".
+         - The assertions that quote these strings change with them.
+           These are text renames signed off here, as in Feature 010
+           T5.7; nothing else in those assertions changes.
+      3. **Accepted:**
+         - The page-level "Add to slideshow" is renamed "Put back on TV".
+         - Keys compare to the millisecond, then by id. Two photos in the
+           same millisecond may be placed by id where the server orders
+           by microsecond. That is harmless, and the next load corrects
+           it.
+
 ## Handed on, not done here
 
 - **Feature 008 K5** (bounded refresh) inherits design §5c: a
