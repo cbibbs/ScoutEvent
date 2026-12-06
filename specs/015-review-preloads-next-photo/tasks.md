@@ -148,19 +148,56 @@ existing row green.
       project `test.skip`, as before), 0 failed (851 existing + 30
       new). T5.2 to T5.4 are outstanding: cold review, deploy and the
       hand to the dry run are not done here.
-- [ ] T5.2 **Cold review** by the `reviewer` agent of the diff against
+- [x] T5.2 **Cold review** by the `reviewer` agent of the diff against
       US-71 to US-73 and design §2-§6, briefed with the spec and the
       diff, **not** the implementer's account (`CLAUDE.md`). Ask it to
       repeat T3.3's breakage itself. Record each round here.
-- [ ] T5.3 **Deploy.** Push to `main`; confirm a Production deployment
+      **Round 1, 2026-12-05 (`bd0da12..294b945`): Go.**
+      - **The 400 ms rule holds whatever the cache state.** The T3.3
+        breakage (the preload's `onload` feeding `markLoaded`) turned
+        red the ~100 ms row and six probes on all five projects: tap,
+        key A, key R, a double tap across the transition, a realtime
+        removal, and a skip shown again.
+      - **This supplies T2.2's missing red run.** Against `bd0da12`'s
+        `ReviewQueue.tsx`, rows 1-3, 5 and 6 fail for the stated
+        reasons, and the ~100 ms row passes as §6c predicts.
+      - Seven unit mutations were caught.
+      - Counts: lint clean; build with no `/fixtures` route; `npm test`
+        552; `test:db` 115; `test:layout` 881 passed, 319 skipped, 0
+        failed.
+      - Findings 1 and 4 are in T5.5. Finding 3 is fixed in the
+        requirements (US-71 counts the current photo).
+
+- [x] T5.3 **Deploy.** Push to `main`; confirm a Production deployment
       reached a terminal state and the live site serves it (`PROJECT.md`,
       deploy order). No migration. Record the live commit. Target:
       **2027-01-15**.
+      **Live 2026-12-06 as `294b945`.** `main` was fast-forwarded from
+      `a9869f0`, and the Production deployment reached `success`. The
+      site answers 200, and `/fixtures/review` is a 404 in production.
+      No migration was involved.
+
 - [ ] T5.4 **Hand to the dry run** (Feature 008 §12c, D4): tell the
       coordinator that seconds per photo now include fetching ahead,
       and ask staff on iPhones to note any "Loading photo…" between
       decisions, since Safari is where §2c is unverified. A message,
       not code. Then tick Feature 008's K6.
+
+- [ ] T5.5 **Residuals from the cold review** (none blocks; carry them in
+      the next push that touches `ReviewQueue.tsx`).
+      1. **Count reads after leaving.** A page read that lands after
+         unmount calls `scheduleCountRefresh()`, which starts an 800 ms
+         timer on the unmounted component and sends two `HEAD` count
+         reads. Skip the schedule when unmounted (e.g. an `alive` ref
+         cleared in the cleanup), and clear any timer it set. Row: hold
+         the list read, exit review, release it; no `HEAD` after leaving.
+      2. **Rows for two US-71 criteria:**
+         - "or failed to load": with the current image failing, the next
+           is fetched and no third;
+         - "SHALL NOT add anything": `document.images.length === 1` and
+           no preload `<link>`.
+
+         The reviewer's probes show both hold today.
 
 ## Handed on, not done here
 

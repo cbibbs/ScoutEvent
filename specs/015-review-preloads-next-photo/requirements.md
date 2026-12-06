@@ -68,9 +68,13 @@ already loaded when I decide the current one.
 - WHEN the reviewer approves, rejects or skips the current photo and
   the next photo was fetched ahead, THE SYSTEM SHALL show it without
   fetching it again. *(P2)*
-- WHILE two or fewer of the batch's photos remain to be shown, and
-  more photos may follow, THE SYSTEM SHALL fetch the next batch in the
-  background. *(P3)*
+- WHILE two or fewer of the batch's photos remain, **counting the
+  current photo** (that is, from the ninth of ten), and more photos may
+  follow, THE SYSTEM SHALL fetch the next batch in the background.
+  *(P3)* *Clarified 2026-12-05 at the cold review:* "the batch" above
+  is "fetched and not yet shown". Read literally, that made this the
+  eighth of ten. Design §3, `PREFETCH_AT = 2` and the rows mean two
+  held, current plus next.
 - IF fetching the next batch in the background fails, THE SYSTEM SHALL
   NOT interrupt the reviewer. WHEN the batch runs out, THE SYSTEM SHALL
   try again, and only if that try fails SHALL it say that more photos
