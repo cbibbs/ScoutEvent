@@ -139,8 +139,15 @@ existing row green.
 
 ## Phase 5 — Verify and ship
 
-- [ ] T5.1 **Everything green:** `npm run lint`, `npm run build`,
+- [x] T5.1 **Everything green:** `npm run lint`, `npm run build`,
       `npm test`, `npm run test:layout`. Record the counts.
+      *Done 2026-12-06:* lint clean; build clean, route list has no
+      `/fixtures`; `npm test` 29 files, 552 tests (510 before this
+      feature); `npm run test:db` 115 passed, 0 failed; `npm run
+      test:layout` all five projects 881 passed, 319 skipped (per-
+      project `test.skip`, as before), 0 failed (851 existing + 30
+      new). T5.2 to T5.4 are outstanding: cold review, deploy and the
+      hand to the dry run are not done here.
 - [ ] T5.2 **Cold review** by the `reviewer` agent of the diff against
       US-71 to US-73 and design §2-§6, briefed with the spec and the
       diff, **not** the implementer's account (`CLAUDE.md`). Ask it to
