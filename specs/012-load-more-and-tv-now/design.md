@@ -411,6 +411,17 @@ load more. Try again." Today it shows nothing.
 
 ## 4. What's on the TV now (US-56, US-57)
 
+> **Decided by the organizer 2026-12-06 (from the live check, step B4):
+> the phone's TV list follows the TV's playing order.** Today it shows
+> the newest 18 newest-first while the TV plays oldest-first, which the
+> organizer found counterintuitive.
+> - **For Merge B's planning, decide:**
+>   - the window: the newest 18 in playing order, or the photos around
+>     the one the TV reports as on now;
+>   - how it joins the "On the TV now" row above it;
+>   - that nothing moves under a finger (Feature 010 P10).
+> - The planner amends §4 and US-56 before Phase 7.
+
 ### 4a. Transport: a private Broadcast channel per event
 
 **Decision.** The TV sends a short report on the provider's realtime

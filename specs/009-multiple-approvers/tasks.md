@@ -706,7 +706,7 @@ reviews, and their presence live is confirmed. Rounds so far:
       is the idempotent claim, with no new sign-in (row, with an existing
       anonymous session cookie). That the claim consumes no second place is
       `claim_approver_place`'s own behaviour, already in the `test:db` cases.
-- [ ] T3.5 Confirm the proxy (`src/proxy.ts`) treats an anonymous
+- [x] T3.5 Confirm the proxy (`src/proxy.ts`) treats an anonymous
       session as signed in for `/dashboard`, so a fresh co-approver is
       not bounced to `/login`.
       **Automated half done 2026-12-05; live half left, so not ticked.**
@@ -716,6 +716,8 @@ reviews, and their presence live is confirmed. Rounds so far:
       restored. Left for the live pass: a real anonymous token through the
       real auth service.
 
+      **Ticked 2026-12-06 on the organizer's live pass (T3.8, steps B3
+      and B6-B7).**
 - [x] T3.6 **Fixes from the Phases 3-5 cold review, round 1 (Go,
       2026-12-05; planner role)**, made before merging. Each is
       test-first, seen red against the current code where the harness
@@ -874,6 +876,27 @@ reviews, and their presence live is confirmed. Rounds so far:
          nothing. The owner deleting the same junk photo works.
 
 
+      **Done 2026-12-06** (the organizer, MacBook + Chrome with a private
+      window; checklist https://claude.ai/artifact/Se9iun9kxQJ5ApLpRnzPbC, steps B1-B7). **All seven pass:**
+      - create link;
+      - the owner opening it sees "This is your event" and stays signed
+        in, with the places count unchanged;
+      - the private window claims, lands on the event, and one place is
+        taken;
+      - review, approve/reject and pull-from-TV work;
+      - no Delete, Settings, Stop uploads or link panel, and "Leave
+        review" in the header;
+      - "Events shared with you", and `/dashboard/new` sends back;
+      - Replace link gives the co-approver a 404, and the old link says
+        "no longer valid".
+
+      **Not done:** item 2 (a *different* organizer account, which needs
+      a second account), the idle-over-an-hour repeat, and item 6 (the
+      optional console checks).
+
+      Note on B4, "images are shown in reverse order on my phone from what
+      the slideshow is displaying". Decided as Feature 012's list order
+      (its design §4, box of 2026-12-06).
 ## Phase 4 — The owner's approver panel
 
 - [x] T4.1 Owner-only card on the manage page: create link, show it as
@@ -971,7 +994,7 @@ reviews, and their presence live is confirmed. Rounds so far:
       accepting posts the logout, 44 x 44 on phones, the owner's header and
       warning unchanged. **Red first:** 4 of 5 failed (the owner row passed, as
       it should).
-- [ ] T5.2 Manage and review page guards become owner-or-approver, with
+- [x] T5.2 Manage and review page guards become owner-or-approver, with
       the approver check failing *false* on error so the owner path is
       untouched when the migration is absent. A visitor who is neither
       gets `notFound()`, the same response as a missing event (US-35).
@@ -982,6 +1005,8 @@ reviews, and their presence live is confirmed. Rounds so far:
       failure (`access.test.ts`). The server pages themselves are not
       renderable in the fixture harness, so the `notFound()` for a stranger is
       left for the live pass (and for T5.4).
+      **Ticked 2026-12-06 on the organizer's live pass (T3.8, steps B3
+      and B6-B7).**
 - [ ] T5.3 Role-aware rendering per design §5's table: settings form,
       Stop/Resume, **every delete control** (per-card Delete, "Delete
       selected" in the Library bulk toolbar, delete event) and the

@@ -317,6 +317,18 @@ changes before T1.1.
       Steps 1-5 above can run whenever the organizer has five minutes;
       Feature 012's T9.4 does not need to be in the same sitting now that
       this is live first. The box stays open until then.
+      **Owner's check, 2026-12-06** (the organizer, MacBook + Chrome: the
+      signed-in TV view and a private window; checklist artifact https://claude.ai/artifact/Se9iun9kxQJ5ApLpRnzPbC,
+      steps A1-A5). **All five pass.**
+      - Notes: on A2 (take off the TV), "It appeared to leave in the
+        normal amount of time. Nothing was expedited". A3 behaved the
+        same.
+      - At 5 s a photo, "at once" can't be told from "at the end of its
+        turn", so **added step A6**: at 30 s a photo, pull one about 3 s
+        in. It must leave within a second or two.
+      - **This box stays open until A6 passes.** If A6 shows it waiting
+        for its turn, or for the refresh, that is a spec matter (realtime
+        not reaching the signed-in TV), not a quiet fix.
 - [ ] T4.4 **Hand to the dry run** (Feature 008 §12c, D6): ask the
       coordinator to have the TV opened from the owner's signed-in
       browser (P2), and to note any jump when photos are approved and

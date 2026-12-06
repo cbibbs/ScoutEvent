@@ -695,6 +695,21 @@ design §8). If T0.1 overturns one, change the spec before the code.
       4. The Save-width assertion is dropped from the desktop-shift row;
          the height and the Needs review y remain.
 
+- [ ] T5.7 **One label for taking a photo off the TV** (organizer
+      decision 2026-12-06, from the live check, step A5).
+      - The laptop says "Remove from slideshow" and the phone "Take off
+        TV". Use **"Take off TV"** everywhere, and **"Put back on TV"**
+        for "Add back to slideshow".
+      - That covers the desktop Slideshow and Library cards, page and
+        all-matching bulk actions, and their result notices. The
+        Library's "In slideshow" filter becomes **"On the TV"**.
+      - Reject is a different action and keeps its name.
+      - Rows that find these buttons by name change with them: a label
+        rename, signed off here, not a loosening.
+      - **Build after the organizer finishes checklist section C,** whose
+        steps still use the old labels. Then update the checklist's
+        wording.
+
 ## Handed on, not done here
 
 - **C25** (design §9): phone paging of Needs review if P9 is overturned;
