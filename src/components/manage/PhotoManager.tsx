@@ -967,6 +967,9 @@ export function PhotoManager({
       // The count is the action's: the filters plus the write's own expected-status
       // precondition, in one HEAD read now (design §4e, amended).
       const confirmed = await countMatching(supabase, { eventId, filters: f, action });
+      // The filters changed while the count was being read: the controls on screen no
+      // longer say what this action would act on. Stop, quietly (T4.9).
+      if (filtersRef.current !== f) return;
       if (confirmed === null) {
         setDecisionNotice("Couldn't count those photos. Check your connection and try again.");
         return;

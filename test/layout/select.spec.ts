@@ -663,9 +663,11 @@ test.describe("US-63: all matching", () => {
       await offer(lib(page)).click();
       await expect(t.getByRole("button", { name: "Reject" })).toBeVisible();
     };
-    const noActions = async (what: string) => {
-      await expect(t.getByRole("button"), what).toHaveText(["Select all shown"]);
-      await expect(t.getByText(/\d+ selected|matching selected/), what).toHaveCount(0);
+    // `within` is short for the search: it must clear on the keystroke, not at the
+    // 350 ms commit (T4.9 item 2).
+    const noActions = async (what: string, within = 5000) => {
+      await expect(t.getByRole("button"), what).toHaveText(["Select all shown"], { timeout: within });
+      await expect(t.getByText(/\d+ selected|matching selected/), what).toHaveCount(0, { timeout: within });
     };
     await again();
     await libraryControl(page, "approved").selectOption("approved");
@@ -682,9 +684,27 @@ test.describe("US-63: all matching", () => {
     await again();
     await lib(page).getByPlaceholder("Search by name…").pressSequentially("G");
     // At once, not at the 350 ms commit.
-    await noActions("search");
+    await noActions("search", 200);
     expect(net.patches()).toHaveLength(0);
     release();
+  });
+
+  test("T4.9: a filter changed while the action's count is being read cancels it: no dialog, no write", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await expect(page.getByLabel("Uploaded", { exact: true }).locator("option")).toHaveCount(4);
+    await pickAllMatching(page);
+    let dialogs = 0;
+    page.on("dialog", (d) => {
+      dialogs++;
+      void d.dismiss();
+    });
+    const release = net.holdCountReads();
+    await toolbar(lib(page)).getByRole("button", { name: "Reject" }).click();
+    await libraryControl(page, "approved").selectOption("approved");
+    release();
+    await page.waitForTimeout(600);
+    expect(dialogs, "no confirmation for filters that are no longer on screen").toBe(0);
+    expect(net.patches()).toHaveLength(0);
   });
 
   test("T4.8: the offer counts loaded photos: with nothing forced to load, Select all shown then Select all N matching", async ({ page, net }) => {

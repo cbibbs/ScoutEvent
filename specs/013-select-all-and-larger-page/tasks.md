@@ -414,7 +414,7 @@ change the spec before the code.
       row found no text; the `*` unit case failed. Item 6: see Feature 015
       T5.7, reopened: the wait is deterministic but the row still flakes.
 
-- [ ] T4.9 **Residuals from round 2** (none blocks; planner role,
+- [x] T4.9 **Residuals from round 2** (none blocks; planner role,
       2026-12-06). Build them with Feature 015 T5.7, in one push.
       1. **A filter change during the action's count read cancels the
          action.** After `countMatching` returns, if `filtersRef.current
@@ -432,6 +432,15 @@ change the spec before the code.
          "all matching" is a superset, only takes photos off the screen,
          and its dialog names the fresh count. The note "N haven't
          loaded" stays as it was at the click.
+      **Done 2026-12-06.** Items 1 and 2. Item 1: after `countMatching`
+      returns, `bulkAllMatching` stops if `filtersRef.current !== f`. Row
+      seen red (one dialog shown for stale filters), green after. Item 2:
+      the held-reads row asserts the search clears within 200 ms; seen red
+      with the per-keystroke clearing deleted (the row still held its
+      actions at 200 ms), restored. Full run on a quiet machine: lint clean;
+      build clean, no `/fixtures`; `npm test` 645; `test:db` 116;
+      `test:layout` all five projects **1041 passed, 474 skipped, 0
+      failed**.
 
 ## Phase 5 — Phase A: verify, review, ship
 
