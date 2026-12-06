@@ -223,15 +223,22 @@ existing row green.
       timing lists the eleventh image with a `responseEnd` (that is, it
       has loaded), then the 400 ms. No red run, as specified; the file
       passes on all five projects.
-- [x] T5.7 **The same row still flaked under load** (Feature 013 cold
-      review, 2026-12-06). `preload.spec.ts` near line 153 failed once on
-      phone-360 in a full run and passed 15 of 15 alone: "finished
-      loading" (resource timing `responseEnd`) is not decoded and painted.
-      **Done 2026-12-06.** After the resource-timing wait the row lets two
-      animation frames pass and then waits 800 ms (was 400) before the
-      eleventh. Assertions unchanged. Probe: 80 of 80 on landscape and
-      phone-360 with the new wait; the old wait failed once in 80 in the
-      same probe. No red run is possible on demand.
+- [ ] T5.7 **The same row still flakes under load** (Feature 013 cold
+      review, 2026-12-06). `preload.spec.ts` near line 153.
+      **Wait made deterministic, row NOT fixed; reopened.** The row now
+      lets two animation frames pass and waits 800 ms (was 400) after the
+      resource-timing wait. Assertions unchanged. That was not the cause:
+      the full `test:layout` run still failed this row once in each of two
+      runs (desktop-1024, then landscape), always on `sawLoading`
+      ("no 'Loading…' between the tenth and the eleventh"), never on the
+      `complete` assertion that follows the wait. Likely cause, unverified:
+      `ReviewQueue` shows "Loading photo…" until the displayed `<img>`'s
+      `onLoad` fires (lines ~496-506), and the fake serves images
+      `cache-control: no-store`, so under load the new `<img>` can be
+      `complete` yet still a frame short of its `load` event. That is a
+      product or fixture question for Feature 015's planner (for example
+      `markLoaded` also checking `img.complete` in a layout effect), not a
+      wait.
 
 ## Handed on, not done here
 
