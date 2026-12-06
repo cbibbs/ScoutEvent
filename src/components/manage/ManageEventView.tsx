@@ -99,6 +99,7 @@ export function ManageEventView({
         eventId={event.id}
         eventSlug={event.slug}
         canDelete={role === "owner"}
+        owner={role === "owner"}
         needsReview={needsReview}
         slideshow={slideshow}
         library={library}

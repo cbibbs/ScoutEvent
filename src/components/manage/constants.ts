@@ -1,7 +1,9 @@
 // Tuning constants, not protocol (design.md §1 of specs/004-photo-library-at-scale).
-export const NEEDS_REVIEW_PAGE_SIZE = 8;
+// Feature 013 P3: 48 to a page in Needs review and the Library; the slideshow
+// section stays 16.
+export const NEEDS_REVIEW_PAGE_SIZE = 48;
 export const SLIDESHOW_PAGE_SIZE = 16;
-export const LIBRARY_PAGE_SIZE = 24;
+export const LIBRARY_PAGE_SIZE = 48;
 
 export const POLL_FALLBACK_MS = 30_000;
 

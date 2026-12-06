@@ -11,8 +11,22 @@ import { roleForEvent } from "@/lib/approver/access";
 import { loadPanelState } from "@/lib/approver/panel";
 import { resolveOrigin } from "@/lib/requestOrigin";
 import { countPendingAll, fetchPendingPage } from "@/lib/review/keyset";
+import { defaultLibraryFilters, narrowToLibrary } from "@/lib/review/library";
 import { fetchSlideshowRecent } from "@/lib/review/slideshowRecent";
 import type { Event, Photo } from "@/lib/supabase/types";
+
+function slideshowFirstPage(supabase: Awaited<ReturnType<typeof createClient>>, eventId: string) {
+  return supabase
+    .from("photos")
+    .select("*", { count: "exact" })
+    .eq("event_id", eventId)
+    .eq("status", "approved")
+    .eq("in_slideshow", true)
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true })
+    .limit(SLIDESHOW_PAGE_SIZE)
+    .returns<Photo[]>();
+}
 
 export default async function ManageEventPage({
   params,
@@ -50,22 +64,17 @@ export default async function ManageEventPage({
     // timestamp at the page boundary cannot be lost between the two.
     fetchPendingPage(supabase, { eventId: event.id, limit: NEEDS_REVIEW_PAGE_SIZE }),
     countPendingAll(supabase, event.id),
-    supabase
-      .from("photos")
-      .select("*", { count: "exact" })
-      .eq("event_id", event.id)
-      .eq("status", "approved")
-      .eq("in_slideshow", true)
-      .order("created_at", { ascending: true })
-      .range(0, SLIDESHOW_PAGE_SIZE - 1)
-      .returns<Photo[]>(),
-    supabase
-      .from("photos")
-      .select("*", { count: "exact" })
-      .eq("event_id", event.id)
-      .neq("status", "pending")
+    // The slideshow section and the Library page by keyset, so each first page
+    // carries the `id` tie-breaker "Load more" uses (Feature 013 §6).
+    slideshowFirstPage(supabase, event.id),
+    narrowToLibrary(
+      supabase.from("photos").select("*", { count: "exact" }),
+      event.id,
+      defaultLibraryFilters,
+    )
       .order("created_at", { ascending: false })
-      .range(0, LIBRARY_PAGE_SIZE - 1)
+      .order("id", { ascending: false })
+      .limit(LIBRARY_PAGE_SIZE)
       .returns<Photo[]>(),
     supabase
       .from("photos")

@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import type { Photo } from "@/lib/supabase/types";
 import {
+  decideMatching,
   decidePhoto,
   decidePhotos,
   describeBulk,
@@ -18,8 +19,25 @@ import {
   type BulkAction,
   type PhotoAction,
 } from "@/lib/review/actions";
-import { DECISION_DWELL_MS } from "@/lib/review/decisionRule";
-import { loadMorePending, mergeLoaded } from "@/lib/review/keyset";
+import { DECISION_DWELL_MS, settled } from "@/lib/review/decisionRule";
+import {
+  afterCursorFilter,
+  cursorOf,
+  loadMorePending,
+  mergeLoaded,
+  type Cursor,
+} from "@/lib/review/keyset";
+import {
+  allMatchingActions,
+  confirmMatching,
+  describeFilters,
+  describeMatching,
+  fetchLibraryDays,
+  libraryAfter,
+  narrowToLibrary,
+  type MatchingAction,
+} from "@/lib/review/library";
+import { offerAllMatching, selectShown } from "@/lib/review/selection";
 import { elsewhereMessage } from "@/lib/review/session";
 import { fetchSlideshowRecent } from "@/lib/review/slideshowRecent";
 import {
@@ -41,6 +59,7 @@ import {
   summarizeFailures,
   type DeleteFailure,
 } from "./deletePhotos";
+import { SelectionRow } from "./SelectionRow";
 import {
   defaultLibraryFilters,
   matchesLibrary,
@@ -67,6 +86,79 @@ import {
   type Tile,
 } from "./tvList";
 
+type Client = ReturnType<typeof createClient>;
+
+// Every Library read goes through `narrowToLibrary`, the one definition of the
+// set (Feature 013 design §2a), and pages by keyset (§6): the first page, "Load
+// more" and the reload after an action on all matching photos.
+function libraryPage(
+  supabase: Client,
+  eventId: string,
+  f: LibraryFilters,
+  after: Cursor | null,
+  withCount: boolean,
+) {
+  const asc = f.sort === "oldest";
+  const base = supabase.from("photos");
+  let q = narrowToLibrary(withCount ? base.select("*", { count: "exact" }) : base.select("*"), eventId, f);
+  if (after) q = q.or(libraryAfter(after, f.sort));
+  return q
+    .order("created_at", { ascending: asc })
+    .order("id", { ascending: asc })
+    .limit(LIBRARY_PAGE_SIZE)
+    .returns<Photo[]>();
+}
+
+// The slideshow section, in playing order, by keyset.
+function slideshowPage(supabase: Client, eventId: string, after: Cursor | null, withCount: boolean) {
+  const base = supabase.from("photos");
+  let q = (withCount ? base.select("*", { count: "exact" }) : base.select("*"))
+    .eq("event_id", eventId)
+    .eq("status", "approved")
+    .eq("in_slideshow", true);
+  if (after) q = q.or(afterCursorFilter(after));
+  return q
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true })
+    .limit(SLIDESHOW_PAGE_SIZE)
+    .returns<Photo[]>();
+}
+
+type Grid = "nr" | "tv" | "lib";
+
+/**
+ * When a card last left a grid, recorded in a layout effect: it runs in the commit
+ * that shows the shift, before the browser paints it, so no click can see the new
+ * layout first (Feature 013 design §5, P6). "Left" is any id held at the previous
+ * commit and not held now; an append ("Load more") is not. A change of `epoch`
+ * counts too: the grid was replaced by a reload (P7).
+ */
+function useLeftAt(items: Photo[], epoch: number) {
+  const leftAt = useRef<number | null>(null);
+  const prev = useRef<{ ids: Set<string>; epoch: number } | null>(null);
+  useLayoutEffect(() => {
+    const now = new Set(items.map((p) => p.id));
+    const before = prev.current;
+    if (before && (before.epoch !== epoch || [...before.ids].some((id) => !now.has(id)))) {
+      leftAt.current = performance.now();
+    }
+    prev.current = { ids: now, epoch };
+  }, [items, epoch]);
+  return leftAt;
+}
+
+/** A photo is "shown" when its image has loaded (P4). Read from the element, in a handler. */
+const imageShown = (el: HTMLImageElement | undefined) => !!el && el.complete && el.naturalWidth > 0;
+
+const dayLabel = (day: string) => {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+};
+
 export function PhotoManager({
   eventId,
   eventSlug,
@@ -77,7 +169,14 @@ export function PhotoManager({
   tvRecentOk = true,
   needsReviewCountKnown = true,
   canDelete = true,
+  owner = true,
 }: {
+  /**
+   * "Select all matching" is the event's owner's alone (Feature 013 P2). The
+   * database does not enforce it: it guards honest slips. Co-approvers keep
+   * "Select all shown".
+   */
+  owner?: boolean;
   /**
    * Deleting is the owner's alone (Feature 009 §0a). False omits every delete
    * control. The database refuses a co-approver's delete whatever this says.
@@ -119,6 +218,42 @@ export function PhotoManager({
   const [librarySelectedRaw, setLibrarySelected] = useState<Set<string>>(
     new Set(),
   );
+
+  // "Select all matching" (Feature 013 §4): the filters it was chosen under. It
+  // ends the moment they change, because it is derived from them, not cleared by
+  // an effect. Unticking a card ends it too: a filtered write cannot name an
+  // exception.
+  const [allMatching, setAllMatching] = useState<{ filters: LibraryFilters } | null>(null);
+  const allMatchingActive = allMatching !== null && allMatching.filters === filters;
+  const [matchingBusy, setMatchingBusy] = useState(false);
+  // "Select all shown" can leave cards out; the note belongs to the selection it
+  // was made with, so any later change to the selection drops it (P4).
+  const [needsReviewNote, setNeedsReviewNote] = useState<{ sel: Set<string>; n: number } | null>(null);
+  const [slideshowNote, setSlideshowNote] = useState<{ sel: Set<string>; n: number } | null>(null);
+  const [libraryNote, setLibraryNote] = useState<{ sel: Set<string>; n: number } | null>(null);
+  // Each grid's card images by photo id, for "Select all shown" to ask which have
+  // loaded. Written by ref callbacks, read in click handlers.
+  const needsReviewImgs = useRef(new Map<string, HTMLImageElement>());
+  const slideshowImgs = useRef(new Map<string, HTMLImageElement>());
+  const libraryImgs = useRef(new Map<string, HTMLImageElement>());
+  const needsReviewImgRef = (id: string) => (el: HTMLImageElement | null) => {
+    if (el) needsReviewImgs.current.set(id, el);
+    else needsReviewImgs.current.delete(id);
+  };
+  const slideshowImgRef = (id: string) => (el: HTMLImageElement | null) => {
+    if (el) slideshowImgs.current.set(id, el);
+    else slideshowImgs.current.delete(id);
+  };
+  const libraryImgRef = (id: string) => (el: HTMLImageElement | null) => {
+    if (el) libraryImgs.current.set(id, el);
+    else libraryImgs.current.delete(id);
+  };
+  // The days the Library offers (Feature 013 §2b), read after mount and again when
+  // the control receives focus. Empty until then: the server renders "Any day" only.
+  const [days, setDays] = useState<string[]>([]);
+  // Bumped when a reload replaces a section's cards (P7).
+  const [slideshowEpoch, setSlideshowEpoch] = useState(0);
+  const [libraryEpoch, setLibraryEpoch] = useState(0);
 
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
   // Outcome of the last delete that did not fully succeed. Persistent (not
@@ -203,21 +338,21 @@ export function PhotoManager({
     return new Set([...librarySelectedRaw].filter((id) => ids.has(id)));
   }, [librarySelectedRaw, library.items]);
 
+  // When a card last left each grid (P6). `cardReady` reads them in handlers.
+  const needsReviewLeftAt = useLeftAt(needsReview.items, 0);
+  const slideshowLeftAt = useLeftAt(slideshow.items, slideshowEpoch);
+  const libraryLeftAt = useLeftAt(library.items, libraryEpoch);
+
   // Section counts come from the server, not from local arithmetic: a
   // change reaches us twice (our own optimistic update, then the realtime
   // echo of the same row), so incrementing per payload double-counts.
   const refreshCounts = useCallback(async () => {
     const f = filtersRef.current;
-    let libQuery = supabase
-      .from("photos")
-      .select("id", { count: "exact", head: true })
-      .eq("event_id", eventId)
-      .neq("status", "pending");
-    if (f.status !== "all") libQuery = libQuery.eq("status", f.status);
-    if (f.slideshow !== "any")
-      libQuery = libQuery.eq("in_slideshow", f.slideshow === "yes");
-    if (f.search.trim())
-      libQuery = libQuery.ilike("uploader_name", `%${f.search.trim()}%`);
+    const libQuery = narrowToLibrary(
+      supabase.from("photos").select("id", { count: "exact", head: true }),
+      eventId,
+      f,
+    );
 
     const [nr, sl, lib] = await Promise.all([
       supabase
@@ -362,19 +497,7 @@ export function PhotoManager({
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      let q = supabase
-        .from("photos")
-        .select("*", { count: "exact" })
-        .eq("event_id", eventId)
-        .neq("status", "pending")
-        .order("created_at", { ascending: filters.sort === "oldest" })
-        .range(0, LIBRARY_PAGE_SIZE - 1);
-      if (filters.status !== "all") q = q.eq("status", filters.status);
-      if (filters.slideshow !== "any")
-        q = q.eq("in_slideshow", filters.slideshow === "yes");
-      if (filters.search.trim())
-        q = q.ilike("uploader_name", `%${filters.search.trim()}%`);
-      const { data, count } = await q.returns<Photo[]>();
+      const { data, count } = await libraryPage(supabase, eventId, filters, null, true);
       if (!cancelled) {
         setLibrary({ items: data ?? [], count: count ?? 0 });
         setLibrarySelected(new Set());
@@ -522,27 +645,47 @@ export function PhotoManager({
     void loadNeedsReviewPage([]);
   });
 
-  // A topped-up card ignores Approve and Reject for a short interval after it
-  // lands, with no visual change (design §2d, P3). Called from handlers only.
-  const cardReady = useCallback((id: string): boolean => {
-    const landed = landedRef.current;
-    if (!landed || !landed.ids.has(id)) return true;
-    return performance.now() - landed.at >= DECISION_DWELL_MS;
-  }, []);
+  // A card ignores clicks on its buttons and selection box for a short interval
+  // after a card left its grid, whatever the reason (P6), and, in Needs review,
+  // after it landed in an emptied grid (Feature 012 design §2d, P3). Neither shows.
+  // Called from handlers only.
+  const cardReady = useCallback(
+    (grid: Grid, id: string): boolean => {
+      const leftAt = { nr: needsReviewLeftAt, tv: slideshowLeftAt, lib: libraryLeftAt }[grid];
+      if (!settled(leftAt.current, performance.now())) return false;
+      if (grid !== "nr") return true;
+      const landed = landedRef.current;
+      if (!landed || !landed.ids.has(id)) return true;
+      return performance.now() - landed.at >= DECISION_DWELL_MS;
+    },
+    [needsReviewLeftAt, slideshowLeftAt, libraryLeftAt],
+  );
+
+  // The days the Library offers: on mount, and again when the control receives
+  // focus, so a new day appears the next time the list is opened (US-62).
+  const fetchDays = useCallback(async () => {
+    const r = await fetchLibraryDays(supabase, eventId);
+    if (r.ok) setDays(r.days);
+  }, [eventId, supabase]);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const r = await fetchLibraryDays(supabase, eventId);
+      if (!cancelled && r.ok) setDays(r.days);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [eventId, supabase]);
 
   async function loadMoreSlideshow() {
     setLoadingMore((prev) => new Set(prev).add("slideshow"));
-    const { data } = await supabase
-      .from("photos")
-      .select("*")
-      .eq("event_id", eventId)
-      .eq("status", "approved")
-      .eq("in_slideshow", true)
-      .order("created_at", { ascending: true })
-      .range(slideshow.items.length, slideshow.items.length + SLIDESHOW_PAGE_SIZE - 1)
-      .returns<Photo[]>();
+    // Keyset, not offset: photos that left the section meanwhile cannot make this
+    // step over one that belongs there (Feature 013 §6, P8).
+    const last = slideshow.items[slideshow.items.length - 1];
+    const { data } = await slideshowPage(supabase, eventId, last ? cursorOf(last) : null, false);
     if (data) {
-      setSlideshow((prev) => ({ ...prev, items: [...prev.items, ...data] }));
+      setSlideshow((prev) => ({ ...prev, items: mergeLoaded(prev.items, data) }));
     }
     setLoadingMore((prev) => {
       const next = new Set(prev);
@@ -553,21 +696,12 @@ export function PhotoManager({
 
   async function loadMoreLibrary() {
     setLoadingMore((prev) => new Set(prev).add("library"));
-    let q = supabase
-      .from("photos")
-      .select("*")
-      .eq("event_id", eventId)
-      .neq("status", "pending")
-      .order("created_at", { ascending: filters.sort === "oldest" })
-      .range(library.items.length, library.items.length + LIBRARY_PAGE_SIZE - 1);
-    if (filters.status !== "all") q = q.eq("status", filters.status);
-    if (filters.slideshow !== "any")
-      q = q.eq("in_slideshow", filters.slideshow === "yes");
-    if (filters.search.trim())
-      q = q.ilike("uploader_name", `%${filters.search.trim()}%`);
-    const { data } = await q.returns<Photo[]>();
-    if (data) {
-      setLibrary((prev) => ({ ...prev, items: [...prev.items, ...data] }));
+    const f = filters;
+    const last = library.items[library.items.length - 1];
+    const { data } = await libraryPage(supabase, eventId, f, last ? cursorOf(last) : null, false);
+    // Rows read under filters that have since changed belong to a list that is gone.
+    if (data && filtersRef.current === f) {
+      setLibrary((prev) => ({ ...prev, items: mergeLoaded(prev.items, data) }));
     }
     setLoadingMore((prev) => {
       const next = new Set(prev);
@@ -748,6 +882,84 @@ export function PhotoManager({
     );
   }
 
+  // "Select all shown" (Feature 013 §3, P4): every card in the grid whose image has
+  // loaded, read from the elements now. Cards still loading, failed, or not yet
+  // fetched by lazy loading are left out, and the row says how many.
+  function selectAllShownNeedsReview() {
+    const { ids, notShown } = selectShown(
+      needsReview.items.map((p) => p.id),
+      (id) => imageShown(needsReviewImgs.current.get(id)),
+    );
+    setNeedsReviewSelected(ids);
+    setNeedsReviewNote({ sel: ids, n: notShown });
+  }
+  function selectAllShownSlideshow() {
+    const { ids, notShown } = selectShown(
+      slideshow.items.map((p) => p.id),
+      (id) => imageShown(slideshowImgs.current.get(id)),
+    );
+    setSlideshowSelected(ids);
+    setSlideshowNote({ sel: ids, n: notShown });
+  }
+  function selectAllShownLibrary() {
+    const { ids, notShown } = selectShown(
+      library.items.map((p) => p.id),
+      (id) => imageShown(libraryImgs.current.get(id)),
+    );
+    setLibrarySelected(ids);
+    setLibraryNote({ sel: ids, n: notShown });
+    setAllMatching(null);
+  }
+
+  // The Library and the slideshow section again from their first page, replacing
+  // what they held: an action on all matching photos has changed both wholesale,
+  // and a reload is cheaper and more honest than reconciling hundreds of echoes
+  // (Feature 013 §4e, P7). The epochs make the new cards ignore clicks briefly.
+  const reloadFirstPages = useCallback(async () => {
+    const f = filtersRef.current;
+    const [lib, sl] = await Promise.all([
+      libraryPage(supabase, eventId, f, null, true),
+      slideshowPage(supabase, eventId, null, true),
+    ]);
+    if (lib.data && filtersRef.current === f) {
+      const items = lib.data;
+      setLibrary((prev) => ({ items, count: typeof lib.count === "number" ? lib.count : prev.count }));
+      setLibraryEpoch((n) => n + 1);
+    }
+    if (sl.data) {
+      const items = sl.data;
+      setSlideshow((prev) => ({ items, count: typeof sl.count === "number" ? sl.count : prev.count }));
+      setSlideshowEpoch((n) => n + 1);
+    }
+  }, [eventId, supabase]);
+
+  // Remove from slideshow or Reject for every photo the Library's filters select
+  // (Feature 013 §4). Confirmed first, naming the count and the filters; one
+  // filtered write carrying its expected status; the server's count reported.
+  async function bulkAllMatching(action: "removeFromSlideshow" | "reject") {
+    if (!allMatchingActive || matchingBusy) return;
+    const confirmed = library.count;
+    const f = filters;
+    if (!confirm(confirmMatching(action, confirmed, describeFilters(f, dayLabel)))) return;
+    setDecisionNotice(null);
+    setMatchingBusy(true);
+    try {
+      const r = await decideMatching(supabase, { eventId, filters: f, action });
+      if (r.outcome === "error") {
+        // Nothing is known to have changed: keep the selection, so a retry is one click.
+        setDecisionNotice("Couldn't save those changes. Check your connection and try again.");
+        return;
+      }
+      setDecisionNotice(describeMatching(action, confirmed, r.changed));
+      setLibrarySelected(new Set());
+      setAllMatching(null);
+      await reloadFirstPages();
+      void refreshCounts();
+    } finally {
+      setMatchingBusy(false);
+    }
+  }
+
   // What the Needs review section shows (design §2c). The count is "not known"
   // until a server count has come back, whatever the placeholder holds.
   const view = needsReviewView({
@@ -830,38 +1042,32 @@ export function PhotoManager({
             <div className="hidden lg:block">
               {view.body === "grid" ? (
                 <>
-              {needsReviewSelected.size > 0 && (
-                <div className="bulkbar mb-4">
-                  <span className="text-[13.5px] font-bold">
-                    {needsReviewSelected.size} selected
-                  </span>
-                  <div className="flex-grow" />
-                  <button
-                    className="btn btn-secondary btn-sm"
-                    onClick={async () => {
-                      const result = await bulkPatch("approve", needsReviewSelected, needsReview.items);
-                      setNeedsReviewSelected((cur) => selectionAfterBulk(cur, result));
-                    }}
-                  >
-                    Approve selected
-                  </button>
-                  <button
-                    className="btn btn-sm border border-white/35 bg-transparent text-white"
-                    onClick={async () => {
-                      const result = await bulkPatch("reject", needsReviewSelected, needsReview.items);
-                      setNeedsReviewSelected((cur) => selectionAfterBulk(cur, result));
-                    }}
-                  >
-                    Reject selected
-                  </button>
-                  <button
-                    className="btn btn-ghost btn-sm text-white/60"
-                    onClick={() => setNeedsReviewSelected(new Set())}
-                  >
-                    Clear
-                  </button>
-                </div>
-              )}
+              <SelectionRow
+                label="Needs review selection"
+                selected={needsReviewSelected.size}
+                notShown={needsReviewNote && needsReviewNote.sel === needsReviewSelectedRaw ? needsReviewNote.n : 0}
+                onSelectAll={selectAllShownNeedsReview}
+                onClear={() => setNeedsReviewSelected(new Set())}
+              >
+                <button
+                  className="btn btn-secondary btn-sm shrink-0"
+                  onClick={async () => {
+                    const result = await bulkPatch("approve", needsReviewSelected, needsReview.items);
+                    setNeedsReviewSelected((cur) => selectionAfterBulk(cur, result));
+                  }}
+                >
+                  Approve selected
+                </button>
+                <button
+                  className="btn btn-sm shrink-0 border border-white/35 bg-transparent text-white"
+                  onClick={async () => {
+                    const result = await bulkPatch("reject", needsReviewSelected, needsReview.items);
+                    setNeedsReviewSelected((cur) => selectionAfterBulk(cur, result));
+                  }}
+                >
+                  Reject selected
+                </button>
+              </SelectionRow>
 
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
                 {needsReview.items.map((photo) => (
@@ -869,6 +1075,7 @@ export function PhotoManager({
                     <div className="relative">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
+                        ref={needsReviewImgRef(photo.id)}
                         src={publicUrlFor(photo.storage_path)}
                         alt={photo.uploader_name ?? "Uploaded photo"}
                         loading="lazy"
@@ -876,14 +1083,15 @@ export function PhotoManager({
                       />
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          if (!cardReady("nr", photo.id)) return;
                           setNeedsReviewSelected((prev) => {
                             const next = new Set(prev);
                             if (next.has(photo.id)) next.delete(photo.id);
                             else next.add(photo.id);
                             return next;
-                          })
-                        }
+                          });
+                        }}
                         className={`pick absolute top-2 left-2 ${needsReviewSelected.has(photo.id) ? "on" : ""}`}
                         aria-label="Select photo"
                       >
@@ -902,7 +1110,7 @@ export function PhotoManager({
                         <button
                           disabled={busyIds.has(photo.id)}
                           onClick={() => {
-                            if (cardReady(photo.id)) void approve(photo);
+                            if (cardReady("nr", photo.id)) void approve(photo);
                           }}
                           className="btn btn-secondary btn-sm flex-1"
                         >
@@ -911,7 +1119,7 @@ export function PhotoManager({
                         <button
                           disabled={busyIds.has(photo.id)}
                           onClick={() => {
-                            if (cardReady(photo.id)) void reject(photo);
+                            if (cardReady("nr", photo.id)) void reject(photo);
                           }}
                           className="btn btn-outline btn-sm flex-1"
                         >
@@ -1098,35 +1306,30 @@ export function PhotoManager({
             <>
             {/* Desktop */}
             <div className="hidden lg:block">
-              {slideshowSelected.size > 0 && (
-                <div className="bulkbar mb-4">
-                  <span className="text-[13.5px] font-bold">
-                    {slideshowSelected.size} selected
-                  </span>
-                  <div className="flex-grow" />
-                  <button
-                    className="btn btn-primary btn-sm"
-                    onClick={async () => {
-                      const result = await bulkPatch("removeFromSlideshow", slideshowSelected, slideshow.items);
-                      setSlideshowSelected((cur) => selectionAfterBulk(cur, result));
-                    }}
-                  >
-                    Remove from slideshow
-                  </button>
-                  <button
-                    className="btn btn-ghost btn-sm text-white/60"
-                    onClick={() => setSlideshowSelected(new Set())}
-                  >
-                    Clear
-                  </button>
-                </div>
-              )}
+              <SelectionRow
+                label="Slideshow selection"
+                selected={slideshowSelected.size}
+                notShown={slideshowNote && slideshowNote.sel === slideshowSelectedRaw ? slideshowNote.n : 0}
+                onSelectAll={selectAllShownSlideshow}
+                onClear={() => setSlideshowSelected(new Set())}
+              >
+                <button
+                  className="btn btn-primary btn-sm shrink-0"
+                  onClick={async () => {
+                    const result = await bulkPatch("removeFromSlideshow", slideshowSelected, slideshow.items);
+                    setSlideshowSelected((cur) => selectionAfterBulk(cur, result));
+                  }}
+                >
+                  Remove from slideshow
+                </button>
+              </SelectionRow>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
                 {slideshow.items.map((photo) => (
                   <div key={photo.id} className="card flex flex-col overflow-hidden">
                     <div className="relative">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
+                        ref={slideshowImgRef(photo.id)}
                         src={publicUrlFor(photo.storage_path)}
                         alt={photo.uploader_name ?? "Uploaded photo"}
                         loading="lazy"
@@ -1134,14 +1337,15 @@ export function PhotoManager({
                       />
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          if (!cardReady("tv", photo.id)) return;
                           setSlideshowSelected((prev) => {
                             const next = new Set(prev);
                             if (next.has(photo.id)) next.delete(photo.id);
                             else next.add(photo.id);
                             return next;
-                          })
-                        }
+                          });
+                        }}
                         className={`pick absolute top-2 left-2 ${slideshowSelected.has(photo.id) ? "on" : ""}`}
                         aria-label="Select photo"
                       >
@@ -1158,7 +1362,9 @@ export function PhotoManager({
                       )}
                       <button
                         disabled={busyIds.has(photo.id)}
-                        onClick={() => removeFromSlideshow(photo)}
+                        onClick={() => {
+                          if (cardReady("tv", photo.id)) void removeFromSlideshow(photo);
+                        }}
                         className="btn btn-primary btn-sm w-full"
                       >
                         Remove from slideshow
@@ -1208,6 +1414,21 @@ export function PhotoManager({
             </div>
             <select
               className="select-chip appearance-none"
+              aria-label="Uploaded"
+              title="Days are in this device's local time"
+              value={filters.day ?? ""}
+              onFocus={() => void fetchDays()}
+              onChange={(e) => setFilters((f) => ({ ...f, day: e.target.value || null }))}
+            >
+              <option value="">Uploaded: Any day</option>
+              {(filters.day && !days.includes(filters.day) ? [...days, filters.day].sort() : days).map((d) => (
+                <option key={d} value={d}>
+                  Uploaded: {dayLabel(d)}
+                </option>
+              ))}
+            </select>
+            <select
+              className="select-chip appearance-none"
               value={filters.status}
               onChange={(e) =>
                 setFilters((f) => ({ ...f, status: e.target.value as LibraryFilters["status"] }))
@@ -1243,6 +1464,7 @@ export function PhotoManager({
               onClick={() => {
                 setLibrarySelectMode((v) => !v);
                 setLibrarySelected(new Set());
+                setAllMatching(null);
               }}
               className={`select-chip ${librarySelectMode ? "bg-ink text-white" : ""}`}
             >
@@ -1289,14 +1511,54 @@ export function PhotoManager({
           <>
             {/* Desktop */}
             <div className="hidden lg:block">
-              {librarySelectMode && librarySelected.size > 0 && (
-                <div className="bulkbar mb-4">
-                  <span className="text-[13.5px] font-bold">
-                    {librarySelected.size} selected
-                  </span>
-                  <div className="flex-grow" />
+              {librarySelectMode && (
+                <SelectionRow
+                  label="Library selection"
+                  selected={librarySelected.size}
+                  notShown={libraryNote && libraryNote.sel === librarySelectedRaw ? libraryNote.n : 0}
+                  onSelectAll={selectAllShownLibrary}
+                  onClear={() => {
+                    setLibrarySelected(new Set());
+                    setAllMatching(null);
+                  }}
+                  busy={matchingBusy}
+                  offer={
+                    !allMatchingActive &&
+                    offerAllMatching({
+                      owner,
+                      selected: librarySelected.size,
+                      shown: library.items.length,
+                      count: library.count,
+                    })
+                      ? { count: library.count, onClick: () => setAllMatching({ filters }) }
+                      : null
+                  }
+                  allMatching={
+                    allMatchingActive
+                      ? {
+                          count: library.count,
+                          note: "To put photos on the TV, select them on the page.",
+                          actions: allMatchingActions(filters, owner)
+                            .filter((a): a is "removeFromSlideshow" | "reject" => a !== "delete")
+                            .map((a: MatchingAction) =>
+                              a === "removeFromSlideshow"
+                                ? {
+                                    label: "Remove from slideshow",
+                                    tone: "primary" as const,
+                                    onClick: () => void bulkAllMatching("removeFromSlideshow"),
+                                  }
+                                : {
+                                    label: "Reject",
+                                    tone: "plain" as const,
+                                    onClick: () => void bulkAllMatching("reject"),
+                                  },
+                            ),
+                        }
+                      : null
+                  }
+                >
                   <button
-                    className="btn btn-primary btn-sm"
+                    className="btn btn-primary btn-sm shrink-0"
                     onClick={async () => {
                       const result = await bulkPatch("removeFromSlideshow", librarySelected, library.items);
                       setLibrarySelected((cur) => selectionAfterBulk(cur, result));
@@ -1305,7 +1567,7 @@ export function PhotoManager({
                     Remove from slideshow
                   </button>
                   <button
-                    className="btn btn-sm border border-white/35 bg-transparent text-white"
+                    className="btn btn-sm shrink-0 border border-white/35 bg-transparent text-white"
                     onClick={async () => {
                       const result = await bulkPatch("addToSlideshow", librarySelected, library.items);
                       setLibrarySelected((cur) => selectionAfterBulk(cur, result));
@@ -1315,7 +1577,7 @@ export function PhotoManager({
                   </button>
                   {canDelete && (
                     <button
-                      className="btn btn-sm bg-danger text-white"
+                      className="btn btn-sm shrink-0 bg-danger text-white"
                       disabled={[...librarySelected].some((id) => busyIds.has(id))}
                       onClick={() => bulkDelete(librarySelected, library.items)}
                     >
@@ -1324,13 +1586,7 @@ export function PhotoManager({
                         : "Delete"}
                     </button>
                   )}
-                  <button
-                    className="btn btn-ghost btn-sm text-white/60"
-                    onClick={() => setLibrarySelected(new Set())}
-                  >
-                    Clear
-                  </button>
-                </div>
+                </SelectionRow>
               )}
 
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
@@ -1342,6 +1598,7 @@ export function PhotoManager({
                     <div className="relative">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
+                        ref={libraryImgRef(photo.id)}
                         src={publicUrlFor(photo.storage_path)}
                         alt={photo.uploader_name ?? "Uploaded photo"}
                         loading="lazy"
@@ -1350,14 +1607,18 @@ export function PhotoManager({
                       {librarySelectMode && (
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            if (!cardReady("lib", photo.id)) return;
+                            // Unticking a card ends "all matching": a filtered write
+                            // cannot express an exception.
+                            setAllMatching(null);
                             setLibrarySelected((prev) => {
                               const next = new Set(prev);
                               if (next.has(photo.id)) next.delete(photo.id);
                               else next.add(photo.id);
                               return next;
-                            })
-                          }
+                            });
+                          }}
                           className={`pick absolute top-2 left-2 ${librarySelected.has(photo.id) ? "on" : ""}`}
                           aria-label="Select photo"
                         >
@@ -1380,9 +1641,10 @@ export function PhotoManager({
                         <>
                           <button
                             disabled={busyIds.has(photo.id)}
-                            onClick={() =>
-                              photo.in_slideshow ? removeFromSlideshow(photo) : addToSlideshow(photo)
-                            }
+                            onClick={() => {
+                              if (!cardReady("lib", photo.id)) return;
+                              void (photo.in_slideshow ? removeFromSlideshow(photo) : addToSlideshow(photo));
+                            }}
                             className={`btn btn-sm w-full ${photo.in_slideshow ? "btn-primary" : "btn-outline"}`}
                           >
                             {photo.in_slideshow ? "Remove from slideshow" : "Add back to slideshow"}
@@ -1390,7 +1652,9 @@ export function PhotoManager({
                           <div className="flex gap-2">
                             <button
                               disabled={busyIds.has(photo.id)}
-                              onClick={() => reject(photo)}
+                              onClick={() => {
+                                if (cardReady("lib", photo.id)) void reject(photo);
+                              }}
                               className="btn btn-outline btn-sm flex-1"
                             >
                               Reject
@@ -1398,7 +1662,9 @@ export function PhotoManager({
                             {canDelete && (
                               <button
                                 disabled={busyIds.has(photo.id)}
-                                onClick={() => deleteOne(photo)}
+                                onClick={() => {
+                                  if (cardReady("lib", photo.id)) void deleteOne(photo);
+                                }}
                                 className="btn btn-danger-outline btn-sm flex-1"
                               >
                                 Delete
@@ -1410,7 +1676,9 @@ export function PhotoManager({
                         <>
                           <button
                             disabled={busyIds.has(photo.id)}
-                            onClick={() => restore(photo)}
+                            onClick={() => {
+                              if (cardReady("lib", photo.id)) void restore(photo);
+                            }}
                             className="btn btn-secondary btn-sm w-full"
                           >
                             Restore
@@ -1418,7 +1686,9 @@ export function PhotoManager({
                           {canDelete && (
                             <button
                               disabled={busyIds.has(photo.id)}
-                              onClick={() => deleteOne(photo)}
+                              onClick={() => {
+                                if (cardReady("lib", photo.id)) void deleteOne(photo);
+                              }}
                               className="btn btn-danger-outline btn-sm w-full"
                             >
                               Delete

@@ -214,7 +214,7 @@ change the spec before the code.
 
 ## Phase 4 — Wiring (design §2-§6, §8)
 
-- [ ] T4.1 **One definition of "matching", and keyset** (design §2a,
+- [x] T4.1 **One definition of "matching", and keyset** (design §2a,
       §6; P8, P9). Every Library read in `PhotoManager.tsx`
       (`refreshCounts`, the filter effect, "Load more") and the server
       page's first page go through `narrowToLibrary`. The slideshow
@@ -224,18 +224,35 @@ change the spec before the code.
       left on `photos` reads in `PhotoManager.tsx` or the server page,
       and no Library filter is written out anywhere but
       `narrowToLibrary`. Record each.
+      **Done 2026-12-06.** `refreshCounts`, the filter effect, "Load more",
+      the reload and the server page all go through `narrowToLibrary`; both
+      sections page by `(created_at, id)` keyset with `.limit()`. Diff checks:
+      no `.range(` on `photos` in `PhotoManager.tsx` or the dashboard page; the
+      only `ilike` / `neq("status","pending")` in `src` is in `library.ts`.
+      The US-64 rows (slideshow, Library newest, Library oldest) pass.
 - [ ] T4.2 **Page sizes** (design §5; P3): `NEEDS_REVIEW_PAGE_SIZE =
       48`, `LIBRARY_PAGE_SIZE = 48`. Do this in the same change as
       T4.4, never before it.
       **Verify:** the P3 row passes; Feature 012's top-up rows stay
       green.
-- [ ] T4.3 **The selection rows and "Select all shown"** (design §3;
+      **Built, NOT ticked: blocked, spec problem.** Constants are 48 and the P3
+      rows pass, but 13 existing Feature 012 / F009 rows cannot pass with a
+      page of 48 unchanged: they hard-code 8 (`Load 8 more`; 8 cards after a
+      load from 14 waiting): `topup.spec.ts` lines 117, 144, 227, 262, 304, 342,
+      368, 388, 395, 405, 446 and `concurrency.spec.ts` 84. Not edited. Planner
+      to decide how they follow the page size.
+- [x] T4.3 **The selection rows and "Select all shown"** (design §3;
       US-60, P4, P6). One fixed-height row above each grid; the bar no
       longer appears and disappears; "Select all shown" reads each
       card's image element in the click handler. Every control sits in
       a plain wrapper hidden below `lg`.
       **Verify:** the US-60 rows pass, including the box-identity row
       in all three grids and the phone row.
+      **Done 2026-12-06.** `SelectionRow.tsx` (a `role=toolbar`, fixed 52 px,
+      `.bulkbar` only while a selection exists, so existing `.bulkbar` count-0
+      rows hold); "Select all shown" reads each card's `<img>` in the handler.
+      US-60 rows pass at desktop-1280, including box identity in all three
+      grids; the phone row passes.
 - [ ] T4.4 **The settle interval** (design §5; US-61, P6). A layout
       effect per grid records when a card left it; `cardReady` combines
       `settled` with the existing landing rule and guards every card
@@ -243,17 +260,31 @@ change the spec before the code.
       **Verify:** the two P6 rows pass; in the diff, the time is taken
       in a `useLayoutEffect`, never in render, and no card control
       bypasses `cardReady`. Record each.
-- [ ] T4.5 **The day control** (design §2b; US-62, P5). In the Library
+      **Built, NOT ticked.** `useLeftAt` takes the time in a `useLayoutEffect`
+      (never in render); every card control in all three grids goes through
+      `cardReady(grid, id)`. Both P6 rows (and the slideshow/Library/box variants)
+      pass. Not ticked because it makes one existing row fail by design:
+      `topup.spec.ts:63` ("drained by this person's own decisions") clicks Approve
+      on successive cards with no pause, which US-61 now ignores. Not edited.
+      Planner to decide.
+- [x] T4.5 **The day control** (design §2b; US-62, P5). In the Library
       toolbar; options from `fetchLibraryDays` on mount and on focus;
       the filter through `narrowToLibrary`.
       **Verify:** the US-62 rows pass.
-- [ ] T4.6 **All matching** (design §4; US-63; P1, P2, P7, P9, P11).
+      **Done 2026-12-06.** `aria-label="Uploaded"`, options from
+      `fetchLibraryDays` on mount and on focus. US-62 rows pass.
+- [x] T4.6 **All matching** (design §4; US-63; P1, P2, P7, P9, P11).
       Blocked on T0.1. The offer (`offerAllMatching`), the actions
       (`allMatchingActions`), the confirmation, `decideMatching`, the
       result notice, the reload of both sections, the 400 ms landing
       rule for reloaded cards, and the clearing rules.
       **Verify:** the US-63 rows pass, including "exactly one PATCH,
       `event_id` first, no `id=in.`" and "cancel sends nothing".
+      **Done 2026-12-06** (P1, P2 confirmed). Owner-only via a new `owner`
+      prop (`ManageEventView` passes `role === "owner"`). US-63 rows pass.
+      Observation: confirmation names `library.count`, so under default filters
+      Reject says "had already changed" for already-rejected rows, as §4e is
+      written.
 
 ## Phase 5 — Phase A: verify, review, ship
 

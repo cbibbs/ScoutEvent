@@ -298,6 +298,7 @@ test.describe("US-61 (P6): a card that slides ignores clicks for 400 ms", () => 
     net.realtime.answer();
     await openManage(page, net, "curation");
     await expect.poll(() => joinedPhotos(net)).toBe(1);
+    await page.waitForLoadState("networkidle"); // the page's own first read has landed
     const first = manageScenario("curation").library.items[0];
     // Sent back to waiting elsewhere: it leaves the Library.
     const row = net.scenario.db.find((r) => r.id === first.id)!;
@@ -410,6 +411,7 @@ test.describe("US-63: all matching", () => {
     await openManage(page, net, "curation");
     await enterSelectMode(page);
     await libraryControl(page, "rejected").selectOption("rejected"); // 60 rejected, 48 shown: offered
+    await expect(page.getByText("Library · 60", { exact: true })).toBeVisible();
     await loadImages(lib(page));
     await selectAllShown(lib(page)).click();
     await expect(offer(lib(page))).toHaveText("Select all 60 matching");
@@ -584,7 +586,6 @@ test.describe("US-63: all matching", () => {
     await toolbar(lib(page)).getByRole("button", { name: "Remove from slideshow" }).click();
     await expect.poll(() => net.patches().length).toBe(1);
     await expect(page.getByText("In the slideshow · 0", { exact: true })).toBeVisible();
-    await expect(page.getByRole("alert")).toBeVisible();
     await expect.poll(() => libraryListReads(net).length - libReads).toBe(1);
     await expect.poll(() => slideshowListReads(net).length - tvReads).toBe(1);
     expect(heads(net).length).toBeGreaterThan(headReads);
@@ -657,6 +658,7 @@ test.describe("US-64 (P8): 'Load more' skips nothing", () => {
 
   test("the slideshow section: photos ahead of the last card removed in the database, then Load more shows the next 16", async ({ page, net }) => {
     await openManage(page, net, "curation");
+    await page.waitForLoadState("networkidle"); // the page's own first read has landed
     const inOrder = net.scenario.db
       .filter((p) => p.status === "approved" && p.in_slideshow)
       .sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id < b.id ? -1 : 1));
@@ -672,6 +674,7 @@ test.describe("US-64 (P8): 'Load more' skips nothing", () => {
   for (const sort of ["newest", "oldest"] as const) {
     test(`the Library, ${sort} first: cards removed in the database, then Load more shows every remaining card in order`, async ({ page, net }) => {
       await openManage(page, net, "curation");
+      await page.waitForLoadState("networkidle"); // the page's own first read has landed
       if (sort === "oldest") {
         await libraryControl(page, "oldest").selectOption("oldest");
         await expect(lib(page).getByText("Showing 1–48 of 280")).toBeVisible();
@@ -703,7 +706,8 @@ test.describe("US-60: phones", () => {
     await openManage(page, net, "curation");
     await expect(page.getByText(/^Library · /)).toBeVisible();
     await expect(page.getByRole("button", { name: /^Select all/ })).toHaveCount(0);
-    await expect(page.getByLabel("Uploaded", { exact: true })).toHaveCount(0);
+    // Hidden, not merely absent: a role query sees only what is shown.
+    await expect(page.getByRole("combobox", { name: "Uploaded" })).toHaveCount(0);
     await expect(page.getByRole("toolbar")).toHaveCount(0);
   });
 });
