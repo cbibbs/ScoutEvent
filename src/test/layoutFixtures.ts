@@ -269,8 +269,12 @@ const CURATION_BASE = 3000;
 const BIGQUEUE_PENDING = 120;
 const PAGE_OF_PHOTOS = 48; // the page the server hands the grids (Feature 013 P3)
 
-/** Approved photos per local day, rejected per day, and the pending ones. */
-const CURATION_SHAPE = { approved: [80, 70, 70], rejected: [0, 6, 6], pending: 30 };
+/**
+ * Approved photos per local day, rejected per day, and the pending ones. The
+ * rejected are more than a page, so a Library filtered to them has more matching
+ * than shown (Feature 013 §9c).
+ */
+const CURATION_SHAPE = { approved: [80, 70, 70], rejected: [0, 30, 30], pending: 30 };
 
 /**
  * The `curation` scenario's photos. Each day's photos are spread across the whole

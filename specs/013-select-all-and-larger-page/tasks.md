@@ -183,11 +183,34 @@ change the spec before the code.
 
 ## Phase 3 — Layout rows, written red (design §9c)
 
-- [ ] T3.1 **Every Phase A row of design §9c's table**, in a new
+- [x] T3.1 **Every Phase A row of design §9c's table**, in a new
       `test/layout/select.spec.ts`, with `test.use({ timezoneId })` set
       to the fixture's zone for the day rows. Run them against today's
       code and record which fail. Expected: all of them except the
       phone row, which passes today as a baseline.
+      **Done 2026-12-06.** `test/layout/select.spec.ts`: 44 rows, with
+      `test.use({ timezoneId: "America/Chicago" })`. Run against the
+      Phase 2 code (desktop-1280 and phone-390): **43 desktop rows fail, the
+      phone row passes** (baseline), the 43 desktop rows skip on phones. How
+      each failed first:
+      - *Page sizes* (4): no "Load 48 more" (the button says 8 or 24); the
+        top-up loads Guest 48-55 and never reaches Guest 95.
+      - *Select all shown* (4 + 1): no "Select all shown" or toolbar exists;
+        the 45-of-48 row waits for a button that is not there.
+      - *Fixed row* (4): no toolbar. The row that pins the grid compares
+        boxes after the first tick.
+      - *Settle* (5), the hazard rows: **the click at ~100 ms acts today**:
+        `PATCH id=eq.p00001` after a realtime removal; the person's own
+        second click sends `id=eq.p00001` (2 writes, not 1); the slideshow
+        and Library variants send a write; the selection box toggles
+        (`.pick.on` count 1, not 0).
+      - *Day control* (4): no "Uploaded" control (0 options).
+      - *All matching* (17): no offer, no row actions; the search row sends
+        `ilike.%50%_x%` where `ilike.%50\%\_x%` is expected.
+      - *Keyset* (3): the slideshow section's Load more skips the four
+        rows removed ahead (got the wrong 16); both Library sorts likewise.
+      Harness added with the rows: `RecordedRequest.prefer`, and
+      `net.failPhotoWrites()` (a `photos` PATCH answered 500).
 
 ## Phase 4 — Wiring (design §2-§6, §8)
 

@@ -33,6 +33,8 @@ export type RecordedRequest = {
   path: string;
   query: string;
   body: unknown;
+  /** The `Prefer` header, "" when there was none (Feature 013 §9c: a counted update). */
+  prefer: string;
 };
 
 const CORS = {
@@ -152,6 +154,8 @@ export class Net {
   private eventGate: Promise<void> | null = null;
   /** Makes the next `events` updates fail with a 500. */
   failEventUpdate = false;
+  /** Makes `photos` updates fail with a 500 (Feature 013 §9c: "the error case keeps the selection"). */
+  private failPhotoWritesOn = false;
   private localHost: string;
 
   constructor(baseURL: string) {
@@ -258,6 +262,11 @@ export class Net {
     else this.failImagePaths.push(path ?? null);
   }
 
+  /** Answers every `photos` update with a server error, changing nothing. */
+  failPhotoWrites(on = true): void {
+    this.failPhotoWritesOn = on;
+  }
+
   /** The page's script bundles are held until released: the page cannot hydrate. */
   holdScripts(): () => void {
     let release!: () => void;
@@ -338,7 +347,7 @@ export class Net {
     }
 
     const body = req.postData() ? JSON.parse(req.postData()!) : null;
-    this.requests.push({ method, path, query: url.search, body });
+    this.requests.push({ method, path, query: url.search, body, prefer: req.headers()["prefer"] ?? "" });
 
     if (path === "/rest/v1/photos") {
       if (this.scenario.failPhotoReads && method !== "PATCH") {
@@ -379,6 +388,9 @@ export class Net {
         return route.fulfill({ status: 200, headers, json: page });
       }
       if (method === "PATCH") {
+        if (this.failPhotoWritesOn) {
+          return route.fulfill({ status: 500, headers: CORS, json: { message: "fixture: photos update failed" } });
+        }
         // The event lock (Feature 013 §9b): a photos update must name an id or its
         // event, as every real one does. With neither, a real request would change
         // every photo the policies allow, in both of the owner's events.
