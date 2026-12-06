@@ -884,7 +884,7 @@ Each row is written first and seen failing against today's code.
       `377859f`. The Production deployment reached `success`, the site
       answers 200, and `/fixtures/realtime` is a 404 in production. No
       migration was involved.
-- [ ] T5.4 **Residuals from T5.2 round 2** (none blocks). Carry them in
+- [x] T5.4 **Residuals from T5.2 round 2** (none blocks). Carry them in
       Merge B, which touches `PhotoManager.tsx` again.
       1. **A few-millisecond window in "judged at landing".**
          `heldCountRef` is written in a passive effect. A realtime
@@ -905,6 +905,24 @@ Each row is written first and seen failing against today's code.
          event page's reads are left as they are.
       3. **Nit:** `useMinWidth.ts`'s doc comment still says "`px` CSS
          pixels"; the parameter is a CSS length.
+
+      **Done 2026-12-06** (items 1 and 3; item 2 is for the planner).
+      - Item 1: `PhotoManager.tsx`'s continuation now only records the
+        landed rows in `landingRef`; the release effect (now also keyed on
+        `needsReview.items`, still guarded by the epoch) sets `landedRef`
+        when every held card is from the landing, in the commit that shows
+        the merged page. The "arrive unselected" clearing stays in the
+        continuation, where it is state. **No new row, and no red seen:**
+        the harness cannot force a realtime removal into the same tick as
+        the response (the fake's socket and the route's fulfil are
+        separate tasks), so the window stays the 1-in-30 the reviewer
+        measured. The existing "judged at landing" row and every top-up
+        and manage row stay green (224 passed on the two files).
+      - Item 2, recorded for the planner and left alone: Features 011 and
+        014 have since added a 25 s abandon to the slideshow refresh, but
+        the review queue's reads and the manage page's reads still have
+        none.
+      - Item 3: the comment now says `minWidth` is a CSS length.
 
 ## Phase 6 — Who may send and who may receive (US-57; design §4b, §7f)
 

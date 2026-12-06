@@ -9,7 +9,7 @@ import { useCallback, useSyncExternalStore } from "react";
 export const LG_MIN_WIDTH = "64rem";
 
 /**
- * Whether the viewport is at least `px` CSS pixels wide (Feature 012 design
+ * Whether the viewport is at least `minWidth` (a CSS length, e.g. `64rem`) wide (Feature 012 design
  * §2e). `useSyncExternalStore` over `matchMedia`, with a server snapshot of
  * `false`: the server renders "not wide", and the client corrects it after
  * hydration without a mismatch. Used to run the top-up only where there is a

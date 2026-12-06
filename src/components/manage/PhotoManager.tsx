@@ -152,6 +152,10 @@ export function PhotoManager({
   // The cards the last top-up put on screen, and when (performance.now()):
   // they ignore Approve and Reject for DECISION_DWELL_MS (P3).
   const landedRef = useRef<{ ids: ReadonlySet<string>; at: number } | null>(null);
+  // A load's rows, waiting for the commit that shows them: the release effect
+  // decides there whether they landed in an empty grid, and only then does
+  // `landedRef` hold them.
+  const landingRef = useRef<{ ids: ReadonlySet<string>; at: number } | null>(null);
 
   // The phone's "On the TV" list (Feature 010 §4c). Its own state, in
   // newest-first order, because a tile is never moved or removed under a
@@ -431,12 +435,11 @@ export function PhotoManager({
             // removed held rows while the request was in flight.
             setNeedsReview((prev) => ({ ...prev, items: mergeLoaded(prev.items, rows) }));
             setLastLoad(null);
-            if (landsInEmptyGrid) {
-              // Cards landing in an empty grid arrive unselected, and ignore
-              // decisions briefly (P2, P3).
-              setNeedsReviewSelected(new Set());
-              landedRef.current = { ids: new Set(rows.map((p) => p.id)), at };
-            }
+            // Whether these cards ignore decisions briefly (P2, P3) is decided in
+            // the release effect, in the commit that shows them.
+            landingRef.current = { ids: new Set(rows.map((p) => p.id)), at };
+            // Cards landing in an empty grid arrive unselected.
+            if (landsInEmptyGrid) setNeedsReviewSelected(new Set());
             // With the count unknown the heading would read "· 0" beside cards.
             if (!pendingCountKnownRef.current) void refreshCounts();
           } else {
@@ -474,11 +477,21 @@ export function PhotoManager({
   // mount (and under React's development double-mount) it must not release the
   // flag of a load still in flight.
   const releasedEpochRef = useRef(0);
+  //
+  // It also decides the settle gate (P3): this runs in the commit that shows the
+  // merged page, so a card removed in the same tick as the response is already
+  // gone from `items`. "Every card held is from this landing" means the page
+  // landed in an empty grid, whatever the passive effects had caught up to.
   useEffect(() => {
     if (releasedEpochRef.current === loadEpoch) return;
     releasedEpochRef.current = loadEpoch;
     loadInFlightRef.current = false;
-  }, [loadEpoch]);
+    const landing = landingRef.current;
+    landingRef.current = null;
+    if (landing && needsReview.items.every((p) => landing.ids.has(p.id))) {
+      landedRef.current = landing;
+    }
+  }, [loadEpoch, needsReview.items]);
 
   // Top-up (design §2a): after every render, start a load when the grid is
   // empty on the desktop layout and photos are waiting or the count is not
