@@ -1599,6 +1599,14 @@ edited. For each chunk of 50:
    `failures`. It reports in a new optional result field, `sweep`, for
    the tests and the console.
 
+   > **Amended 2026-12-06 (T3.11, T3P.29).** The function returns at most
+   > 1,000 names an ask, so steps 2 and 3 repeat: remove what the last
+   > ask returned that has not been attempted, then ask again, for at
+   > most 5 rounds, ending early when an answer holds nothing new or a
+   > removal fails. `found` counts distinct names seen; `remaining` is
+   > what the last ask still returned (survivors, plus any not reached
+   > in round 5, which also logs a count-only warning).
+
 The "refused" reason: "Storage refused to delete this photo's
 full-size original, so the photo was kept. This is a setup problem that
 only the site maintainer can fix, so please tell them. In the meantime,

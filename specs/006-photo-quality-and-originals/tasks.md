@@ -1670,7 +1670,7 @@ applies.
       - **Migration numbering** was already in `supabase/README.md`
         ("Numbering after 2026-12-01"); nothing to add.
       - **The T3.9 note** is T3.11, above.
-- [ ] T3P.29 **From the follow-up batch's cold review (2026-12-06;
+- [x] T3P.29 **From the follow-up batch's cold review (2026-12-06;
       planner role).**
       1. **The live block's row 02 expected literal had doubled
          backslashes.** It would have stopped the organizer at Feature
@@ -1690,6 +1690,18 @@ applies.
            step 5 still describes one round: add a dated note.
          - Deleting `stopped ||` (near line 536) passes every case. Add
            a case that fails without it.
+
+      **Done 2026-12-06** (item 1 was spec-only).
+      - Item 2: `originalGone` now needs a name that `remove()` reported
+        deleting in this run (`deletedNames`). New case: a reservation
+        whose original is absent, never uploaded, then a refused display
+        copy, expects `REASON_REFUSED`. **Seen red first** (it got the
+        new reason); green after.
+      - Item 3: the `SweepSummary` docs are corrected; design §3c step 5
+        has a dated amendment. New case: a failing removal with a fresh
+        name in the next answer expects one removal, two asks and
+        `found 3, remaining 3, errors 1`. **Seen red with `stopped ||`
+        deleted** (2 removals instead of 1); restored.
 ## Phase 4 — Storage visibility (US-20)
 
 - [ ] T4.1 Per-event usage from `display_bytes` + `original_bytes`, shown

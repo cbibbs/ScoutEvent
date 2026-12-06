@@ -239,6 +239,21 @@ describe("deletePhotos: originals", () => {
     expect(JSON.stringify(warn.mock.calls)).not.toMatch(/00000000-0000-0000-0000-0000000001/);
   });
 
+  it("a failed removal ends the rounds: no second removal against a failing Storage, and what is left is counted", async () => {
+    const [a, b, c] = [orig(91), orig(92), orig(93)];
+    const { order, result } = await run([photo(1)], [
+      { data: [] },
+      { data: names(`${EV}/p1.jpg`) },
+      { data: [{ id: "p1" }] },
+      { data: [a, b] },
+      { error: { message: "boom" } }, // the removal fails
+      { data: [a, b, c] }, // the next ask holds a new name, which would start another round
+    ]);
+    expect(order.filter((l) => l === "storage:originals.remove")).toHaveLength(1);
+    expect(order.filter((l) => l === "rpc:orphan_originals")).toHaveLength(2);
+    expect(result.sweep).toMatchObject({ found: 3, remaining: 3, errors: 1 });
+  });
+
   it("a name that survives its own removal is still counted when later rounds find more", async () => {
     const [a, b, c] = [orig(91), orig(92), orig(93)];
     const { result } = await run([photo(1)], [
@@ -347,6 +362,18 @@ describe("deletePhotos: a display copy Storage refuses to delete (T3.12)", () =>
         "delete the photo itself, so it is still here and still shown. Try deleting it again.",
     );
     expect(REASON_REFUSED_ORIGINAL_GONE).not.toContain("Nothing was lost");
+  });
+
+  it("an original that never finished uploading was not deleted by this run: today's text, not a claim of deletion", async () => {
+    stillThere();
+    const { result } = await run([photo(1)], [
+      { data: [resv(1)] },
+      { data: [] }, // remove() reports nothing: there was nothing to delete
+      { data: [] }, // owner_objects_present: absent, an upload that never finished
+      { data: [] }, // the display copy: remove() reports nothing
+      { data: [] }, // sweep
+    ]);
+    expect(result.failures).toEqual([{ id: "p1", reason: REASON_REFUSED, fileDeleted: false }]);
   });
 
   it("a photo that never had an original keeps today's text", async () => {

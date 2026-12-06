@@ -45,9 +45,9 @@ export type DeleteResult = {
 };
 
 export type SweepSummary = {
-  /** Orphaned originals the first ask returned, summed over events. */
+  /** Distinct orphaned originals any ask returned, summed over events. */
   found: number;
-  /** Names returned by both asks, i.e. still there after removal. */
+  /** Names the last ask still returned: ones that survived removal, and any not reached in the last round. */
   remaining: number;
   /** Calls that failed or answered nonsense. */
   errors: number;
@@ -262,6 +262,7 @@ export async function deletePhotos(
     // 2. Originals.
     let stopAfterChunk = false;
     const kept = new Set<string>(); // photo ids whose original is not confirmed gone
+    const deletedNames = new Set<string>(); // originals Storage reported deleting in this run
     const withOriginals = allChunk.filter((p) => originalsOf.has(p.id));
     if (withOriginals.length > 0) {
       const names = withOriginals.flatMap((p) => originalsOf.get(p.id)!);
@@ -274,6 +275,7 @@ export async function deletePhotos(
         break;
       }
       const reported = new Set((removed ?? []).map((o) => o.name));
+      reported.forEach((n) => deletedNames.add(n));
       const unreported = names.filter((n) => !reported.has(n));
       if (unreported.length > 0) {
         // remove() answers the same empty list for "already gone" and "hidden
@@ -310,9 +312,13 @@ export async function deletePhotos(
     // row, so it stays visible and a second Delete can finish it. The other
     // order would leave an original with no row to find it by.
     const chunk = allChunk.filter((p) => !kept.has(p.id));
-    // Photos whose original has just been deleted: if the display copy is then
-    // refused, the reason must say so.
-    const originalGone = new Set(withOriginals.filter((p) => !kept.has(p.id)).map((p) => p.id));
+    // Photos whose original this run has just deleted (not one that was never
+    // uploaded): if the display copy is then refused, the reason must say so.
+    const originalGone = new Set(
+      withOriginals
+        .filter((p) => !kept.has(p.id) && originalsOf.get(p.id)!.some((n) => deletedNames.has(n)))
+        .map((p) => p.id),
+    );
 
     // 3. Display copies. Unchanged from the display-only version.
     let sawRefusal = false;
