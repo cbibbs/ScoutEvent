@@ -774,8 +774,8 @@ and the organizer's laptop is busy running the TV.
 
 ## Bulk actions on photos nobody has looked at
 
-*Added 2026-12-05 (Feature 013 §4a, P1, to be confirmed by the
-organizer). Binding on every later feature that acts on many photos at
+*Added 2026-12-05 (Feature 013 §4a, P1, confirmed by the organizer
+2026-12-06). Binding on every later feature that acts on many photos at
 once, bulk download's selection included.*
 
 - **An action over photos nobody has looked at may only take photos

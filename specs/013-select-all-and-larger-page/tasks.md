@@ -288,7 +288,7 @@ change the spec before the code.
       `event_id` first, no `id=in.`" and "cancel sends nothing".
       **Done 2026-12-06** (P1, P2 confirmed). Owner-only via a new `owner`
       prop (`ManageEventView` passes `role === "owner"`). US-63 rows pass.
-      Observation: confirmation names `library.count`, so under default filters
+      *(Superseded by T4.7 item 3 and design §4e's box.)* Observation: confirmation names `library.count`, so under default filters
       Reject says "had already changed" for already-rejected rows, as §4e is
       written.
 
@@ -345,6 +345,60 @@ change the spec before the code.
       "Take 280 photos off the TV?" where 147). Result no longer says "had
       already changed" for rows the action never applied to. If the count
       read fails or is zero, a notice says so and nothing is written.
+
+- [ ] T4.8 **Cold review round 1 (2026-12-06): No-go on one hazard.
+      Fixed before merging** (planner role). Each fix is test-first, red
+      against the current code.
+      1. **Blocking: a filter change while all matching is selected put
+         "Add to slideshow" and "Delete" under the pointer.**
+         - Today "all matching" ends as soon as a filter changes, but the
+           page selection clears only when the re-read lands. In between,
+           the row shows "48 selected" with page-level actions. The
+           unconfirmed **Add to slideshow** sat where Remove was, and
+           **Delete** where Reject was.
+         - The reviewer reproduced it with the list read held: one click
+           put 44 of Friday's off-TV photos back on the TV.
+         - **Fix:**
+           - every filter change clears the Library selection, page and
+             all-matching, **in the same update as the filter change**;
+           - the name search ends all matching, and clears the page
+             selection, **on each input change**, not at its 350 ms
+             commit.
+         - **Row:** hold list reads, select all matching, then change each
+           of the four filters and type in the search. After each, the
+           selection row shows **no action buttons** until the person
+           selects again. This also covers finding 3, acting within
+           350 ms of typing.
+      2. **The offer counts loaded photos, as the requirements define
+         "Shown"** (US-63's first criterion; the "Shown" definition is "a
+         photo in a grid whose image has loaded").
+         - `PhotoManager` passes `shown: library.items.length`, the cards
+           held, so with lazy loading, "Select all shown" gives "16
+           selected · 32 haven't loaded" and no offer.
+         - Pass the loaded count.
+         - Row **without** forcing `loading="eager"` at desktop-1024:
+           "Select all shown", then "Select all N matching" is offered.
+         - The existing eager-forced rows stay as they are.
+      3. **Pin production's page sizes.** A unit case:
+         `NEEDS_REVIEW_PAGE_SIZE === 48` and `LIBRARY_PAGE_SIZE === 48`.
+         Setting either back to 8 must fail something.
+      4. **A row for Remove's `in_slideshow=eq.true` precondition under
+         the default filters** ("In slideshow: Any"). The PATCH carries
+         it, and the result has no "more had matched".
+      5. **Nits:**
+         - at 1024 px the P1 note is cut off ("…select them on th…"); let
+           it wrap;
+         - `describeFilters` shows a `*` that `likeTerm` drops, so
+           describe what is searched;
+         - the day control's help text is only a `title` tooltip. Show it,
+           as §2b says.
+      6. **Out of this feature, the same push: Feature 015's
+         `preload.spec.ts:153` still flakes under load.** It failed once
+         on phone-360 in the full run and passed 15 of 15 alone. Make its
+         wait deterministic, e.g. wait for the image's `decode()` or the
+         load record, and widen its margin. Record it as Feature 015
+         T5.7.
+      Then run T5.1 in full on a quiet machine and update its counts.
 
 ## Phase 5 — Phase A: verify, review, ship
 

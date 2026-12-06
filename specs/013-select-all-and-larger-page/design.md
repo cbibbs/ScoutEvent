@@ -531,6 +531,13 @@ three selection rows; the all-matching selection state (`{ kind:
 new control sits in a plain wrapper hidden below `lg` (`PROJECT.md`,
 "Hide on a plain wrapper").
 
+> **Added 2026-12-06 (built in T4.7):**
+> - `countMatching(supabase, eventId, filters, action)`, in
+>   `decidePhoto.ts`: one `HEAD` count with the write's own filters and
+>   its expected-status precondition (§4e's box).
+> - `confirmMatching`'s optional fourth argument, the total matching,
+>   used for "(N of the M matching already are.)".
+
 ## 9. Verification (US-66)
 
 ### 9a. Unit tests (`npm test`), written first
