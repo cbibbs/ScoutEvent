@@ -163,7 +163,11 @@ test.describe("review fetches ahead: the next batch (US-71, P3)", () => {
       (name) => performance.getEntriesByType("resource").some((e) => e.name.endsWith(name) && (e as PerformanceResourceTiming).responseEnd > 0),
       imageOf(10),
     );
-    await page.waitForTimeout(400);
+    // Finished loading is not decoded and painted: let two frames pass, and then
+    // wait the dwell out with room to spare, so a loaded machine cannot show the
+    // eleventh before it is ready (Feature 015 T5.7).
+    await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+    await page.waitForTimeout(800);
     await page.keyboard.press("ArrowRight"); // the eleventh
     await expect(review(page).image).toHaveAttribute("src", new RegExp(imageOf(10).replace(".", "\\.")));
     await page.waitForTimeout(200);

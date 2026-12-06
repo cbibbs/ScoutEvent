@@ -223,6 +223,16 @@ existing row green.
       timing lists the eleventh image with a `responseEnd` (that is, it
       has loaded), then the 400 ms. No red run, as specified; the file
       passes on all five projects.
+- [x] T5.7 **The same row still flaked under load** (Feature 013 cold
+      review, 2026-12-06). `preload.spec.ts` near line 153 failed once on
+      phone-360 in a full run and passed 15 of 15 alone: "finished
+      loading" (resource timing `responseEnd`) is not decoded and painted.
+      **Done 2026-12-06.** After the resource-timing wait the row lets two
+      animation frames pass and then waits 800 ms (was 400) before the
+      eleventh. Assertions unchanged. Probe: 80 of 80 on landscape and
+      phone-360 with the new wait; the old wait failed once in 80 in the
+      same probe. No red run is possible on demand.
+
 ## Handed on, not done here
 
 - **Two photos ahead**, if D4 shows reviewers outpacing one (design
