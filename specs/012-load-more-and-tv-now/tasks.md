@@ -964,6 +964,31 @@ Each row is written first and seen failing against today's code.
       before this fix): 1 PATCH instead of 0, on desktop-1024 and
       desktop-1280. Green with the fix; `topup.spec.ts` and
       `manage.spec.ts` 226 passed.
+      **Review of the follow-up batch, 2026-12-06.**
+      - Round 1 (`a6146d9..b72c439`): **No-go** on T5.4 item 1, which
+        T5.4a fixes; Go on everything else.
+      - Round 2 (`854887e..2c33e8e`): **Go.** Probes A and B gated 0 of
+        10 at the tip and decided 6 of 6 at `3177433`. The new row went
+        red 6 of 6 there and green 10 of 10 at the tip.
+      - Counts: `npm test` 561; `test:db` 116; `test:layout` 898
+        passed, 322 skipped, 0 failed (quiet machine).
+      - **Live 2026-12-06 as `2c33e8e`.** `main` was fast-forwarded from
+        `294b945`, and the deployment reached `success`. No migration.
+- [ ] T5.4b **Residuals from round 2** (none blocks; carry them in Merge
+      B, which touches `PhotoManager.tsx`).
+      1. **T5.4a's row asserts only that no PATCH went out.** A later
+         layout shift could move the click off the card, and the row
+         would pass vacuously. Record the click's target in a capturing
+         listener and assert it was Approve, as the reviewer's probe did.
+      2. **Optional, planner's call (recommended): close the rare race
+         completely.** Write the gate for every landing in the
+         continuation, and have the release effect clear it when the
+         page was appended to a held grid. Today, a realtime removal
+         that empties a held grid in the same tick as a "Load 8 more"
+         response still gets the gate only after the commit. That is no
+         worse than before T5.4.
+      3. **A stale comment** at `PhotoManager.tsx` ~155-157 ("only
+         then"): the continuation now writes `landedRef` first.
 ## Phase 6 — Who may send and who may receive (US-57; design §4b, §7f)
 
 Merge B. Starts only after T0.2 and T0.3 cleared their stop conditions.

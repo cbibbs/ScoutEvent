@@ -1702,6 +1702,14 @@ applies.
         name in the next answer expects one removal, two asks and
         `found 3, remaining 3, errors 1`. **Seen red with `stopped ||`
         deleted** (2 removals instead of 1); restored.
+      **Review round 2 (2026-12-06): Go.** `deletedNames` can't claim a
+      deletion this run didn't make; three mutations were caught. **Live as
+      `2c33e8e`.** *Accepted (planner role):* on a retry after run 1
+      deleted the original and Storage refused the display copy, the
+      message becomes `REASON_REFUSED` ("Nothing was lost or changed…
+      tell the maintainer"). The client can't tell "deleted by an earlier
+      run" from "never uploaded". At that point the maintainer advice is
+      the right advice, so no change.
 ## Phase 4 — Storage visibility (US-20)
 
 - [ ] T4.1 Per-event usage from `display_bytes` + `original_bytes`, shown
