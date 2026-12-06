@@ -37,3 +37,16 @@ export function decisionReady(
   if (p.load !== "loaded" || p.loadedAt === null) return false;
   return now - p.loadedAt >= dwellMs;
 }
+
+/**
+ * Whether a grid's cards may be clicked (Feature 013 design §5, P6): true when
+ * nothing has left the grid, or at least `dwellMs` has passed since a card did.
+ * `changedAt` and `now` come from the same clock (performance.now()).
+ */
+export function settled(
+  changedAt: number | null,
+  now: number,
+  dwellMs: number = DECISION_DWELL_MS,
+): boolean {
+  return changedAt === null || now - changedAt >= dwellMs;
+}

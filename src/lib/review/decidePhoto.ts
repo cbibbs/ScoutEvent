@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Photo, PhotoStatus } from "@/lib/supabase/types";
+import { planAction } from "./actions";
+import { narrowToLibrary, type LibraryFilters } from "./library";
 
 // The one module that writes a photo's moderation status (Feature 009
 // design §6). Every write carries `.eq("status", expected)`: Postgres checks
@@ -135,4 +137,29 @@ export function describeBulk(
   if (applied === 0)
     return `Nothing was ${verb}; all ${alreadyDecided} had already been decided by someone else.`;
   return `${cap} ${applied}; ${alreadyDecided} had already been decided by someone else.`;
+}
+
+/**
+ * Remove from slideshow or Reject for every photo of this event that the
+ * Library's filters select, in one filtered update (Feature 013 design §4d).
+ * Never approves, restores or adds (P1).
+ */
+export async function decideMatching(
+  supabase: Db,
+  args: { eventId: string; filters: LibraryFilters; action: "removeFromSlideshow" | "reject" },
+): Promise<{ outcome: "ok"; changed: number | null } | { outcome: "error"; message: string }> {
+  const { patch } = planAction(args.action, { status: "approved" });
+  // The event first, then the Library's filters, then the expected status: the
+  // precondition is part of the filter, so a photo someone else has already
+  // changed is simply not matched (Feature 009 §6). No `.select()`: the count
+  // is the server's, and no response is capped.
+  let q = narrowToLibrary(
+    supabase.from("photos").update(patch, { count: "exact" }),
+    args.eventId,
+    args.filters,
+  ).eq("status", "approved");
+  if (args.action === "removeFromSlideshow") q = q.eq("in_slideshow", true);
+  const { error, count } = await q;
+  if (error) return { outcome: "error", message: error.message };
+  return { outcome: "ok", changed: typeof count === "number" ? count : null };
 }

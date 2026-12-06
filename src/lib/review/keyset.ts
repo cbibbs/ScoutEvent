@@ -29,6 +29,11 @@ export function atOrBeforeCursorFilter(c: Cursor): string {
   return `created_at.lt.${c.created_at},and(created_at.eq.${c.created_at},id.lte.${c.id})`;
 }
 
+/** Rows strictly before the cursor in (created_at, id) order (Feature 013 §6). */
+export function beforeCursorFilter(c: Cursor): string {
+  return `created_at.lt.${c.created_at},and(created_at.eq.${c.created_at},id.lt.${c.id})`;
+}
+
 export async function fetchPendingPage(
   supabase: Db,
   args: { eventId: string; after?: Cursor | null; horizon?: Cursor | null; limit: number },

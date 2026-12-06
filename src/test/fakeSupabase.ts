@@ -64,7 +64,7 @@ export function createFakeSupabase(results: FakeResult[] = []) {
       };
       for (const m of [
         "select", "update", "delete", "eq", "neq", "in", "or", "order", "limit",
-        "range", "returns", "is", "gt", "lt", "lte", "gte", "like",
+        "range", "returns", "is", "gt", "lt", "lte", "gte", "like", "ilike",
       ]) {
         builder[m] = record(m);
       }

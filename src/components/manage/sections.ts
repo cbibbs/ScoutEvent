@@ -1,18 +1,13 @@
 import type { Photo } from "@/lib/supabase/types";
 
-export type LibraryFilters = {
-  status: "all" | "approved" | "rejected";
-  slideshow: "any" | "yes" | "no";
-  search: string;
-  sort: "newest" | "oldest";
-};
-
-export const defaultLibraryFilters: LibraryFilters = {
-  status: "all",
-  slideshow: "any",
-  search: "",
-  sort: "newest",
-};
+// The Library's filters, their default and their client-side mirror live in
+// one place, with the server-side definition they must agree with (Feature
+// 013 design §2a). Re-exported so existing imports keep working.
+export {
+  defaultLibraryFilters,
+  matchesLibrary,
+  type LibraryFilters,
+} from "@/lib/review/library";
 
 export type SectionState = {
   items: Photo[];
@@ -25,22 +20,6 @@ export function matchesNeedsReview(p: Photo): boolean {
 
 export function matchesSlideshow(p: Photo): boolean {
   return p.status === "approved" && p.in_slideshow;
-}
-
-export function matchesLibrary(p: Photo, filters: LibraryFilters): boolean {
-  if (p.status === "pending") return false;
-  if (filters.status !== "all" && p.status !== filters.status) return false;
-  if (
-    filters.slideshow !== "any" &&
-    p.in_slideshow !== (filters.slideshow === "yes")
-  ) {
-    return false;
-  }
-  const search = filters.search.trim().toLowerCase();
-  if (search && !(p.uploader_name ?? "").toLowerCase().includes(search)) {
-    return false;
-  }
-  return true;
 }
 
 // Patch/remove already-loaded rows live; never silently insert a row that

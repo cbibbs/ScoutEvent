@@ -1,0 +1,410 @@
+// The local zone is part of what these tests check: days are the device's
+// calendar days (Feature 013 design §2b). Chicago changes to daylight time on
+// 2027-03-14, so that day is 23 hours long. Set before anything reads a date.
+process.env.TZ = "America/Chicago";
+
+import { describe, expect, it } from "vitest";
+import { callsOf, createFakeSupabase } from "@/test/fakeSupabase";
+import { createModelDb } from "@/test/modelSupabase";
+import type { Photo } from "@/lib/supabase/types";
+import {
+  allMatchingActions,
+  confirmMatching,
+  daysBetween,
+  defaultLibraryFilters,
+  describeFilters,
+  describeMatching,
+  fetchLibraryDays,
+  libraryAfter,
+  likeTerm,
+  localDayOf,
+  localDayRange,
+  matchesLibrary,
+  narrowToLibrary,
+  type LibraryFilters,
+} from "./library";
+import { afterCursorFilter, beforeCursorFilter } from "./keyset";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const asDb = (c: unknown) => c as any;
+const F = (over: Partial<LibraryFilters> = {}): LibraryFilters => ({ ...defaultLibraryFilters, ...over });
+
+describe("the test's own zone", () => {
+  it("is America/Chicago, so the day cases mean something", () => {
+    expect(new Date("2026-12-06T05:59:59.999Z").getDate()).toBe(5);
+  });
+});
+
+describe("localDayRange (§2b)", () => {
+  it("is local midnight to the next local midnight", () => {
+    expect(localDayRange("2026-12-05")).toEqual({
+      from: "2026-12-05T06:00:00.000Z",
+      to: "2026-12-06T06:00:00.000Z",
+    });
+  });
+  it("is 23 hours on the day the clocks go forward", () => {
+    const r = localDayRange("2027-03-14");
+    expect(r).toEqual({ from: "2027-03-14T06:00:00.000Z", to: "2027-03-15T05:00:00.000Z" });
+    expect((Date.parse(r.to) - Date.parse(r.from)) / 3_600_000).toBe(23);
+  });
+  it("is 25 hours on the day the clocks go back", () => {
+    const r = localDayRange("2026-11-01");
+    expect((Date.parse(r.to) - Date.parse(r.from)) / 3_600_000).toBe(25);
+  });
+});
+
+describe("localDayOf (§2b)", () => {
+  it("reads the REST format either side of local midnight", () => {
+    expect(localDayOf("2026-12-06T05:59:59.999+00:00")).toBe("2026-12-05");
+    expect(localDayOf("2026-12-06T06:00:00.000+00:00")).toBe("2026-12-06");
+  });
+  it("reads the realtime format of the same instants", () => {
+    expect(localDayOf("2026-12-06 05:59:59.999+00")).toBe("2026-12-05");
+    expect(localDayOf("2026-12-06 06:00:00+00")).toBe("2026-12-06");
+    expect(localDayOf("2026-12-06 05:59:59.999999+00")).toBe("2026-12-05");
+  });
+  it("agrees with localDayRange: a day's first instant is in it, its end is not", () => {
+    const { from, to } = localDayRange("2027-03-14");
+    expect(localDayOf(from)).toBe("2027-03-14");
+    expect(localDayOf(to)).toBe("2027-03-15");
+    expect(localDayOf(new Date(Date.parse(to) - 1).toISOString())).toBe("2027-03-14");
+  });
+});
+
+describe("daysBetween (§2b)", () => {
+  it("is one day when the first and last are the same day", () => {
+    expect(daysBetween("2026-12-01", "2026-12-01")).toEqual(["2026-12-01"]);
+  });
+  it("lists four days in order", () => {
+    expect(daysBetween("2026-12-01", "2026-12-04")).toEqual([
+      "2026-12-01",
+      "2026-12-02",
+      "2026-12-03",
+      "2026-12-04",
+    ]);
+  });
+  it("loses and repeats no day across a clock change", () => {
+    expect(daysBetween("2027-03-12", "2027-03-16")).toEqual([
+      "2027-03-12",
+      "2027-03-13",
+      "2027-03-14",
+      "2027-03-15",
+      "2027-03-16",
+    ]);
+  });
+  it("keeps the latest 31 of a longer span", () => {
+    const days = daysBetween("2026-11-01", "2026-12-15");
+    expect(days).toHaveLength(31);
+    expect(days[0]).toBe("2026-11-15");
+    expect(days[30]).toBe("2026-12-15");
+  });
+  it("honours a smaller max", () => {
+    expect(daysBetween("2026-12-01", "2026-12-10", 3)).toEqual(["2026-12-08", "2026-12-09", "2026-12-10"]);
+  });
+});
+
+describe("likeTerm (§2c, P11)", () => {
+  it("wraps a plain term, trimmed", () => {
+    expect(likeTerm("  Ann ")).toBe("%Ann%");
+  });
+  it("escapes %, _ and backslash with a backslash", () => {
+    expect(likeTerm("50%")).toBe("%50\\%%");
+    expect(likeTerm("a_b")).toBe("%a\\_b%");
+    expect(likeTerm("a\\b")).toBe("%a\\\\b%");
+  });
+  it("removes *, which PostgREST reads as %", () => {
+    expect(likeTerm("a*b")).toBe("%ab%");
+  });
+  it("is null for nothing", () => {
+    expect(likeTerm("")).toBeNull();
+    expect(likeTerm("   ")).toBeNull();
+    expect(likeTerm("*")).toBeNull();
+  });
+});
+
+describe("narrowToLibrary (§2a)", () => {
+  const callsFor = (f: LibraryFilters) => {
+    const { client, queries } = createFakeSupabase([{ data: [] }]);
+    narrowToLibrary(asDb(client).from("photos").select("*"), "e1", f);
+    return queries[0].calls.filter((c) => c.method !== "select");
+  };
+
+  it("names the event first, then excludes pending, whatever the filters", () => {
+    for (const f of [F(), F({ status: "rejected", slideshow: "no", search: "x", day: "2026-12-05" })]) {
+      const calls = callsFor(f);
+      expect(calls[0]).toEqual({ method: "eq", args: ["event_id", "e1"] });
+      expect(calls[1]).toEqual({ method: "neq", args: ["status", "pending"] });
+    }
+  });
+
+  it("applies each filter, the search literally and the day as local midnights", () => {
+    const calls = callsFor(F({ status: "approved", slideshow: "yes", search: "a_b", day: "2026-12-05" }));
+    expect(calls.slice(2)).toEqual([
+      { method: "eq", args: ["status", "approved"] },
+      { method: "eq", args: ["in_slideshow", true] },
+      { method: "ilike", args: ["uploader_name", "%a\\_b%"] },
+      { method: "gte", args: ["created_at", "2026-12-05T06:00:00.000Z"] },
+      { method: "lt", args: ["created_at", "2026-12-06T06:00:00.000Z"] },
+    ]);
+  });
+
+  it("adds nothing for the default filters", () => {
+    expect(callsFor(F())).toHaveLength(2);
+  });
+});
+
+// ~40 rows: two events, three statuses, both slideshow flags, names with % and
+// _, and times either side of two local midnights (Chicago, UTC-6 in December).
+function agreementRows(): Photo[] {
+  const names = ["Ann", "ann lee", "50% Off", "a_b", "aXb", "Bob", null, "C*D", "back\\slash", "ANN"];
+  const times = [
+    "2026-12-05T05:59:59.999Z", // 4 Dec 23:59 local
+    "2026-12-05T06:00:00.000Z", // 5 Dec 00:00 local
+    "2026-12-06T05:59:59.999Z", // 5 Dec 23:59 local
+    "2026-12-06T06:00:00.000Z", // 6 Dec 00:00 local
+  ];
+  const out: Photo[] = [];
+  let n = 0;
+  for (const status of ["pending", "approved", "rejected"] as const) {
+    for (const in_slideshow of [false, true]) {
+      for (let k = 0; k < 6; k++) {
+        out.push({
+          id: `p${String(n).padStart(3, "0")}`,
+          event_id: n % 9 === 8 ? "e2" : "e1",
+          storage_path: `x/${n}.jpg`,
+          uploader_name: names[n % names.length],
+          status,
+          in_slideshow,
+          width: null,
+          height: null,
+          created_at: times[n % times.length],
+        });
+        n++;
+      }
+    }
+  }
+  return out;
+}
+
+describe("narrowToLibrary and matchesLibrary agree (§2a, §9a)", () => {
+  const rows = agreementRows();
+  it("has a fixture worth testing", () => {
+    expect(rows.length).toBeGreaterThanOrEqual(36);
+    expect(rows.some((r) => r.event_id === "e2")).toBe(true);
+  });
+
+  it("selects exactly the same rows for every combination of filters", async () => {
+    const searches = ["", "  ", "ann", "ANN", "50%", "%", "_", "a_b", "*", "C*D", "\\", "back\\", "zzz"];
+    const days: (string | null)[] = [null, "2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07"];
+    let combos = 0;
+    let nonEmpty = 0;
+    for (const status of ["all", "approved", "rejected"] as const)
+      for (const slideshow of ["any", "yes", "no"] as const)
+        for (const search of searches)
+          for (const day of days)
+            for (const sort of ["newest", "oldest"] as const) {
+              const f: LibraryFilters = { status, slideshow, search, sort, day };
+              const m = createModelDb(rows as never);
+              const r = await narrowToLibrary(asDb(m.db.from("photos")).select("id"), "e1", f);
+              const got = (r.data as { id: string }[]).map((x) => x.id).sort();
+              const want = rows
+                .filter((p) => p.event_id === "e1" && matchesLibrary(p, f))
+                .map((p) => p.id)
+                .sort();
+              expect(got, JSON.stringify(f)).toEqual(want);
+              combos++;
+              if (want.length > 0) nonEmpty++;
+            }
+    expect(combos).toBe(3 * 3 * searches.length * days.length * 2);
+    expect(nonEmpty).toBeGreaterThan(100);
+  });
+
+  it("never matches a pending photo, or another event's", () => {
+    const pending = rows.find((r) => r.status === "pending")!;
+    expect(matchesLibrary(pending, F())).toBe(false);
+  });
+
+  it("reads the day from either timestamp format", () => {
+    const p = { ...rows.find((r) => r.status === "approved")!, created_at: "2026-12-06 05:59:59.999+00" };
+    expect(matchesLibrary(p, F({ day: "2026-12-05" }))).toBe(true);
+    expect(matchesLibrary(p, F({ day: "2026-12-06" }))).toBe(false);
+  });
+});
+
+describe("libraryAfter (§6)", () => {
+  const C = { created_at: "2026-12-05T06:00:00.000Z", id: "p5" };
+  it("newest first goes strictly before the last held, ties broken by id", () => {
+    expect(libraryAfter(C, "newest")).toBe(beforeCursorFilter(C));
+  });
+  it("oldest first goes strictly after it", () => {
+    expect(libraryAfter(C, "oldest")).toBe(afterCursorFilter(C));
+  });
+
+  for (const sort of ["newest", "oldest"] as const) {
+    it(`pages ${sort} first without skipping or repeating across a tie on created_at`, async () => {
+      const t = "2026-12-05T06:00:00.000Z";
+      const all = ["a", "b", "c", "d", "e", "f", "g"].map((id, i) => ({
+        id,
+        event_id: "e1",
+        status: "approved",
+        in_slideshow: false,
+        uploader_name: null,
+        created_at: i < 5 ? t : "2026-12-05T07:00:00.000Z",
+      }));
+      const m = createModelDb(all as never);
+      const asc = sort === "oldest";
+      const seen: string[] = [];
+      let last: { created_at: string; id: string } | null = null;
+      for (let i = 0; i < 10; i++) {
+        let q = narrowToLibrary(asDb(m.db.from("photos")).select("*"), "e1", F({ sort }));
+        if (last) q = q.or(libraryAfter(last, sort));
+        const r = await q
+          .order("created_at", { ascending: asc })
+          .order("id", { ascending: asc })
+          .limit(2);
+        const page = r.data as { id: string; created_at: string }[];
+        if (page.length === 0) break;
+        seen.push(...page.map((p) => p.id));
+        last = page[page.length - 1];
+      }
+      const want = [...all]
+        .sort((x, y) => (x.created_at + x.id < y.created_at + y.id ? -1 : 1))
+        .map((p) => p.id);
+      expect(seen).toEqual(asc ? want : want.reverse());
+    });
+  }
+});
+
+describe("allMatchingActions (P1, P2)", () => {
+  const statuses = ["all", "approved", "rejected"] as const;
+  const slideshows = ["any", "yes", "no"] as const;
+
+  it("offers nothing to anyone but the owner", () => {
+    for (const status of statuses)
+      for (const slideshow of slideshows)
+        expect(allMatchingActions(F({ status, slideshow }), false)).toEqual([]);
+  });
+
+  it("offers Remove and Reject under the default filters", () => {
+    expect(allMatchingActions(F(), true)).toEqual(["removeFromSlideshow", "reject"]);
+  });
+
+  it("hides both for Rejected, and Remove for 'In slideshow: No'", () => {
+    expect(allMatchingActions(F({ status: "rejected" }), true)).toEqual([]);
+    expect(allMatchingActions(F({ status: "rejected", slideshow: "yes" }), true)).toEqual([]);
+    expect(allMatchingActions(F({ slideshow: "no" }), true)).toEqual(["reject"]);
+    expect(allMatchingActions(F({ status: "approved", slideshow: "no" }), true)).toEqual(["reject"]);
+    expect(allMatchingActions(F({ status: "approved", slideshow: "yes" }), true)).toEqual([
+      "removeFromSlideshow",
+      "reject",
+    ]);
+  });
+
+  it("never offers anything that puts a photo on the screen, for any filters", () => {
+    for (const status of statuses)
+      for (const slideshow of slideshows)
+        for (const owner of [true, false])
+          for (const a of allMatchingActions(F({ status, slideshow }), owner))
+            expect(["removeFromSlideshow", "reject", "delete"]).toContain(a);
+  });
+
+  it("does not offer Delete before Phase B", () => {
+    for (const status of statuses)
+      for (const slideshow of slideshows)
+        expect(allMatchingActions(F({ status, slideshow }), true)).not.toContain("delete");
+  });
+});
+
+describe("describeFilters, confirmMatching, describeMatching (§4e)", () => {
+  const label = (d: string) => `<${d}>`;
+
+  it("says the filters in words", () => {
+    expect(describeFilters(F({ day: "2026-12-05", slideshow: "yes" }), label)).toBe(
+      "Uploaded <2026-12-05> · In the slideshow",
+    );
+    expect(describeFilters(F({ status: "approved", slideshow: "no", search: " Ann " }), label)).toBe(
+      "Approved · Not in the slideshow · Name contains “Ann”",
+    );
+    expect(describeFilters(F({ status: "rejected" }), label)).toBe("Rejected");
+  });
+  it("says so when nothing narrows the Library", () => {
+    expect(describeFilters(F(), label)).toBe("Every photo in the Library");
+    expect(describeFilters(F({ search: "  " }), label)).toBe("Every photo in the Library");
+  });
+
+  it("confirms Remove with the count, the filters and the consequence", () => {
+    expect(confirmMatching("removeFromSlideshow", 212, "Uploaded Fri 5 Feb · In the slideshow")).toBe(
+      "Take 212 photos off the TV? (Uploaded Fri 5 Feb · In the slideshow.) They stay approved and in the Library. Putting them back is done a page at a time.",
+    );
+  });
+  it("confirms Reject", () => {
+    expect(confirmMatching("reject", 212, "Approved")).toBe(
+      "Reject 212 photos? (Approved.) They leave the TV. Restoring them is done a page at a time.",
+    );
+  });
+  it("uses the singular for one", () => {
+    expect(confirmMatching("reject", 1, "x")).toMatch(/^Reject 1 photo\? /);
+    expect(confirmMatching("removeFromSlideshow", 1, "x")).toMatch(/^Take 1 photo off the TV\? /);
+  });
+
+  it("reports equal, fewer, more and unknown", () => {
+    expect(describeMatching("removeFromSlideshow", 212, 212)).toBe("Took 212 photos off the TV.");
+    expect(describeMatching("reject", 212, 212)).toBe("Rejected 212 photos.");
+    expect(describeMatching("removeFromSlideshow", 212, 205)).toBe(
+      "Took 205 photos off the TV; 7 had already changed.",
+    );
+    expect(describeMatching("reject", 212, 215)).toBe("Rejected 215 photos; 3 more had matched by then.");
+    expect(describeMatching("reject", 212, null)).toBe("Done. The counts below are up to date.");
+  });
+  it("reports none changed, and one", () => {
+    expect(describeMatching("reject", 5, 0)).toBe("Rejected 0 photos; 5 had already changed.");
+    expect(describeMatching("reject", 1, 1)).toBe("Rejected 1 photo.");
+    expect(describeMatching("removeFromSlideshow", 1, 1)).toBe("Took 1 photo off the TV.");
+  });
+});
+
+describe("fetchLibraryDays (§2b)", () => {
+  const photo = (id: string, created_at: string, status = "approved"): Photo =>
+    ({ id, event_id: "e1", status, in_slideshow: false, uploader_name: null, created_at }) as Photo;
+
+  it("lists each local day from the earliest Library photo to the latest", async () => {
+    const m = createModelDb([
+      photo("a", "2026-12-04T05:59:59.000Z"), // 3 Dec local
+      photo("b", "2026-12-06T07:00:00.000Z"), // 6 Dec local
+      photo("c", "2026-12-01T00:00:00.000Z", "pending"), // pending: not the Library
+    ] as never);
+    expect(await fetchLibraryDays(asDb(m.db), "e1")).toEqual({
+      ok: true,
+      days: ["2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06"],
+    });
+  });
+
+  it("asks through narrowToLibrary, event first, for the default filters, one row each", async () => {
+    const { client, queries } = createFakeSupabase([
+      { data: [{ created_at: "2026-12-05T10:00:00.000Z" }] },
+      { data: [{ created_at: "2026-12-05T11:00:00.000Z" }] },
+    ]);
+    const r = await fetchLibraryDays(asDb(client), "e1");
+    expect(r).toEqual({ ok: true, days: ["2026-12-05"] });
+    expect(queries).toHaveLength(2);
+    for (const q of queries) {
+      expect(q.calls.filter((c) => c.method !== "select")[0]).toEqual({ method: "eq", args: ["event_id", "e1"] });
+      expect(callsOf(q, "neq")).toEqual([["status", "pending"]]);
+      expect(callsOf(q, "limit")).toEqual([[1]]);
+    }
+    expect(callsOf(queries[0], "order")).toEqual([["created_at", { ascending: true }]]);
+    expect(callsOf(queries[1], "order")).toEqual([["created_at", { ascending: false }]]);
+  });
+
+  it("offers no days for an empty Library", async () => {
+    const m = createModelDb([]);
+    expect(await fetchLibraryDays(asDb(m.db), "e1")).toEqual({ ok: true, days: [] });
+  });
+
+  it("is a failure, not 'no days', when a read fails", async () => {
+    const m = createModelDb([photo("a", "2026-12-04T10:00:00.000Z")] as never, { failReads: true });
+    expect(await fetchLibraryDays(asDb(m.db), "e1")).toEqual({ ok: false });
+    const { client } = createFakeSupabase([{ data: [{ created_at: "2026-12-04T10:00:00.000Z" }] }, { error: { message: "x" } }]);
+    expect(await fetchLibraryDays(asDb(client), "e1")).toEqual({ ok: false });
+  });
+});

@@ -71,7 +71,7 @@ change the spec before the code.
 
 ## Phase 1 — The modules, test-first (US-60 to US-65; design §2-§8, §9a)
 
-- [ ] T1.1 **Skeletons and the whole test files.** Create
+- [x] T1.1 **Skeletons and the whole test files.** Create
       `src/lib/review/library.ts` and `src/lib/review/selection.ts`
       with design §8's exports, every body throwing "not implemented";
       add `beforeCursorFilter` to `keyset.ts`, `settled` to
@@ -83,7 +83,14 @@ change the spec before the code.
       **Verify:** `npm test` runs; every new case fails on "not
       implemented", not on a type or import error; every existing test
       still passes. Record both counts here.
-- [ ] T1.2 **The model gains what the cases need** (design §9a):
+      **Done 2026-12-06.** Skeletons created (`library.ts`, `selection.ts`;
+      `beforeCursorFilter`, `settled`, `decideMatching`), 67 new cases
+      written (`library.test.ts` under `America/Chicago`, `selection.test.ts`,
+      and additions to `keyset`, `decisionRule`, `decidePhoto` tests). Seen
+      red: **65 failed, all `Error: not implemented`** (no type or import
+      error); 561 existing cases passed, 2 new baselines passed (the zone
+      check, the fixture check). Totals 628 = 561 + 67.
+- [x] T1.2 **The model gains what the cases need** (design §9a):
       top-level `gte`, `lt` and `gt`; `ilike` with Postgres's escapes
       (`\` before `%`, `_` or `\` makes it literal); `update(…, {
       count })` returning the changed rows' count; an optional row cap
@@ -91,7 +98,13 @@ change the spec before the code.
       `src/test/fakeSupabase.test.ts` or a new
       `modelSupabase.test.ts`.
       **Verify:** `npm test`; existing cases unchanged.
-- [ ] T1.3 **Implement `library.ts`** (design §2, §4a, §4e, §8; P5,
+      **Done 2026-12-06.** `gte`, `lt`, `ilike` (`ilikeToRegExp`: `%`, `_`,
+      backslash escapes; `*` read as `%` as PostgREST does) and
+      `update(…, { count })` added to `modelSupabase.ts`; the row cap already
+      existed (Feature 014). Nine cases in `modelSupabase.test.ts`, seen red
+      first (`gte`/`ilike is not a function`, `count` null), then 13 of 13
+      pass. `fakeSupabase.ts` also records `ilike`.
+- [x] T1.3 **Implement `library.ts`** (design §2, §4a, §4e, §8; P5,
       P11, P1, P2): `localDayRange`, `localDayOf` (Feature 011 §2's
       normalising parser; move it to `src/lib/instant.ts` if it is
       private), `daysBetween`, `likeTerm`, `narrowToLibrary` (event
@@ -101,10 +114,21 @@ change the spec before the code.
       default and `matchesLibrary`.
       **Verify:** the `library.test.ts` cases pass, the agreement case
       included.
-- [ ] T1.4 **Implement `decideMatching`, `beforeCursorFilter`,
+      **Done 2026-12-06.** `instantOf` moved from `rotation.ts` to
+      `src/lib/instant.ts` (exported, imported back); `sections.ts`
+      re-exports the filter type, default and `matchesLibrary`. The
+      agreement case runs 3×3×13×5×2 = 1,170 filter combinations. **Deliberate
+      breakage:** removing `likeTerm`'s escaping failed three cases (the
+      `likeTerm` case, the `narrowToLibrary` call-shape case and the
+      agreement case); restored. `allMatchingActions` offers no Delete
+      before Phase B (a case pins it).
+- [x] T1.4 **Implement `decideMatching`, `beforeCursorFilter`,
       `settled`, `selection.ts`** (design §4d, §5, §6, §8; P9, P6).
       **Verify:** their cases pass, including "only this event's rows
       change"; `npm run lint` clean.
+      **Done 2026-12-06.** All cases pass, "only this event's rows change"
+      included. `npm test`: **637 passed (31 files)**; `npm run lint` clean;
+      `tsc` clean.
 
 ## Phase 2 — The fake and the scenarios (design §9b, §9c)
 

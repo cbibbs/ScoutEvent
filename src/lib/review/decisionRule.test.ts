@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DECISION_DWELL_MS, decisionReady, photoLoadFor } from "./decisionRule";
+import { DECISION_DWELL_MS, decisionReady, photoLoadFor, settled } from "./decisionRule";
 
 // Feature 010 design §3g (P5): Approve and Reject only on a photo that has
 // loaded and been on screen DECISION_DWELL_MS. Skip is never gated, so it is
@@ -80,5 +80,28 @@ describe("photoLoadFor", () => {
       load: "loading",
       loadedAt: null,
     });
+  });
+});
+
+// Feature 013 design §5 (P6): a grid's cards ignore clicks until the dwell has
+// passed since a card last left the grid.
+describe("settled", () => {
+  const T0 = 10_000;
+  it("is true when no card has left", () => {
+    expect(settled(null, T0)).toBe(true);
+  });
+  it("is false 399ms after a card left", () => {
+    expect(settled(T0, T0 + 399)).toBe(false);
+  });
+  it("is true at exactly 400ms, and after", () => {
+    expect(settled(T0, T0 + 400)).toBe(true);
+    expect(settled(T0, T0 + 60_000)).toBe(true);
+  });
+  it("is false at the very instant a card left", () => {
+    expect(settled(T0, T0)).toBe(false);
+  });
+  it("takes the interval as a parameter", () => {
+    expect(settled(T0, T0 + 99, 100)).toBe(false);
+    expect(settled(T0, T0 + 100, 100)).toBe(true);
   });
 });

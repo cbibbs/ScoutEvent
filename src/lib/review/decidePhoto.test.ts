@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { callsOf, createFakeSupabase } from "@/test/fakeSupabase";
 import { createModelDb } from "@/test/modelSupabase";
-import { decidePhoto, decidePhotos, describeBulk, readBackStatus } from "./decidePhoto";
+import { decideMatching, decidePhoto, decidePhotos, describeBulk, readBackStatus } from "./decidePhoto";
+import { defaultLibraryFilters, type LibraryFilters } from "./library";
 import type { Photo } from "@/lib/supabase/types";
 
 const photo = (over: Partial<Photo> = {}): Photo => ({
@@ -209,5 +210,118 @@ describe("against a model database (first decision wins)", () => {
     });
     expect(r).toMatchObject({ outcome: "ok", alreadyDecided: 1 });
     if (r.outcome === "ok") expect(r.applied.map((p) => p.id).sort()).toEqual(["a", "c", "d"]);
+  });
+});
+
+// Feature 013 design §4d (P1, P9): one filtered update, the event first, the
+// expected status in its filter, the count from the server.
+describe("decideMatching", () => {
+  const row = (id: string, over: Partial<Photo> = {}) => photo({ id, ...over });
+  const F = (over: Partial<LibraryFilters> = {}): LibraryFilters => ({ ...defaultLibraryFilters, ...over });
+  const table = () => [
+    row("a1", { event_id: "e1" }), // approved, on the TV
+    row("a2", { event_id: "e1" }),
+    row("a3", { event_id: "e1", in_slideshow: false }), // approved, off the TV
+    row("r1", { event_id: "e1", status: "rejected", in_slideshow: false }),
+    row("p1", { event_id: "e1", status: "pending", in_slideshow: false }),
+    row("o1", { event_id: "e2" }), // another event, same state
+    row("o2", { event_id: "e2" }),
+  ];
+
+  it("sends one update: the event first, the Library's filters, then the expected status", async () => {
+    const { client, queries } = createFakeSupabase([{ data: null, count: 2 }]);
+    await decideMatching(asDb(client), {
+      eventId: "e1",
+      filters: F({ status: "approved", slideshow: "yes" }),
+      action: "removeFromSlideshow",
+    });
+    expect(queries).toHaveLength(1);
+    const calls = queries[0].calls;
+    expect(calls[0]).toEqual({ method: "update", args: [{ in_slideshow: false }, { count: "exact" }] });
+    expect(calls[1]).toEqual({ method: "eq", args: ["event_id", "e1"] });
+    expect(callsOf(queries[0], "eq")).toContainEqual(["status", "approved"]);
+    expect(callsOf(queries[0], "eq")).toContainEqual(["in_slideshow", true]);
+    // No `.select()`: the count is the server's, not the rows returned.
+    expect(callsOf(queries[0], "select")).toHaveLength(0);
+    expect(callsOf(queries[0], "in")).toHaveLength(0);
+  });
+
+  it("Reject writes the rejection and carries status = approved, not in_slideshow", async () => {
+    const { client, queries } = createFakeSupabase([{ data: null, count: 1 }]);
+    await decideMatching(asDb(client), { eventId: "e1", filters: F(), action: "reject" });
+    expect(callsOf(queries[0], "update")[0]).toEqual([{ status: "rejected", in_slideshow: false }, { count: "exact" }]);
+    expect(callsOf(queries[0], "eq")).toContainEqual(["status", "approved"]);
+    expect(callsOf(queries[0], "eq")).not.toContainEqual(["in_slideshow", true]);
+  });
+
+  it("changes only this event's rows, and only those on the TV, for Remove", async () => {
+    const m = createModelDb(table());
+    const r = await decideMatching(asDb(m.db), { eventId: "e1", filters: F(), action: "removeFromSlideshow" });
+    expect(r).toEqual({ outcome: "ok", changed: 2 });
+    const by = Object.fromEntries(m.table.map((x) => [x.id, x]));
+    expect(by.a1.in_slideshow).toBe(false);
+    expect(by.a2.in_slideshow).toBe(false);
+    expect(by.a1.status).toBe("approved");
+    // Untouched: another event's rows, the rejected, the pending.
+    expect(by.o1.in_slideshow).toBe(true);
+    expect(by.o2.in_slideshow).toBe(true);
+    expect(by.r1.status).toBe("rejected");
+    expect(by.p1.status).toBe("pending");
+  });
+
+  it("Reject changes only this event's approved rows, and never touches a pending one", async () => {
+    const m = createModelDb(table());
+    const r = await decideMatching(asDb(m.db), { eventId: "e1", filters: F(), action: "reject" });
+    expect(r).toEqual({ outcome: "ok", changed: 3 }); // a1, a2, a3
+    const by = Object.fromEntries(m.table.map((x) => [x.id, x]));
+    for (const id of ["a1", "a2", "a3"]) {
+      expect(by[id].status).toBe("rejected");
+      expect(by[id].in_slideshow).toBe(false);
+    }
+    expect(by.p1.status).toBe("pending");
+    expect(by.o1.status).toBe("approved");
+    expect(by.o2.status).toBe("approved");
+  });
+
+  it("honours the filters: a name and a day narrow the set", async () => {
+    const rows = [
+      row("a1", { event_id: "e1", uploader_name: "Ann", created_at: "2026-12-05T10:00:00.000Z" }),
+      row("a2", { event_id: "e1", uploader_name: "Bob", created_at: "2026-12-05T10:00:00.000Z" }),
+      row("a3", { event_id: "e1", uploader_name: "Ann", created_at: "2026-12-07T10:00:00.000Z" }),
+    ];
+    const m = createModelDb(rows);
+    const r = await decideMatching(asDb(m.db), {
+      eventId: "e1",
+      filters: F({ search: "ann", day: "2026-12-05" }),
+      action: "reject",
+    });
+    expect(r).toEqual({ outcome: "ok", changed: 1 });
+    expect(m.table.filter((x) => x.status === "rejected").map((x) => x.id)).toEqual(["a1"]);
+  });
+
+  it("does not change a photo someone else already rejected (the precondition is in the filter)", async () => {
+    const m = createModelDb(table());
+    const rejected = m.table.find((x) => x.id === "a1")!;
+    rejected.status = "rejected";
+    rejected.in_slideshow = false;
+    const r = await decideMatching(asDb(m.db), { eventId: "e1", filters: F(), action: "removeFromSlideshow" });
+    expect(r).toEqual({ outcome: "ok", changed: 1 }); // a2 only
+    expect(m.table.find((x) => x.id === "a1")!.status).toBe("rejected");
+  });
+
+  it("reports the server's count, and null when it sends none", async () => {
+    const { client } = createFakeSupabase([{ data: null, count: null }]);
+    expect(await decideMatching(asDb(client), { eventId: "e1", filters: F(), action: "reject" })).toEqual({
+      outcome: "ok",
+      changed: null,
+    });
+  });
+
+  it("reports an error with its message", async () => {
+    const { client } = createFakeSupabase([{ error: { message: "boom" } }]);
+    expect(await decideMatching(asDb(client), { eventId: "e1", filters: F(), action: "reject" })).toEqual({
+      outcome: "error",
+      message: "boom",
+    });
   });
 });

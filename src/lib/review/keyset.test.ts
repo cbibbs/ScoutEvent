@@ -4,6 +4,7 @@ import { createModelDb } from "@/test/modelSupabase";
 import {
   afterCursorFilter,
   atOrBeforeCursorFilter,
+  beforeCursorFilter,
   countPendingAll,
   countPendingSince,
   countPendingThrough,
@@ -31,6 +32,21 @@ describe("filters", () => {
     expect(atOrBeforeCursorFilter(C)).toBe(
       `created_at.lt.${C.created_at},and(created_at.eq.${C.created_at},id.lte.${C.id})`,
     );
+  });
+  it("beforeCursorFilter is strictly before, ties broken by id (Feature 013 §6)", () => {
+    expect(beforeCursorFilter(C)).toBe(
+      `created_at.lt.${C.created_at},and(created_at.eq.${C.created_at},id.lt.${C.id})`,
+    );
+  });
+  it("beforeCursorFilter and afterCursorFilter leave exactly the cursor row between them", async () => {
+    const t = "2026-12-05T06:00:00.000Z";
+    const rows = ["a", "b", "c", "d", "e"].map((id) => ({ id, created_at: t, status: "approved" }));
+    const m = createModelDb([...rows, { id: "z", created_at: "2026-12-05T05:00:00.000Z" }, { id: "y", created_at: "2026-12-05T07:00:00.000Z" }]);
+    const ids = async (f: string) =>
+      ((await asDb(m.db).from("photos").select("id").or(f)).data as { id: string }[]).map((r) => r.id).sort();
+    const cur = { created_at: t, id: "c" };
+    expect(await ids(beforeCursorFilter(cur))).toEqual(["a", "b", "z"]);
+    expect(await ids(afterCursorFilter(cur))).toEqual(["d", "e", "y"]);
   });
   it("cursorOf takes the (created_at, id) pair", () => {
     expect(cursorOf(row("a", "t"))).toEqual({ created_at: "t", id: "a" });

@@ -10,6 +10,24 @@ function cmp(a: unknown, b: unknown): number {
   return String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0;
 }
 
+/**
+ * An ILIKE pattern as a regular expression, the way Postgres reads it: `%` is
+ * any run, `_` any one character, and a backslash makes the next character
+ * literal. `*` is read as `%`, as PostgREST does in a `like` filter.
+ */
+export function ilikeToRegExp(pattern: string): RegExp {
+  let out = "";
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i];
+    if (ch === "\\" && i + 1 < pattern.length) {
+      out += pattern[++i].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    } else if (ch === "%" || ch === "*") out += ".*";
+    else if (ch === "_") out += ".";
+    else out += ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp(`^${out}$`, "is");
+}
+
 // Parses `created_at.gt.X,and(created_at.eq.X,id.gt.Y)` style filters.
 export function parseOr(expr: string): Pred {
   const terms: string[] = [];
@@ -63,6 +81,7 @@ export function createModelDb(initial: Row[], opts: { failReads?: boolean; rowCa
       const orders: { col: string; asc: boolean }[] = [];
       let lim: number | null = null;
       let returning = false;
+      let updateCount = false;
 
       const run = () => {
         if (state.failReads && mode === "select")
@@ -70,7 +89,11 @@ export function createModelDb(initial: Row[], opts: { failReads?: boolean; rowCa
         let rows = table.filter((r) => preds.every((p) => p(r)));
         if (mode === "update") {
           for (const r of rows) Object.assign(r, patch);
-          return { data: returning ? rows.map((r) => ({ ...r })) : null, error: null, count: null };
+          return {
+            data: returning ? rows.map((r) => ({ ...r })) : null,
+            error: null,
+            count: updateCount ? rows.length : null,
+          };
         }
         const count = rows.length;
         for (const o of [...orders].reverse())
@@ -94,9 +117,21 @@ export function createModelDb(initial: Row[], opts: { failReads?: boolean; rowCa
           }
           return b;
         },
-        update(p: Record<string, unknown>) { mode = "update"; patch = p; return b; },
+        update(p: Record<string, unknown>, o?: { count?: string }) {
+          mode = "update";
+          patch = p;
+          updateCount = !!o?.count;
+          return b;
+        },
         eq(c: string, v: unknown) { preds.push((r) => r[c] === v); return b; },
         gt(c: string, v: unknown) { preds.push((r) => cmp(r[c], v) > 0); return b; },
+        gte(c: string, v: unknown) { preds.push((r) => cmp(r[c], v) >= 0); return b; },
+        lt(c: string, v: unknown) { preds.push((r) => cmp(r[c], v) < 0); return b; },
+        ilike(c: string, pattern: string) {
+          const re = ilikeToRegExp(pattern);
+          preds.push((r) => typeof r[c] === "string" && re.test(r[c] as string));
+          return b;
+        },
         abortSignal() { return b; },
         neq(c: string, v: unknown) { preds.push((r) => r[c] !== v); return b; },
         in(c: string, vs: unknown[]) { preds.push((r) => vs.includes(r[c])); return b; },
