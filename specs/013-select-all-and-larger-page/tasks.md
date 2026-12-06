@@ -132,29 +132,54 @@ change the spec before the code.
 
 ## Phase 2 — The fake and the scenarios (design §9b, §9c)
 
-- [ ] T2.1 **Filters and the filtered write.** `test/layout/net.ts`
+- [x] T2.1 **Filters and the filtered write.** `test/layout/net.ts`
       evaluates top-level `gte`, `lt`, `gt` and `ilike`, and answers a
       `photos` PATCH carrying `Prefer: count=exact` with a
       `Content-Range` of the changed rows.
       **Verify:** every existing row stays green.
-- [ ] T2.2 **The event lock** (design §9b; US-66): a `photos` PATCH
+      **Done 2026-12-06.** `evaluate` in `net.ts` reads `gte`, `lt` and `ilike`
+      (`ilikeToRegExp` shared with the model; `gt` already existed); a
+      `photos` PATCH with `Prefer: count=exact` answers `Content-Range:
+      */N`. Guard rows written first (`guard.spec.ts`), seen red on
+      desktop-1280: five of six failed (`unsupported filter created_at=gte`
+      as a 501 violation; the lock row got 204; the count row got no range);
+      the sixth, "no Prefer: count, no range", passed as a baseline.
+- [x] T2.2 **The event lock** (design §9b; US-66): a `photos` PATCH
       with neither an `id` filter nor an `event_id=eq.` filter is
       answered 400. A guard row in `guard.spec.ts` proves it, as
       Feature 010 T5.6a's row does for `events`.
       **Verify:** the guard row passes; every existing row stays green.
-- [ ] T2.3 **The 1,000-row cap and image holds by path.** Every
+      **Done 2026-12-06.** A `photos` PATCH with neither `id` nor
+      `event_id=eq.` is a 400 (a row also proves `event_id=neq.` is refused).
+      Guard row seen red (got 204), then green. The full suite stayed green
+      under it (928 passed, 322 skipped, before the new scenarios).
+- [x] T2.3 **The 1,000-row cap and image holds by path.** Every
       `photos` GET returns at most 1,000 rows, its count unaffected
       (shared with Feature 014 T2.2: add it once). `holdImages` and
       `failImages` take an optional path pattern.
       **Verify:** every existing row stays green. If one fails under
       the cap, stop: it relied on more rows than the provider returns,
       which is a finding for the planner, not a row to relax.
-- [ ] T2.4 **Scenarios** in `src/test/layoutFixtures.ts`: `curation`
+      **Done 2026-12-06.** The 1,000-row cap was already in the fake
+      (Feature 014 T2.2), so only `holdImages(path?)` and `failImages(on,
+      path?)` are new: several holds can be in force, each by path pattern;
+      no argument behaves as before. Guard row seen red (the stubbed
+      signature ignored the pattern: `wide-2.svg` came back "held"), then
+      green. Every existing row stayed green.
+- [x] T2.4 **Scenarios** in `src/test/layoutFixtures.ts`: `curation`
       (~220 approved over three local days in the fixture's zone, ~150
       in the slideshow, some rejected, some pending) and `bigqueue`
       (~120 waiting). The manage fixture passes them through unchanged.
       **Verify:** both render at desktop-1280 and phone-390 with
       nothing scrolling sideways.
+      **Done 2026-12-06.** `curation` (80+70+70 approved over 2026-12-04..06
+      in `America/Chicago`, the first at 00:00:30 and the last at 23:59:30
+      of each local day; 147 on the TV; 12 rejected; 30 pending) and
+      `bigqueue` (120 pending, 6 on the TV), with `FIXTURE_TZ`,
+      `CURATION_DAYS` and `curationPhotos()` exported for the rows. Both
+      join `MANAGE_SCENARIOS`, so the existing "every owner scenario
+      renders, nothing scrolls sideways" row covers them: green at
+      desktop-1280 and phone-390 (18 of 18 in those two projects).
 
 ## Phase 3 — Layout rows, written red (design §9c)
 

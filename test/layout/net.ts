@@ -1,5 +1,5 @@
 import { test as base, expect, type Page, type Route } from "@playwright/test";
-import { parseOr } from "../../src/test/modelSupabase";
+import { ilikeToRegExp, parseOr } from "../../src/test/modelSupabase";
 import {
   SHAPE_SIZE,
   type ImageShape,
@@ -64,6 +64,13 @@ export function evaluate(
       const coerce = (v: unknown) => (typeof v === "boolean" ? String(v) : v);
       if (op === "eq") preds.push((r) => coerce(r[key]) === arg);
       else if (op === "gt") preds.push((r) => cmp(r[key], arg) > 0);
+      else if (op === "gte") preds.push((r) => cmp(r[key], arg) >= 0);
+      else if (op === "lt") preds.push((r) => cmp(r[key], arg) < 0);
+      else if (op === "ilike") {
+        // As Postgres reads it (backslash escapes; PostgREST reads `*` as `%`).
+        const re = ilikeToRegExp(arg);
+        preds.push((r) => typeof r[key] === "string" && re.test(r[key] as string));
+      }
       else if (op === "neq") preds.push((r) => coerce(r[key]) !== arg);
       else if (op === "in") {
         const set = arg.replace(/^\(/, "").replace(/\)$/, "").split(",");
@@ -132,14 +139,15 @@ export class Net {
   /** The anonymous sign-in and reviewer-link endpoints (Feature 009 Phases 3-5). */
   approver = new ApproverFake();
   scenario: Scenario = { db: [] };
-  private imageGate: Promise<void> | null = null;
+  /** Held images: each gate holds the requests whose path matches (every one when it has no pattern). */
+  private imageGates = new Set<{ path: RegExp | null; open: Promise<void> }>();
   private scriptGate: Promise<void> | null = null;
   private readGate: Promise<void> | null = null;
   private listGate: Promise<void> | null = null;
   private countGate: Promise<void> | null = null;
   private hangReads = 0;
   private failListsOn = false;
-  private failImagesOn = false;
+  private failImagePaths: (RegExp | null)[] = [];
   private failRowsOn = false;
   private eventGate: Promise<void> | null = null;
   /** Makes the next `events` updates fail with a 500. */
@@ -159,13 +167,21 @@ export class Net {
     return this.requests.filter((r) => r.method === "PATCH");
   }
 
-  /** Images are held (not answered) until the returned function is called. */
-  holdImages(): () => void {
+  /**
+   * Images are held (not answered) until the returned function is called. With a
+   * pattern, only the images whose path matches it are held (Feature 013 §9b);
+   * several holds can be in force at once.
+   */
+  holdImages(path?: RegExp): () => void {
     let release!: () => void;
-    this.imageGate = new Promise<void>((res) => (release = res));
+    const gate = {
+      path: path ?? null,
+      open: new Promise<void>((res) => (release = res)),
+    };
+    this.imageGates.add(gate);
     return () => {
       release();
-      this.imageGate = null;
+      this.imageGates.delete(gate);
     };
   }
 
@@ -233,9 +249,13 @@ export class Net {
     this.failRowsOn = on;
   }
 
-  /** Answers every image request with 404, so the page sees an error event. */
-  failImages(on = true): void {
-    this.failImagesOn = on;
+  /**
+   * Answers image requests with 404, so the page sees an error event: every one,
+   * or only those whose path matches `path`. `failImages(false)` ends them all.
+   */
+  failImages(on = true, path?: RegExp): void {
+    if (!on) this.failImagePaths = [];
+    else this.failImagePaths.push(path ?? null);
   }
 
   /** The page's script bundles are held until released: the page cannot hydrate. */
@@ -304,8 +324,12 @@ export class Net {
     const imageMatch = path.match(/^\/storage\/v1\/object\/public\/photos\/.*\/(portrait|landscape|wide)-(\d+)\.svg$/);
     if (imageMatch && method === "GET") {
       this.imageRequests.push({ path, at: Date.now() });
-      if (this.imageGate) await this.imageGate;
-      if (this.failImagesOn) return route.fulfill({ status: 404, headers: CORS, body: "no" });
+      for (const gate of [...this.imageGates]) {
+        if (!gate.path || gate.path.test(path)) await gate.open;
+      }
+      if (this.failImagePaths.some((p) => !p || p.test(path))) {
+        return route.fulfill({ status: 404, headers: CORS, body: "no" });
+      }
       return route.fulfill({
         status: 200,
         headers: { ...CORS, "content-type": "image/svg+xml", "cache-control": "no-store" },
@@ -355,14 +379,28 @@ export class Net {
         return route.fulfill({ status: 200, headers, json: page });
       }
       if (method === "PATCH") {
+        // The event lock (Feature 013 §9b): a photos update must name an id or its
+        // event, as every real one does. With neither, a real request would change
+        // every photo the policies allow, in both of the owner's events.
+        if (!url.searchParams.has("id") && !(url.searchParams.get("event_id") ?? "").startsWith("eq.")) {
+          return route.fulfill({
+            status: 400,
+            headers: CORS,
+            json: { message: "fixture: photos update with neither an id nor an event_id filter" },
+          });
+        }
         // The expected-status precondition is one of the query's filters, so
         // "refused" is simply "no row matches": zero rows, as PostgREST does.
         const { matched } = evaluate(this.scenario.db as unknown as Row[], url.searchParams);
         for (const r of matched) Object.assign(r, body);
         const wants = prefer.includes("return=representation");
+        // `Prefer: count=exact` is answered with the number of rows changed, as a
+        // `Content-Range` of `*/N` (Feature 013 §9b).
+        const headers: Record<string, string> = { ...CORS };
+        if (prefer.includes("count=exact")) headers["content-range"] = `*/${matched.length}`;
         return wants
-          ? route.fulfill({ status: 200, headers: CORS, json: matched })
-          : route.fulfill({ status: 204, headers: CORS });
+          ? route.fulfill({ status: 200, headers, json: matched })
+          : route.fulfill({ status: 204, headers });
       }
     }
 

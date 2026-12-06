@@ -84,6 +84,124 @@ test.describe("network fake", () => {
     expect(net.patches()).toHaveLength(2);
   });
 
+  // Feature 013 T2.1-T2.3 (design §9b): the fake evaluates the Library's filters,
+  // answers a counted update, and locks a photos update to an event or an id.
+  const E = "00000000-0000-4000-8000-0000000000e1";
+  const JSON_HEADERS = { ...HEADERS, "content-type": "application/json" };
+  const count = async (page: import("@playwright/test").Page, params: URLSearchParams) => {
+    const r = await call(page, `${API}?${params}`, {
+      method: "HEAD",
+      headers: { ...HEADERS, prefer: "count=exact" },
+    });
+    return r.ok ? Number(r.range?.split("/")[1]) : NaN;
+  };
+
+  test("a photos update with neither an id nor an event_id filter is refused with 400 (T2.2)", async ({ page, net }) => {
+    const r = await call(page, `${API}?status=eq.pending`, {
+      method: "PATCH",
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ status: "rejected" }),
+    });
+    expect(r.ok && r.status).toBe(400);
+    expect(net.scenario.db.every((p) => p.status === "pending")).toBe(true);
+    // Not even a filter on other columns, or on event_id by another operator, lets it through.
+    const r2 = await call(page, `${API}?event_id=neq.${E}`, {
+      method: "PATCH",
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ status: "rejected" }),
+    });
+    expect(r2.ok && r2.status).toBe(400);
+    expect(net.scenario.db.every((p) => p.status === "pending")).toBe(true);
+  });
+
+  test("a photos update that names its event applies, and answers a count (T2.1)", async ({ page, net }) => {
+    // Photos n = 10..19 are one minute apart; the day filter is gte/lt on created_at.
+    const from = net.scenario.db[10].created_at;
+    const to = net.scenario.db[20].created_at;
+    const q = new URLSearchParams();
+    q.set("event_id", `eq.${E}`);
+    q.set("status", "eq.pending");
+    q.append("created_at", `gte.${from}`);
+    q.append("created_at", `lt.${to}`);
+    const r = await call(page, `${API}?${q}`, {
+      method: "PATCH",
+      headers: { ...JSON_HEADERS, prefer: "count=exact" },
+      body: JSON.stringify({ status: "rejected" }),
+    });
+    expect(r.ok && r.status).toBe(204);
+    expect(r.ok && r.range).toBe("*/10");
+    expect(net.scenario.db.filter((p) => p.status === "rejected").map((p) => p.id)).toEqual(
+      net.scenario.db.slice(10, 20).map((p) => p.id),
+    );
+    // Applied again, the precondition now matches nothing: a count of zero.
+    const again = await call(page, `${API}?${q}`, {
+      method: "PATCH",
+      headers: { ...JSON_HEADERS, prefer: "count=exact" },
+      body: JSON.stringify({ status: "rejected" }),
+    });
+    expect(again.ok && again.range).toBe("*/0");
+  });
+
+  test("a photos update without Prefer: count answers no range", async ({ page }) => {
+    const r = await call(page, `${API}?event_id=eq.${E}&id=eq.p00001`, {
+      method: "PATCH",
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ status: "rejected" }),
+    });
+    expect(r.ok && r.status).toBe(204);
+    expect(r.ok && r.range).toBeNull();
+  });
+
+  test("ilike is case-insensitive, and a backslash makes % and _ literal (T2.1)", async ({ page }) => {
+    const ilike = (pattern: string) => {
+      const q = new URLSearchParams();
+      q.set("event_id", `eq.${E}`);
+      q.set("uploader_name", `ilike.${pattern}`);
+      return count(page, q);
+    };
+    expect(await ilike("guest 10%")).toBe(111); // 10, 100-109, 1000-1099
+    expect(await ilike("Guest 1_")).toBe(10); // 10-19
+    expect(await ilike("Guest 10\\%")).toBe(0);
+    expect(await ilike("Guest 1\\_")).toBe(0);
+  });
+
+  test("created_at gte and lt are evaluated at top level (T2.1)", async ({ page, net }) => {
+    const q = new URLSearchParams();
+    q.set("event_id", `eq.${E}`);
+    q.append("created_at", `gte.${net.scenario.db[100].created_at}`);
+    q.append("created_at", `lt.${net.scenario.db[110].created_at}`);
+    expect(await count(page, q)).toBe(10);
+  });
+
+  test("holdImages and failImages can name the images they affect (T2.3)", async ({ page, net }) => {
+    const base = `http://${FIXTURE_SUPABASE_HOST}/storage/v1/object/public/photos/${E}`;
+    const asked = (name: string) =>
+      page.evaluate(
+        async (url) => {
+          const race = await Promise.race([
+            fetch(url).then((r) => r.status),
+            new Promise<string>((res) => setTimeout(() => res("held"), 400)),
+          ]);
+          return race;
+        },
+        `${base}/${name}`,
+      );
+    const release = net.holdImages(/landscape-1\.svg$/);
+    net.failImages(true, /portrait-3\.svg$/);
+    expect(await asked("landscape-1.svg")).toBe("held");
+    expect(await asked("wide-2.svg")).toBe(200);
+    expect(await asked("portrait-3.svg")).toBe(404);
+    release();
+    net.failImages(false);
+    expect(await asked("portrait-3.svg")).toBe(200);
+    // Both calls with no pattern behave as before.
+    const releaseAll = net.holdImages();
+    expect(await asked("wide-2.svg")).toBe("held");
+    releaseAll();
+    net.failImages();
+    expect(await asked("wide-2.svg")).toBe(404);
+  });
+
   // T5.6a item 5: the events update is checked for its id filter, like the
   // photos update is.
   test("an events update with no id filter is refused with 400", async ({ page, net }) => {

@@ -2,7 +2,7 @@ import type { PanelState } from "@/lib/approver/panel";
 import type { Event, Photo } from "@/lib/supabase/types";
 import type { Cursor } from "@/lib/review/keyset";
 import { cursorOf } from "@/lib/review/keyset";
-import { SLIDESHOW_RECENT_COUNT } from "@/components/manage/constants";
+import { SLIDESHOW_PAGE_SIZE, SLIDESHOW_RECENT_COUNT } from "@/components/manage/constants";
 
 // Synthetic scenario data for the layout check (Feature 010 design §7a). Used
 // by the fixture pages (to build props) and by the Playwright network fake (to
@@ -188,6 +188,11 @@ export function reviewScenario(name: string): ReviewScenario {
 
 export type ManageScenarioName =
   | "busy"
+  // Day-3 curation (Feature 013 §9c): ~220 approved over three local days, ~150
+  // on the TV, some rejected, some pending.
+  | "curation"
+  // About 120 waiting, for the 48-card page and its top-up (Feature 013 §9c).
+  | "bigqueue"
   | "empty"
   | "drained"
   // The server's pending count failed (T5.2a item 4).
@@ -198,6 +203,8 @@ export type ManageScenarioName =
   | "tvfail";
 export const MANAGE_SCENARIOS: ManageScenarioName[] = [
   "busy",
+  "curation",
+  "bigqueue",
   "empty",
   "drained",
   "unknowncount",
@@ -250,8 +257,108 @@ const LIB_BASE = 2000;
 const newestFirst = (a: Photo, b: Photo) =>
   a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : a.id < b.id ? 1 : -1;
 
+/**
+ * The zone the `curation` scenario's days are in. A layout row sets the browser's
+ * `timezoneId` to it, so "a day" means the same to the page and to the data.
+ * Chicago is UTC-6 in December, with no clock change in the scenario's span.
+ */
+export const FIXTURE_TZ = "America/Chicago";
+/** The three local days of the `curation` scenario, in order. */
+export const CURATION_DAYS = ["2026-12-04", "2026-12-05", "2026-12-06"] as const;
+const CURATION_BASE = 3000;
+const BIGQUEUE_PENDING = 120;
+const PAGE_OF_PHOTOS = 48; // the page the server hands the grids (Feature 013 P3)
+
+/** Approved photos per local day, rejected per day, and the pending ones. */
+const CURATION_SHAPE = { approved: [80, 70, 70], rejected: [0, 6, 6], pending: 30 };
+
+/**
+ * The `curation` scenario's photos. Each day's photos are spread across the whole
+ * local day, the first 30 seconds after local midnight and the last 30 before the
+ * next, so a day filter that is off by a few hours or by the zone changes the set.
+ * Every third approved photo is out of the slideshow.
+ */
+export function curationPhotos(): { pending: Photo[]; approved: Photo[]; rejected: Photo[] } {
+  const midnightUtc = (day: string) => {
+    const [y, m, d] = day.split("-").map(Number);
+    return Date.UTC(y, m - 1, d, 6, 0, 0); // Chicago, UTC-6
+  };
+  const spread = (day: string, n: number, k: number) => {
+    const span = 86_400_000 - 60_000;
+    return new Date(midnightUtc(day) + 30_000 + Math.round((span * k) / Math.max(1, n - 1))).toISOString();
+  };
+  const approved: Photo[] = [];
+  const rejected: Photo[] = [];
+  let n = CURATION_BASE;
+  CURATION_DAYS.forEach((day, di) => {
+    const a = CURATION_SHAPE.approved[di];
+    for (let k = 0; k < a; k++) {
+      approved.push(
+        fixturePhoto(n, {
+          status: "approved",
+          in_slideshow: approved.length % 3 !== 2,
+          created_at: spread(day, a, k),
+        }),
+      );
+      n++;
+    }
+    const r = CURATION_SHAPE.rejected[di];
+    for (let k = 0; k < r; k++) {
+      // Between the approved ones: offset by half a step.
+      const t = Date.parse(spread(day, a, k)) + 90_000;
+      rejected.push(
+        fixturePhoto(n, { status: "rejected", in_slideshow: false, created_at: new Date(t).toISOString() }),
+      );
+      n++;
+    }
+  });
+  const pending = Array.from({ length: CURATION_SHAPE.pending }, (_, i) => fixturePhoto(i));
+  return { pending, approved, rejected };
+}
+
+const byPlayingOrder = (a: Photo, b: Photo) =>
+  a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id < b.id ? -1 : 1;
+
 export function manageScenario(name: string): ManageScenario {
   switch (name) {
+    case "curation": {
+      const { pending, approved, rejected } = curationPhotos();
+      const tv = approved.filter((p) => p.in_slideshow);
+      const nonPending = [...approved, ...rejected];
+      const db = [...pending, ...nonPending];
+      return {
+        event: fixtureEvent(),
+        needsReview: { items: pending.slice(0, PAGE_OF_PHOTOS), count: pending.length },
+        slideshow: { items: [...tv].sort(byPlayingOrder).slice(0, SLIDESHOW_PAGE_SIZE), count: tv.length },
+        library: {
+          items: [...nonPending].sort(newestFirst).slice(0, PAGE_OF_PHOTOS),
+          count: nonPending.length,
+        },
+        tvRecent: [...tv].sort(newestFirst).slice(0, SLIDESHOW_RECENT_COUNT),
+        totalPhotoCount: db.length,
+        needsReviewCountKnown: true,
+        tvRecentOk: true,
+        db,
+      };
+    }
+    case "bigqueue": {
+      const pending = Array.from({ length: BIGQUEUE_PENDING }, (_, i) => fixturePhoto(i));
+      const tv = Array.from({ length: 6 }, (_, i) =>
+        fixturePhoto(TV_BASE + i, { status: "approved", in_slideshow: true }),
+      );
+      const db = [...pending, ...tv];
+      return {
+        event: fixtureEvent(),
+        needsReview: { items: pending.slice(0, PAGE_OF_PHOTOS), count: pending.length },
+        slideshow: { items: tv, count: tv.length },
+        library: { items: [...tv].sort(newestFirst), count: tv.length },
+        tvRecent: [...tv].sort(newestFirst),
+        totalPhotoCount: db.length,
+        needsReviewCountKnown: true,
+        tvRecentOk: true,
+        db,
+      };
+    }
     // 14 waiting, 58 on the TV, 220 in the library (58 of them the TV's),
     // a long event name, near the photo limit.
     case "busy":
