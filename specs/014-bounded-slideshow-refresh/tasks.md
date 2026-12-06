@@ -314,7 +314,7 @@ After Feature 011's T2.2 is merged.
       the seconds it took. Otherwise ask the coordinator to have D6
       note it at the dry run. Then tick Feature 008's K5.
 
-- [ ] T5.5 **Nits from round 2** (none blocks; carry them in the next
+- [x] T5.5 **Nits from round 2** (none blocks; carry them in the next
       push that touches these files).
       1. **The NaN-count unit case doesn't isolate its rule.** Deleting
          `|| !Number.isFinite(count)` leaves every case green, because the
@@ -323,6 +323,15 @@ After Feature 011's T2.2 is merged.
          that never empties). Assert the request count in that case.
       2. **A stale comment.** `membership.ts`'s doc comment still says an
          empty page ends the walk.
+
+      **Done 2026-12-06.** Item 1: the bad-count case now asserts one
+      request per read, and a new case runs a stub that never empties with
+      a NaN count and asserts one request. Seen red with
+      `|| !Number.isFinite(count)` deleted (2 requests; 61 against the
+      stub, where the stub's own cut-off ends it), green restored. Item 2:
+      the comment now says an empty page ends the walk only when the count
+      is 0, and fails it otherwise.
+
 ## Handed on, not done here
 
 - **A checksum for a nearly free quiet refresh**, if S1's meter

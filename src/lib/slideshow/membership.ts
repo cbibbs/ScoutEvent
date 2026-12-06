@@ -16,8 +16,8 @@ type Failed = { ok: false };
 /**
  * Every member, paged by id with a count on every page (design §2b). `columns`
  * is "id" or "*". A page that holds all its own count (which includes the `id >`
- * condition, so it counts what is left), or an empty one, ends the walk; a page
- * with no count fails it. The length of a page is never trusted, so a row cap
+ * condition, so it counts what is left), ends the walk; an empty page ends it only
+ * when that count is 0, and fails it otherwise; a page with no finite count fails it. The length of a page is never trusted, so a row cap
  * below MEMBERSHIP_PAGE means more pages, not a missed photo.
  */
 async function pagedMembers<T extends { id: string }>(

@@ -140,9 +140,33 @@ describe("fetchMembershipIds (§2b)", () => {
   // T5.2a item 4: §2b's stop rule to the letter.
   it("a count that is not a finite number fails the read (NaN from Content-Range …/*)", async () => {
     for (const bad of [NaN, Infinity, "5" as unknown as number]) {
-      const { db } = spy(createModelDb(members(5)), (r) => ({ ...r, count: bad }));
+      const { db, queries } = spy(createModelDb(members(5)), (r) => ({ ...r, count: bad }));
       expect(await fetchMembershipIds(db, EVENT)).toEqual({ ok: false });
-      expect(await fetchSlideshowAll(db, EVENT)).toEqual({ ok: false });
+      // Failed on the first page, not one page later by the empty-page rule.
+      expect(queries, `${String(bad)}: one request`).toHaveLength(1);
+      const all = spy(createModelDb(members(5)), (r) => ({ ...r, count: bad }));
+      expect(await fetchSlideshowAll(all.db, EVENT)).toEqual({ ok: false });
+      expect(all.queries, `${String(bad)}: one request (slideshow)`).toHaveLength(1);
+    }
+  });
+
+  it("without the finite check a NaN count would disable the page bound: a stub that never empties is stopped at one request", async () => {
+    for (const fetchIt of [fetchMembershipIds, fetchSlideshowAll] as const) {
+      let calls = 0;
+      let next = 0;
+      const stub = {
+        from() {
+          calls++;
+          const data = calls > 60 ? [] : [{ id: pid(next++) }, { id: pid(next++) }];
+          const b: Record<string, unknown> = {};
+          for (const m of ["select", "eq", "gt", "order", "limit", "abortSignal"]) b[m] = () => b;
+          b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data, error: null, count: NaN }).then(ok);
+          return b;
+        },
+      };
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect(await fetchIt(stub as any, EVENT)).toEqual({ ok: false });
+      expect(calls).toBe(1);
     }
   });
 
