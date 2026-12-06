@@ -151,7 +151,8 @@ export function describeFilters(f: LibraryFilters, dayLabel: (day: string) => st
   if (f.status === "rejected") parts.push("Rejected");
   if (f.slideshow === "yes") parts.push("In the slideshow");
   if (f.slideshow === "no") parts.push("Not in the slideshow");
-  const words = f.search.trim();
+  // What is searched: trimmed, without the `*` likeTerm drops.
+  const words = searchWords(f.search);
   if (words) parts.push(`Name contains “${words}”`);
   return parts.length > 0 ? parts.join(" · ") : "Every photo in the Library";
 }

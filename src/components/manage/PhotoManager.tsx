@@ -234,6 +234,16 @@ export function PhotoManager({
   const [allMatching, setAllMatching] = useState<{ filters: LibraryFilters } | null>(null);
   const allMatchingActive = allMatching !== null && allMatching.filters === filters;
   const [matchingBusy, setMatchingBusy] = useState(false);
+  // Every filter change clears the Library's selection, the page's and "all
+  // matching", in the same update: until the re-read lands the grid still holds
+  // the old cards, and a selection left over would offer page-level actions (Add to
+  // slideshow, Delete) in the places "all matching" had Remove and Reject
+  // (Feature 013 T4.8).
+  const changeFilters = (change: Partial<LibraryFilters>) => {
+    setFilters((f) => ({ ...f, ...change }));
+    setLibrarySelected(new Set());
+    setAllMatching(null);
+  };
   // "Select all shown" can leave cards out; the note belongs to the selection it
   // was made with, so any later change to the selection drops it (P4).
   const [needsReviewNote, setNeedsReviewNote] = useState<{ sel: Set<string>; n: number } | null>(null);
@@ -494,9 +504,12 @@ export function PhotoManager({
   // Debounced search commit.
   useEffect(() => {
     const t = setTimeout(() => {
-      setFilters((prev) =>
-        prev.search === searchInput ? prev : { ...prev, search: searchInput },
-      );
+      if (filtersRef.current.search === searchInput) return;
+      setFilters((prev) => ({ ...prev, search: searchInput }));
+      // The name search already cleared the selection as it was typed; this covers
+      // anything selected in the 350 ms since.
+      setLibrarySelected(new Set());
+      setAllMatching(null);
     }, 350);
     return () => clearTimeout(t);
   }, [searchInput]);
@@ -1428,16 +1441,20 @@ export function PhotoManager({
                 className="input w-[220px] py-2 pl-8 text-[13.5px]"
                 placeholder="Search by name…"
                 value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
+                onChange={(e) => {
+                  setSearchInput(e.target.value);
+                  // On each keystroke, not at the debounce's commit.
+                  setLibrarySelected(new Set());
+                  setAllMatching(null);
+                }}
               />
             </div>
             <select
               className="select-chip appearance-none"
               aria-label="Uploaded"
-              title="Days are in this device's local time"
               value={filters.day ?? ""}
               onFocus={() => void fetchDays()}
-              onChange={(e) => setFilters((f) => ({ ...f, day: e.target.value || null }))}
+              onChange={(e) => changeFilters({ day: e.target.value || null })}
             >
               <option value="">Uploaded: Any day</option>
               {(filters.day && !days.includes(filters.day) ? [...days, filters.day].sort() : days).map((d) => (
@@ -1450,7 +1467,7 @@ export function PhotoManager({
               className="select-chip appearance-none"
               value={filters.status}
               onChange={(e) =>
-                setFilters((f) => ({ ...f, status: e.target.value as LibraryFilters["status"] }))
+                changeFilters({ status: e.target.value as LibraryFilters["status"] })
               }
             >
               <option value="all">Status: All</option>
@@ -1461,7 +1478,7 @@ export function PhotoManager({
               className="select-chip appearance-none"
               value={filters.slideshow}
               onChange={(e) =>
-                setFilters((f) => ({ ...f, slideshow: e.target.value as LibraryFilters["slideshow"] }))
+                changeFilters({ slideshow: e.target.value as LibraryFilters["slideshow"] })
               }
             >
               <option value="any">In slideshow: Any</option>
@@ -1472,7 +1489,7 @@ export function PhotoManager({
               className="select-chip appearance-none"
               value={filters.sort}
               onChange={(e) =>
-                setFilters((f) => ({ ...f, sort: e.target.value as LibraryFilters["sort"] }))
+                changeFilters({ sort: e.target.value as LibraryFilters["sort"] })
               }
             >
               <option value="newest">Newest first</option>
@@ -1490,6 +1507,9 @@ export function PhotoManager({
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M8 12 L11 15 L16 9" /></svg>
               {librarySelectMode ? "Done" : "Select"}
             </button>
+            <p className="w-full text-right text-xs text-ink-faint">
+              Days are in this device&apos;s local time.
+            </p>
           </div>
         </div>
 
@@ -1546,7 +1566,12 @@ export function PhotoManager({
                     offerAllMatching({
                       owner,
                       selected: librarySelected.size,
-                      shown: library.items.length,
+                      // "Shown" is a photo whose image has loaded (US-63): after "Select
+                      // all shown" that is what it selected, the rest are the note's.
+                      shown:
+                        libraryNote && libraryNote.sel === librarySelectedRaw
+                          ? library.items.length - libraryNote.n
+                          : library.items.length,
                       count: library.count,
                     })
                       ? { count: library.count, onClick: () => setAllMatching({ filters }) }

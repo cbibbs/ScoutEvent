@@ -346,7 +346,7 @@ change the spec before the code.
       already changed" for rows the action never applied to. If the count
       read fails or is zero, a notice says so and nothing is written.
 
-- [ ] T4.8 **Cold review round 1 (2026-12-06): No-go on one hazard.
+- [x] T4.8 **Cold review round 1 (2026-12-06): No-go on one hazard.
       Fixed before merging** (planner role). Each fix is test-first, red
       against the current code.
       1. **Blocking: a filter change while all matching is selected put
@@ -399,12 +399,31 @@ change the spec before the code.
          load record, and widen its margin. Record it as Feature 015
          T5.7.
       Then run T5.1 in full on a quiet machine and update its counts.
+      **Done 2026-12-06.** (1) `changeFilters` clears the Library's page
+      selection and all-matching in the same update as every filter change;
+      the name search does so on each input change and again at its commit.
+      (2) The offer's `shown` is the loaded count (held cards less the
+      "haven't loaded" note). (3) `constants.test.ts` pins 48/48/16; seen red
+      with Needs review set back to 8. (4) Row for Remove under default
+      filters; seen red with `.eq("in_slideshow", true)` removed from
+      `decideMatching`. (5) `describeFilters` drops `*` like `likeTerm`; the
+      P1 note wraps (two lines); the day help text is shown under the
+      toolbar. Red first: the held-reads row failed on the status change
+      (the row still held "48 selected" and the page actions); the
+      no-forced-load row found no "Select all 280 matching"; the help-text
+      row found no text; the `*` unit case failed. Item 6: see Feature 015
+      T5.7, reopened: the wait is deterministic but the row still flakes.
 
 ## Phase 5 — Phase A: verify, review, ship
 
 - [x] T5.1 **Everything green:** `npm run lint`, `npm run build` (no
       `/fixtures` route in a normal build), `npm test`, `npm run
       test:layout`. Record the counts.
+      **Re-run after T4.8, 2026-12-06:** lint clean; build clean (no
+      `/fixtures`); `npm test` 645 passed; `test:db` 116 passed;
+      `test:layout` two full runs, each **1038 passed, 471 skipped, 1 failed**:
+      only Feature 015's `preload.spec.ts:153` (T5.7, desktop-1024 in the
+      first run, landscape in the second). Earlier run:
       **Green 2026-12-06,** quiet machine, nothing in parallel: `npm run lint`
       clean; `npm run build` clean, no `/fixtures` in its output; `npm test`
       642 passed (31 files); `npm run test:db` 116 passed, 0 failed;

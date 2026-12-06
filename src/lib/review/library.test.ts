@@ -327,6 +327,10 @@ describe("describeFilters, confirmMatching, describeMatching (§4e)", () => {
     );
     expect(describeFilters(F({ status: "rejected" }), label)).toBe("Rejected");
   });
+  it("describes what is searched: a * that likeTerm drops is not shown (T4.8)", () => {
+    expect(describeFilters(F({ search: " a*b " }), label)).toBe("Name contains \u201cab\u201d");
+    expect(describeFilters(F({ search: "*" }), label)).toBe("Every photo in the Library");
+  });
   it("says so when nothing narrows the Library", () => {
     expect(describeFilters(F(), label)).toBe("Every photo in the Library");
     expect(describeFilters(F({ search: "  " }), label)).toBe("Every photo in the Library");

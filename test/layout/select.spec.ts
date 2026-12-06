@@ -651,6 +651,73 @@ test.describe("US-63: all matching", () => {
     await expect.poll(() => net.patches().length).toBe(2);
   });
 
+  test("T4.8: while the re-read is held, a change of any filter leaves no action buttons in the row until the person selects again", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await expect(page.getByLabel("Uploaded", { exact: true }).locator("option")).toHaveCount(4);
+    await enterSelectMode(page);
+    await loadImages(lib(page));
+    const release = net.holdListReads();
+    const t = toolbar(lib(page));
+    const again = async () => {
+      await selectAllShown(lib(page)).click();
+      await offer(lib(page)).click();
+      await expect(t.getByRole("button", { name: "Reject" })).toBeVisible();
+    };
+    const noActions = async (what: string) => {
+      await expect(t.getByRole("button"), what).toHaveText(["Select all shown"]);
+      await expect(t.getByText(/\d+ selected|matching selected/), what).toHaveCount(0);
+    };
+    await again();
+    await libraryControl(page, "approved").selectOption("approved");
+    await noActions("status");
+    await again();
+    await libraryControl(page, "yes").selectOption("yes");
+    await noActions("slideshow");
+    await again();
+    await libraryControl(page, "oldest").selectOption("oldest");
+    await noActions("sort");
+    await again();
+    await page.getByLabel("Uploaded", { exact: true }).selectOption("2026-12-05");
+    await noActions("day");
+    await again();
+    await lib(page).getByPlaceholder("Search by name…").pressSequentially("G");
+    // At once, not at the 350 ms commit.
+    await noActions("search");
+    expect(net.patches()).toHaveLength(0);
+    release();
+  });
+
+  test("T4.8: the offer counts loaded photos: with nothing forced to load, Select all shown then Select all N matching", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await enterSelectMode(page);
+    await expect
+      .poll(() => cardImages(lib(page)).evaluateAll((els) => els.filter((e) => (e as HTMLImageElement).complete && (e as HTMLImageElement).naturalWidth > 0).length))
+      .toBeGreaterThan(0);
+    await selectAllShown(lib(page)).click();
+    await expect(offer(lib(page))).toHaveText("Select all 280 matching");
+  });
+
+  test("T4.8: Remove under the default filters carries in_slideshow=eq.true, and nothing 'more had matched'", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await pickAllMatching(page);
+    page.once("dialog", (d) => void d.accept());
+    await toolbar(lib(page)).getByRole("button", { name: "Remove from slideshow" }).click();
+    await expect.poll(() => net.patches().length).toBe(1);
+    const q = new URLSearchParams(net.patches()[0].query);
+    expect(q.getAll("in_slideshow")).toEqual(["eq.true"]);
+    await expect(page.getByRole("alert").getByText("Took 147 photos off the TV.", { exact: true })).toBeVisible();
+    await expect(page.getByText(/more had matched/)).toHaveCount(0);
+  });
+
+  test("T4.8: the P1 note is not cut off, and the day control's help text is shown", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await expect(lib(page).getByText("Days are in this device's local time.")).toBeVisible();
+    await pickAllMatching(page);
+    const note = toolbar(lib(page)).getByText("To put photos on the TV, select them on the page.");
+    await expect(note).toBeVisible();
+    expect(await note.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+  });
+
   test("a filter change ends the all-matching selection", async ({ page, net }) => {
     await openManage(page, net, "curation");
     await pickAllMatching(page);

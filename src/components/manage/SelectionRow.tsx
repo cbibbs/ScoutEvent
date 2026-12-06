@@ -92,7 +92,7 @@ export function SelectionRow({
       <div className="min-w-0 flex-grow" />
       {allMatching ? (
         <>
-          <span className="min-w-0 truncate text-xs text-white/70" title={allMatching.note}>
+          <span className="line-clamp-2 min-w-0 text-xs leading-tight text-white/70">
             {allMatching.note}
           </span>
           {allMatching.actions.map((a) => (
