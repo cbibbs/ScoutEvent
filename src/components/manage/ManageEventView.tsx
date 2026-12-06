@@ -31,6 +31,8 @@ export type ManageEventViewProps = {
   role?: Role;
   /** What the owner's reviewer-link panel starts with. Owner only; ignored for an approver. */
   approverPanel?: PanelState;
+  /** Needs review's page size; only the layout fixtures pass it (Feature 013 T4.7). */
+  pageSize?: number;
 };
 
 export function ManageEventView({
@@ -45,6 +47,7 @@ export function ManageEventView({
   tvRecentOk = true,
   role = "owner",
   approverPanel = { status: "none" },
+  pageSize,
 }: ManageEventViewProps) {
   return (
     <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-10 max-lg:flex max-lg:flex-col max-lg:gap-8">
@@ -100,6 +103,7 @@ export function ManageEventView({
         eventSlug={event.slug}
         canDelete={role === "owner"}
         owner={role === "owner"}
+        pageSize={pageSize}
         needsReview={needsReview}
         slideshow={slideshow}
         library={library}

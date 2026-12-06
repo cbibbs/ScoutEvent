@@ -230,7 +230,7 @@ change the spec before the code.
       no `.range(` on `photos` in `PhotoManager.tsx` or the dashboard page; the
       only `ilike` / `neq("status","pending")` in `src` is in `library.ts`.
       The US-64 rows (slideshow, Library newest, Library oldest) pass.
-- [ ] T4.2 **Page sizes** (design §5; P3): `NEEDS_REVIEW_PAGE_SIZE =
+- [x] T4.2 **Page sizes** (design §5; P3): `NEEDS_REVIEW_PAGE_SIZE =
       48`, `LIBRARY_PAGE_SIZE = 48`. Do this in the same change as
       T4.4, never before it.
       **Verify:** the P3 row passes; Feature 012's top-up rows stay
@@ -241,6 +241,10 @@ change the spec before the code.
       load from 14 waiting): `topup.spec.ts` lines 117, 144, 227, 262, 304, 342,
       368, 388, 395, 405, 446 and `concurrency.spec.ts` 84. Not edited. Planner
       to decide how they follow the page size.
+      **Ticked 2026-12-06 after T4.7:** the 12 blocked rows run byte for byte
+      unchanged at `pageSize: 8`; this feature's rows cover the real 48 (the
+      Needs review 48 cards and "Load 48 more", "Load 48 more" appending 48,
+      and the top-up of an emptied grid loading 48, all already present).
 - [x] T4.3 **The selection rows and "Select all shown"** (design §3;
       US-60, P4, P6). One fixed-height row above each grid; the bar no
       longer appears and disappears; "Select all shown" reads each
@@ -253,7 +257,7 @@ change the spec before the code.
       rows hold); "Select all shown" reads each card's `<img>` in the handler.
       US-60 rows pass at desktop-1280, including box identity in all three
       grids; the phone row passes.
-- [ ] T4.4 **The settle interval** (design §5; US-61, P6). A layout
+- [x] T4.4 **The settle interval** (design §5; US-61, P6). A layout
       effect per grid records when a card left it; `cardReady` combines
       `settled` with the existing landing rule and guards every card
       control in all three grids.
@@ -267,6 +271,8 @@ change the spec before the code.
       `topup.spec.ts:63` ("drained by this person's own decisions") clicks Approve
       on successive cards with no pause, which US-61 now ignores. Not edited.
       Planner to decide.
+      **Ticked 2026-12-06 after T4.7:** `topup.spec.ts:63` waits 450 ms before
+      each click, assertions unchanged; every other existing row is green.
 - [x] T4.5 **The day control** (design §2b; US-62, P5). In the Library
       toolbar; options from `fetchLibraryDays` on mount and on focus;
       the filter through `narrowToLibrary`.
@@ -286,7 +292,7 @@ change the spec before the code.
       Reject says "had already changed" for already-rejected rows, as §4e is
       written.
 
-- [ ] T4.7 **Settled at the build (planner role, 2026-12-06).** T4.2 and
+- [x] T4.7 **Settled at the build (planner role, 2026-12-06).** T4.2 and
       T4.4 said Feature 012's rows "stay green". That cannot hold, and it
       is the spec's error, not the build's.
       1. **Page size is a fixture-scoped parameter.**
@@ -323,12 +329,33 @@ change the spec before the code.
 
          Red first.
       Then tick T4.2 and T4.4 with their records, and run T5.1 in full.
+      **Done 2026-12-06.** (1) `PhotoManager` and `ManageEventView` take an
+      optional `pageSize` (default 48; production passes none); the fixture
+      page passes `ManageScenario.pageSize`: 8 for `busy`, `drained`,
+      `unknowncount`, `tvempty`, `tvfail`, `empty`; 48 for `curation` and
+      `bigqueue`. No existing Library row pinned 24, so the Library has no
+      parameter. Red first: the 12 rows were the red (failing at 48 as
+      recorded under T4.2), green with no edit to them. (2) `topup.spec.ts:63`:
+      `waitForTimeout(450)` before each click only. (3) `countMatching` (one HEAD
+      read, the write's filters and expected status) and `confirmMatching`'s
+      optional fourth argument ("(60 of the 280 matching already are.)").
+      Seen red: 5 unit cases failed (`countMatching` "not implemented"; the
+      confirm sentence lacked the suffix); two layout rows failed on the
+      dialog text ("Reject 280 photos?" where "Reject 220" is expected;
+      "Take 280 photos off the TV?" where 147). Result no longer says "had
+      already changed" for rows the action never applied to. If the count
+      read fails or is zero, a notice says so and nothing is written.
 
 ## Phase 5 — Phase A: verify, review, ship
 
-- [ ] T5.1 **Everything green:** `npm run lint`, `npm run build` (no
+- [x] T5.1 **Everything green:** `npm run lint`, `npm run build` (no
       `/fixtures` route in a normal build), `npm test`, `npm run
       test:layout`. Record the counts.
+      **Green 2026-12-06,** quiet machine, nothing in parallel: `npm run lint`
+      clean; `npm run build` clean, no `/fixtures` in its output; `npm test`
+      642 passed (31 files); `npm run test:db` 116 passed, 0 failed;
+      `npm run test:layout`, all five projects: **1031 passed, 459 skipped,
+      0 failed** (1,490 rows).
 - [ ] T5.2 **Cold review** by the `reviewer` agent of Phase A's diff
       against US-60 to US-64, US-66 and design §2-§6, §8-§10. Brief it
       with the spec and the diff, **not** the implementer's account

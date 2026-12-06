@@ -163,3 +163,22 @@ export async function decideMatching(
   if (error) return { outcome: "error", message: error.message };
   return { outcome: "ok", changed: typeof count === "number" ? count : null };
 }
+
+/**
+ * How many photos the action would change right now: the Library's filters plus
+ * the write's own expected-status precondition, in one HEAD read (Feature 013
+ * design §4e, amended). null when the read fails.
+ */
+export async function countMatching(
+  supabase: Db,
+  args: { eventId: string; filters: LibraryFilters; action: "removeFromSlideshow" | "reject" },
+): Promise<number | null> {
+  let q = narrowToLibrary(
+    supabase.from("photos").select("id", { count: "exact", head: true }),
+    args.eventId,
+    args.filters,
+  ).eq("status", "approved");
+  if (args.action === "removeFromSlideshow") q = q.eq("in_slideshow", true);
+  const { count, error } = await q;
+  return error || typeof count !== "number" ? null : count;
+}

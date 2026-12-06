@@ -530,6 +530,38 @@ test.describe("US-63: all matching", () => {
     expect(net.scenario.db.filter((x) => x.status === "rejected")).toHaveLength(60 + 80);
   });
 
+  test("the confirmation counts the rows the action applies to: Reject under the default filters names only the approved", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await pickAllMatching(page);
+    const messages: string[] = [];
+    page.once("dialog", (d) => {
+      messages.push(d.message());
+      void d.accept();
+    });
+    await toolbar(lib(page)).getByRole("button", { name: "Reject" }).click();
+    await expect.poll(() => messages.length).toBe(1);
+    // 280 match; 60 are already rejected.
+    expect(messages[0]).toMatch(/^Reject 220 photos\? /);
+    expect(messages[0]).toContain("(60 of the 280 matching already are.)");
+    await expect(page.getByRole("alert").getByText("Rejected 220 photos.", { exact: true })).toBeVisible();
+    await expect(page.getByText(/had already changed/)).toHaveCount(0);
+  });
+
+  test("the confirmation counts the rows the action applies to: Remove names only rows in the slideshow", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await pickAllMatching(page);
+    const messages: string[] = [];
+    page.once("dialog", (d) => {
+      messages.push(d.message());
+      void d.dismiss();
+    });
+    await toolbar(lib(page)).getByRole("button", { name: "Remove from slideshow" }).click();
+    await expect.poll(() => messages.length).toBe(1);
+    expect(messages[0]).toMatch(/^Take 147 photos off the TV\? /);
+    expect(messages[0]).toContain("(133 of the 280 matching already are.)");
+    expect(net.patches()).toHaveLength(0);
+  });
+
   test("the result sentence: equal", async ({ page, net }) => {
     await openManage(page, net, "curation");
     await pickAllMatching(page, { slideshow: "yes", count: 147 });

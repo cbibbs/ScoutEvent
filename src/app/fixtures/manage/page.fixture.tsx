@@ -31,6 +31,7 @@ export default async function ManageFixturePage({
         tvRecentOk={sc.tvRecentOk}
         role={role === "approver" ? "approver" : "owner"}
         approverPanel={panelScenario(panel ?? "none")}
+        pageSize={sc.pageSize}
       />
     </main>
   );

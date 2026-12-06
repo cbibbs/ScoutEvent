@@ -63,10 +63,14 @@ test.describe("top-up: the grid refills itself when it empties (US-54)", () => {
   test("drained by this person's own decisions: the next page appears without a click", async ({ page, net }) => {
     await openManage(page, net, "busy");
     await expect(approveButtons(page)).toHaveCount(8);
+    // A card that left the grid makes the others ignore clicks for 400 ms (Feature 013
+    // US-61, T4.7), so each decision waits that out. The assertions are unchanged.
     for (let left = 7; left >= 1; left--) {
+      await page.waitForTimeout(450);
       await approveButtons(page).first().click();
       await expect(approveButtons(page)).toHaveCount(left);
     }
+    await page.waitForTimeout(450);
     await approveButtons(page).first().click(); // the last card
     // The six still waiting (8-13) arrive by themselves, oldest first.
     await expect(guest(page, 13)).toBeVisible();

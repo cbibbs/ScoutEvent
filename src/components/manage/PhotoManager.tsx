@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import type { Photo } from "@/lib/supabase/types";
 import {
+  countMatching,
   decideMatching,
   decidePhoto,
   decidePhotos,
@@ -170,7 +171,14 @@ export function PhotoManager({
   needsReviewCountKnown = true,
   canDelete = true,
   owner = true,
+  pageSize = NEEDS_REVIEW_PAGE_SIZE,
 }: {
+  /**
+   * Needs review's page size. Production never passes it; the layout fixtures do,
+   * so Feature 012's and 009's rows can keep their 8-card scenarios (Feature 013
+   * T4.7).
+   */
+  pageSize?: number;
   /**
    * "Select all matching" is the event's owner's alone (Feature 013 P2). The
    * database does not enforce it: it guards honest slips. Co-approvers keep
@@ -529,7 +537,7 @@ export function PhotoManager({
       try {
         // Keyset, not offset: rows other reviewers decide leave this filter, and
         // an offset would step over still-pending rows (Feature 009 design §7a).
-        const r = await loadMorePending(supabase, eventId, held, NEEDS_REVIEW_PAGE_SIZE);
+        const r = await loadMorePending(supabase, eventId, held, pageSize);
         decidedDuringRef.current = null;
         const at = performance.now();
         const atGen = genRef.current;
@@ -591,7 +599,7 @@ export function PhotoManager({
         setLoadEpoch((n) => n + 1);
       }
     },
-    [eventId, supabase, refreshCounts],
+    [eventId, supabase, refreshCounts, pageSize],
   );
 
   // The person's click. Its loading state is set here, in the handler.
@@ -938,12 +946,23 @@ export function PhotoManager({
   // filtered write carrying its expected status; the server's count reported.
   async function bulkAllMatching(action: "removeFromSlideshow" | "reject") {
     if (!allMatchingActive || matchingBusy) return;
-    const confirmed = library.count;
+    const matching = library.count;
     const f = filters;
-    if (!confirm(confirmMatching(action, confirmed, describeFilters(f, dayLabel)))) return;
     setDecisionNotice(null);
     setMatchingBusy(true);
     try {
+      // The count is the action's: the filters plus the write's own expected-status
+      // precondition, in one HEAD read now (design §4e, amended).
+      const confirmed = await countMatching(supabase, { eventId, filters: f, action });
+      if (confirmed === null) {
+        setDecisionNotice("Couldn't count those photos. Check your connection and try again.");
+        return;
+      }
+      if (confirmed === 0) {
+        setDecisionNotice("None of the matching photos is in a state this applies to.");
+        return;
+      }
+      if (!confirm(confirmMatching(action, confirmed, describeFilters(f, dayLabel), matching))) return;
       const r = await decideMatching(supabase, { eventId, filters: f, action });
       if (r.outcome === "error") {
         // Nothing is known to have changed: keep the selection, so a retry is one click.
@@ -1145,7 +1164,7 @@ export function PhotoManager({
                     disabled={view.bar.loading}
                     onClick={loadMoreNeedsReview}
                   >
-                    {view.bar.loading ? "Loading…" : `Load ${NEEDS_REVIEW_PAGE_SIZE} more`}
+                    {view.bar.loading ? "Loading…" : `Load ${pageSize} more`}
                   </button>
                 </div>
               )}
@@ -1170,7 +1189,7 @@ export function PhotoManager({
                         ? "Loading…"
                         : view.body === "failed"
                           ? "Try again"
-                          : `Load ${NEEDS_REVIEW_PAGE_SIZE} more`}
+                          : `Load ${pageSize} more`}
                     </button>
                   </div>
                 </>

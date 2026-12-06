@@ -342,6 +342,13 @@ describe("describeFilters, confirmMatching, describeMatching (§4e)", () => {
       "Reject 212 photos? (Approved.) They leave the TV. Restoring them is done a page at a time.",
     );
   });
+  it("says how many of the matching already are in the target state, when some are (§4e)", () => {
+    expect(confirmMatching("reject", 166, "Approved", 226)).toBe(
+      "Reject 166 photos? (Approved.) They leave the TV. Restoring them is done a page at a time. (60 of the 226 matching already are.)",
+    );
+    expect(confirmMatching("removeFromSlideshow", 147, "x", 280)).toMatch(/\(133 of the 280 matching already are\.\)$/);
+    expect(confirmMatching("reject", 5, "x", 5)).not.toMatch(/already are/);
+  });
   it("uses the singular for one", () => {
     expect(confirmMatching("reject", 1, "x")).toMatch(/^Reject 1 photo\? /);
     expect(confirmMatching("removeFromSlideshow", 1, "x")).toMatch(/^Take 1 photo off the TV\? /);

@@ -159,14 +159,21 @@ export function describeFilters(f: LibraryFilters, dayLabel: (day: string) => st
 const photos = (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`;
 
 /** The confirmation sentence (§4e, §7). */
-export function confirmMatching(a: MatchingAction, count: number, filters: string): string {
+export function confirmMatching(
+  a: MatchingAction,
+  count: number,
+  filters: string,
+  /** How many photos match the filters, when more than `count` (§4e, amended). */
+  matching?: number,
+): string {
+  const already = matching !== undefined && matching > count ? ` (${matching - count} of the ${matching} matching already are.)` : "";
   switch (a) {
     case "removeFromSlideshow":
-      return `Take ${photos(count)} off the TV? (${filters}.) They stay approved and in the Library. Putting them back is done a page at a time.`;
+      return `Take ${photos(count)} off the TV? (${filters}.) They stay approved and in the Library. Putting them back is done a page at a time.${already}`;
     case "reject":
-      return `Reject ${photos(count)}? (${filters}.) They leave the TV. Restoring them is done a page at a time.`;
+      return `Reject ${photos(count)}? (${filters}.) They leave the TV. Restoring them is done a page at a time.${already}`;
     case "delete":
-      return `Permanently delete ${photos(count)} (${filters})? Their original files are deleted too. This cannot be undone.`;
+      return `Permanently delete ${photos(count)} (${filters})? Their original files are deleted too. This cannot be undone.${already}`;
   }
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { callsOf, createFakeSupabase } from "@/test/fakeSupabase";
 import { createModelDb } from "@/test/modelSupabase";
-import { decideMatching, decidePhoto, decidePhotos, describeBulk, readBackStatus } from "./decidePhoto";
+import { countMatching, decideMatching, decidePhoto, decidePhotos, describeBulk, readBackStatus } from "./decidePhoto";
 import { defaultLibraryFilters, type LibraryFilters } from "./library";
 import type { Photo } from "@/lib/supabase/types";
 
@@ -323,5 +323,42 @@ describe("decideMatching", () => {
       outcome: "error",
       message: "boom",
     });
+  });
+});
+
+// Feature 013 §4e (amended): the confirmation counts the rows the action applies to.
+describe("countMatching", () => {
+  const F = (over: Partial<LibraryFilters> = {}): LibraryFilters => ({ ...defaultLibraryFilters, ...over });
+  const rows = () => [
+    photo({ id: "a1", event_id: "e1" }), // approved, on the TV
+    photo({ id: "a2", event_id: "e1" }),
+    photo({ id: "a3", event_id: "e1", in_slideshow: false }), // approved, off
+    photo({ id: "r1", event_id: "e1", status: "rejected", in_slideshow: false }),
+    photo({ id: "r2", event_id: "e1", status: "rejected", in_slideshow: false }),
+    photo({ id: "p1", event_id: "e1", status: "pending", in_slideshow: false }),
+    photo({ id: "o1", event_id: "e2" }),
+  ];
+  it("Reject counts only the approved matching rows, not the already rejected", async () => {
+    const m = createModelDb(rows());
+    expect(await countMatching(asDb(m.db), { eventId: "e1", filters: F(), action: "reject" })).toBe(3);
+  });
+  it("Remove counts only matching rows in the slideshow", async () => {
+    const m = createModelDb(rows());
+    expect(await countMatching(asDb(m.db), { eventId: "e1", filters: F(), action: "removeFromSlideshow" })).toBe(2);
+  });
+  it("is one head read, the event first, with the write's filters", async () => {
+    const { client, queries } = createFakeSupabase([{ data: null, count: 5 }]);
+    expect(await countMatching(asDb(client), { eventId: "e1", filters: F({ slideshow: "yes" }), action: "removeFromSlideshow" })).toBe(5);
+    expect(queries).toHaveLength(1);
+    const c = queries[0].calls;
+    expect(c[0].method).toBe("select");
+    expect(c[0].args[1]).toEqual({ count: "exact", head: true });
+    expect(c[1]).toEqual({ method: "eq", args: ["event_id", "e1"] });
+    expect(callsOf(queries[0], "eq")).toContainEqual(["status", "approved"]);
+    expect(callsOf(queries[0], "eq")).toContainEqual(["in_slideshow", true]);
+  });
+  it("is null when the read fails or sends no count", async () => {
+    expect(await countMatching(asDb(createFakeSupabase([{ error: { message: "x" } }]).client), { eventId: "e1", filters: F(), action: "reject" })).toBeNull();
+    expect(await countMatching(asDb(createFakeSupabase([{ data: null, count: null }]).client), { eventId: "e1", filters: F(), action: "reject" })).toBeNull();
   });
 });

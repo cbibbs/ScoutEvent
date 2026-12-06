@@ -228,6 +228,11 @@ export type ManageScenario = {
   tvRecentOk: boolean;
   /** What the fake database holds. */
   db: Photo[];
+  /**
+   * Needs review's page size for this scenario. The scenarios Feature 012's and 009's
+   * rows use keep their old 8; this feature's own pass the real 48 (Feature 013 T4.7).
+   */
+  pageSize: number;
 };
 
 function fixtureEvent(over: Partial<Event> = {}): Event {
@@ -343,6 +348,7 @@ export function manageScenario(name: string): ManageScenario {
         needsReviewCountKnown: true,
         tvRecentOk: true,
         db,
+        pageSize: 48,
       };
     }
     case "bigqueue": {
@@ -361,6 +367,7 @@ export function manageScenario(name: string): ManageScenario {
         needsReviewCountKnown: true,
         tvRecentOk: true,
         db,
+        pageSize: 48,
       };
     }
     // 14 waiting, 58 on the TV, 220 in the library (58 of them the TV's),
@@ -401,6 +408,7 @@ export function manageScenario(name: string): ManageScenario {
         needsReviewCountKnown: name !== "unknowncount",
         tvRecentOk: name !== "tvfail",
         db,
+        pageSize: 8,
       };
     }
     case "empty":
@@ -414,6 +422,7 @@ export function manageScenario(name: string): ManageScenario {
         needsReviewCountKnown: true,
         tvRecentOk: true,
         db: [],
+        pageSize: 8,
       };
     default:
       throw new Error(`Unknown manage scenario: ${name}`);
