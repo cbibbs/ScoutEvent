@@ -309,3 +309,32 @@ test("a new display time read by the refresh is used from the next advance", asy
   await page.clock.runFor(sec(2)); // t = 42: 10 s after the answer
   await expectShowing(page, 30);
 });
+
+// Feature 011 T4.7 item 2: a refresh that read the event before a live update, and lands
+// after it, must not put the old fields back.
+test("a refresh that read the event before a live update does not put the old display time back", async ({
+  page,
+  net,
+}) => {
+  await open(page, net, { live: true });
+  await page.clock.runFor(sec(29)); // seven advances: photo 20
+  await noRefreshYet(page, net);
+  await expectShowing(page, 20);
+
+  const release = net.holdEventReads();
+  await page.clock.runFor(sec(2)); // t = 31: the refresh at 30 asks for the event; its read is held
+  await expect
+    .poll(() => net.requests.filter((r) => r.path === "/rest/v1/events" && r.method === "GET").length)
+    .toBe(1);
+  // The database the held read will answer from still says 4 s; the live update says 10 s.
+  const event = net.scenario.event as Record<string, unknown>;
+  net.realtime.pushChange("UPDATE", { ...event, slideshow_interval_seconds: 10 }, undefined, "events");
+  await page.waitForTimeout(300);
+  release();
+  await refreshLanded(page, net, 1);
+  await expectShowing(page, 20);
+  await page.clock.runFor(sec(9)); // t = 40: at 4 s it would have ticked at 35 and 39
+  await expectShowing(page, 20);
+  await page.clock.runFor(sec(2)); // t = 42: 10 s after the update
+  await expectShowing(page, 30);
+});

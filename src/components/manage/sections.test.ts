@@ -91,22 +91,57 @@ describe("reconcileSection: a photo that joins within the held range", () => {
   });
 });
 
-describe("reconcileSection: a photo that joins beyond the held range", () => {
+describe("reconcileSection: a photo that joins after the last held card", () => {
   it("leaves the cards and the count alone (the count comes from the server)", () => {
     const prev = section([photo("c", 3), photo("e", 5)], 9);
     expect(reconcileSection(prev, [photo("z", 8)], matchesSlideshow)).toEqual(prev);
-    expect(reconcileSection(prev, [photo("a", 1)], matchesSlideshow)).toEqual(prev);
-  });
-
-  it("is judged by the section's order: before the first is beyond, in a descending one too", () => {
-    const prev = section([photo("e", 5), photo("c", 3)], 9);
-    expect(reconcileSection(prev, [photo("z", 8)], matchesSlideshow, "desc")).toEqual(prev);
     expect(reconcileSection(prev, [photo("a", 1)], matchesSlideshow, "desc")).toEqual(prev);
   });
 
   it("an empty section holds no range: nothing is inserted", () => {
     const prev = section([], 4);
     expect(reconcileSection(prev, [photo("a", 1)], matchesSlideshow)).toEqual(prev);
+  });
+});
+
+// Feature 011 T4.7 item 1: held cards are always the start of the set, so a row
+// that sorts before the first held card could never be reached by "Load more".
+describe("reconcileSection: a photo that sorts before the first held card", () => {
+  it("is inserted first in an ascending section, and counted", () => {
+    const prev = section([photo("c", 3), photo("e", 5)], 9);
+    const next = reconcileSection(prev, [photo("a", 1)], matchesSlideshow);
+    expect(ids(next)).toEqual(["a", "c", "e"]);
+    expect(next.count).toBe(10);
+  });
+
+  it("applied twice gives the same as once", () => {
+    const prev = section([photo("c", 3), photo("e", 5)], 9);
+    const once = reconcileSection(prev, [photo("a", 1)], matchesSlideshow);
+    expect(reconcileSection(once, [photo("a", 1)], matchesSlideshow)).toEqual(once);
+  });
+
+  it("is not inserted in a newest-first section: it is a fresh arrival, listed by id and not counted", () => {
+    const prev = section([photo("e", 5), photo("c", 3)], 9);
+    const next = reconcileSection(prev, [photo("z", 8)], matchesSlideshow, "desc");
+    expect(ids(next)).toEqual(["e", "c"]);
+    expect(next.count).toBe(9);
+    expect(next.fresh).toEqual(["z"]);
+  });
+
+  it("a fresh arrival applied twice is listed once, and leaves the list when it stops matching", () => {
+    const prev = section([photo("e", 5), photo("c", 3)], 9);
+    const once = reconcileSection(prev, [photo("z", 8)], matchesSlideshow, "desc");
+    const twice = reconcileSection(once, [photo("z", 8)], matchesSlideshow, "desc");
+    expect(twice.fresh).toEqual(["z"]);
+    const gone = reconcileSection(twice, [photo("z", 8, { in_slideshow: false })], matchesSlideshow, "desc");
+    expect(gone.fresh ?? []).toEqual([]);
+  });
+
+  it("a newest-first section still inserts a row inside its range", () => {
+    const prev = section([photo("e", 5), photo("a", 1)]);
+    const next = reconcileSection(prev, [photo("c", 3)], matchesSlideshow, "desc");
+    expect(ids(next)).toEqual(["e", "c", "a"]);
+    expect(next.fresh ?? []).toEqual([]);
   });
 });
 

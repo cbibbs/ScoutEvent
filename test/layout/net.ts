@@ -145,7 +145,7 @@ export class Net {
   private imageGates = new Set<{ path: RegExp | null; open: Promise<void> }>();
   private scriptGate: Promise<void> | null = null;
   private readGate: Promise<void> | null = null;
-  private listGate: Promise<void> | null = null;
+  private listGates = new Set<{ query: RegExp | null; open: Promise<void> }>();
   private countGate: Promise<void> | null = null;
   private hangReads = 0;
   private failListsOn = false;
@@ -202,14 +202,19 @@ export class Net {
   /**
    * Like holdPhotoReads, but only for reads that page through photos (they
    * carry `limit=`): the review queue's next page and the phone's "On the TV"
-   * refresh. Counts and single-row read-backs go through.
+   * refresh. Counts and single-row read-backs go through. With a pattern, only the
+   * reads whose query string matches it are held (Feature 011 T4.7).
    */
-  holdListReads(): () => void {
+  holdListReads(query?: RegExp): () => void {
     let release!: () => void;
-    this.listGate = new Promise<void>((res) => (release = res));
+    const gate = {
+      query: query ?? null,
+      open: new Promise<void>((res) => (release = res)),
+    };
+    this.listGates.add(gate);
     return () => {
       release();
-      this.listGate = null;
+      this.listGates.delete(gate);
     };
   }
 
@@ -365,7 +370,9 @@ export class Net {
         }
         if (method === "HEAD" && this.countGate) await this.countGate;
         if (url.searchParams.has("limit")) {
-          if (this.listGate) await this.listGate;
+          for (const gate of [...this.listGates]) {
+            if (!gate.query || gate.query.test(url.search)) await gate.open;
+          }
           if (this.failListsOn) {
             return route.fulfill({ status: 500, headers: CORS, json: { message: "fixture: list read failed" } });
           }

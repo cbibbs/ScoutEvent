@@ -5,6 +5,7 @@ import {
   FIXTURE_EVENT_ID,
   FIXTURE_TZ,
   curationPhotos,
+  fixturePhoto,
 } from "../../src/test/layoutFixtures";
 
 // Feature 011 T4.5, item 2 (Feature 004 design §3, amended): a photo that joins a
@@ -140,4 +141,77 @@ test("the Off the TV view: a photo beyond the held range changes only the count,
   const all = await guestNumbers(lib(page));
   expect(all).toHaveLength(134);
   expect(all[all.length - 1]).toBe(num(oldest));
+});
+
+// Feature 011 T4.7 item 1: held cards are the start of the set, so a photo that sorts
+// before the first one must be placed, or "Load more" can never reach it.
+test("the top-left photo taken off and put back reappears top-left, by the person's own action", async ({ page, net }) => {
+  await openManage(page, net, "bigqueue");
+  await takeOff(page, 1000);
+  await card(lib(page), 1000).getByRole("button", { name: "Put back on TV" }).click();
+  await expect.poll(() => guestNumbers(tv(page))).toEqual(SIX);
+});
+
+test("the top-left photo put back over realtime reappears top-left", async ({ page, net }) => {
+  net.realtime.answer();
+  await openManage(page, net, "bigqueue");
+  await expect.poll(() => joinedPhotos(net)).toBe(1);
+  await takeOff(page, 1000);
+  const row = dbRow(net, 1000);
+  row.in_slideshow = true;
+  net.realtime.pushChange("UPDATE", { ...row });
+  await expect.poll(() => guestNumbers(tv(page))).toEqual(SIX);
+});
+
+test("an older photo put back while every held card is newer appears first", async ({ page, net }) => {
+  await openManage(page, net, "bigqueue");
+  await takeOff(page, 1000);
+  await card(tv(page), 1001).getByRole("button", { name: "Take off TV" }).click();
+  await expect.poll(() => guestNumbers(tv(page))).toEqual([1002, 1003, 1004, 1005]);
+  await page.waitForTimeout(500);
+  await card(lib(page), 1000).getByRole("button", { name: "Put back on TV" }).click();
+  await expect.poll(() => guestNumbers(tv(page))).toEqual([1000, 1002, 1003, 1004, 1005]);
+});
+
+test("Library newest first: a newer arrival shows '1 new · Show' with the grid unmoved, and Show brings it in", async ({ page, net }) => {
+  net.realtime.answer();
+  await openManage(page, net, "bigqueue");
+  await expect.poll(() => joinedPhotos(net)).toBe(1);
+  const before = await guestNumbers(lib(page));
+  const box = await card(lib(page), 1005).boundingBox();
+  const arrival = fixturePhoto(2000, { status: "approved", in_slideshow: false });
+  net.scenario.db.push(arrival);
+  net.realtime.pushChange("INSERT", { ...arrival });
+  const show = lib(page).getByRole("button", { name: "1 new · Show" });
+  await expect(show).toBeVisible();
+  expect(await guestNumbers(lib(page))).toEqual(before);
+  expect(await card(lib(page), 1005).boundingBox()).toEqual(box);
+  await page.waitForTimeout(500); // a reload's cards ignore clicks briefly; the line itself is not a card
+  await show.click();
+  await expect.poll(() => guestNumbers(lib(page))).toEqual([2000, ...before]);
+  await expect(lib(page).getByRole("button", { name: /new · Show/ })).toHaveCount(0);
+  // The reloaded cards ignore clicks for 400 ms.
+  const patches = net.patches().length;
+  await card(lib(page), 1005).getByRole("button", { name: "Take off TV" }).evaluate((el) => (el as HTMLElement).click());
+  expect(net.patches()).toHaveLength(patches);
+});
+
+// Feature 011 T4.7 item 3 (Feature 012 §2d, P2, for every grid): nothing from before
+// comes back selected.
+test("a ticked card another device takes off and puts back returns unticked, with no bulk bar", async ({ page, net }) => {
+  net.realtime.answer();
+  await openManage(page, net, "bigqueue");
+  await expect.poll(() => joinedPhotos(net)).toBe(1);
+  await card(tv(page), 1002).getByRole("button", { name: "Select photo" }).click();
+  await expect(tv(page).locator(".pick.on")).toHaveCount(1);
+  await expect(tv(page).locator(".bulkbar")).toHaveCount(1);
+  const row = dbRow(net, 1002);
+  row.in_slideshow = false;
+  net.realtime.pushChange("UPDATE", { ...row });
+  await expect.poll(() => guestNumbers(tv(page))).toEqual(without(1002));
+  row.in_slideshow = true;
+  net.realtime.pushChange("UPDATE", { ...row });
+  await expect.poll(() => guestNumbers(tv(page))).toEqual(SIX);
+  await expect(tv(page).locator(".pick.on")).toHaveCount(0);
+  await expect(tv(page).locator(".bulkbar")).toHaveCount(0);
 });

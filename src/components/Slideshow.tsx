@@ -133,6 +133,10 @@ export function Slideshow({
   // latest known window rather than what page load saw. A ref (not
   // state) because it only needs to be read from inside interval
   // callbacks, not to trigger a render on its own.
+  // Counts the realtime updates of the event row. A refresh that read the event
+  // before one of them and lands after it must not put the older fields back (Feature
+  // 011 T4.7): it applies what it read only if this is as it was when it started.
+  const eventStampRef = useRef(0);
   const uploadWindowRef = useRef<UploadWindow>({
     upload_starts_at: initialUploadStartsAt,
     upload_ends_at: initialUploadEndsAt,
@@ -196,6 +200,7 @@ export function Slideshow({
         (payload) => {
           const row = payload.new as PolledEventFields | undefined;
           if (!row) return;
+          eventStampRef.current += 1;
           uploadWindowRef.current = row;
           setUploadsOpen(
             computeUploadsOpen(row.upload_starts_at, row.upload_ends_at),
@@ -236,6 +241,7 @@ export function Slideshow({
       skip: () => document.visibilityState === "hidden",
       run: async (signal) => {
         dispatch({ type: "refreshStarted" });
+        const eventStamp = eventStampRef.current;
         const held = heldIdsRef.current;
         // The photos: every member's row if the screen holds none, else the ids,
         // then rows for the ones it lacks. null if the answer cannot be trusted.
@@ -277,7 +283,7 @@ export function Slideshow({
         // An abandoned refresh is a failed one: nothing is applied because of it.
         if (signal.aborted) return;
         if (photosAction) dispatch(photosAction);
-        if (freshEvent) {
+        if (freshEvent && eventStampRef.current === eventStamp) {
           uploadWindowRef.current = freshEvent;
           setUploadsOpen(
             computeUploadsOpen(

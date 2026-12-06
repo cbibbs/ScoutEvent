@@ -127,3 +127,98 @@ test("the Library emptied by its filters, then a photo joining: it shows without
   await expect.poll(() => guestNumbers(lib(page))).toEqual([1002]);
   await expect(page.getByText("Library · 1", { exact: true })).toBeVisible();
 });
+
+// Feature 011 T4.7 item 5: an empty section says what it is doing.
+test("while the top-up loads, the empty section says so, and shows the card when it lands", async ({ page, net }) => {
+  net.realtime.answer();
+  await openManage(page, net, "bigqueue");
+  await expect.poll(() => joinedPhotos(net)).toBe(1);
+  await emptyTv(page);
+  const release = net.holdListReads(/in_slideshow=eq\.true/);
+  const row = dbRow(net, 1003);
+  row.in_slideshow = true;
+  net.realtime.pushChange("UPDATE", { ...row });
+  await expect(tv(page).getByText("Loading the photos…")).toBeVisible();
+  await expect(tv(page).getByText("Nothing is live yet.")).toHaveCount(0);
+  release();
+  await expect.poll(() => guestNumbers(tv(page))).toEqual([1003]);
+});
+
+test("after a failure it says so, with Try again, which reloads", async ({ page, net }) => {
+  net.realtime.answer();
+  await openManage(page, net, "bigqueue");
+  await expect.poll(() => joinedPhotos(net)).toBe(1);
+  await emptyTv(page);
+  net.failListReads(true);
+  const row = dbRow(net, 1003);
+  row.in_slideshow = true;
+  net.realtime.pushChange("UPDATE", { ...row });
+  await expect(tv(page).getByText("Couldn't load these photos. Check your connection.")).toBeVisible();
+  await expect(page.getByText("On the TV · 1", { exact: true }).filter({ visible: true })).toBeVisible();
+  net.failListReads(false);
+  await tv(page).getByRole("button", { name: "Try again" }).click();
+  await expect.poll(() => guestNumbers(tv(page))).toEqual([1003]);
+});
+
+// Feature 011 T4.7 item 6: the test gaps.
+test("a failed top-up is tried again at the next count generation", async ({ page, net }) => {
+  net.realtime.answer();
+  await openManage(page, net, "bigqueue");
+  await expect.poll(() => joinedPhotos(net)).toBe(1);
+  await emptyTv(page);
+  net.failListReads(true);
+  const row = dbRow(net, 1003);
+  row.in_slideshow = true;
+  net.realtime.pushChange("UPDATE", { ...row });
+  await expect(tv(page).getByText("Couldn't load these photos. Check your connection.")).toBeVisible();
+  net.failListReads(false);
+  // Any change schedules a count refresh, which is a new generation.
+  net.realtime.pushChange("UPDATE", { ...dbRow(net, 1004) });
+  await expect.poll(() => guestNumbers(tv(page))).toEqual([1003]);
+});
+
+test("a Library read whose filters changed meanwhile is dropped", async ({ page, net }) => {
+  net.realtime.answer();
+  await openManage(page, net, "bigqueue");
+  await expect.poll(() => joinedPhotos(net)).toBe(1);
+  const filter = (v: string) =>
+    lib(page).locator("select").filter({ has: page.locator('option[value="rejected"]') }).selectOption(v);
+  await filter("rejected");
+  await expect.poll(() => guestNumbers(lib(page))).toEqual([]);
+  // The top-up under "rejected" is held; the filter then changes, and its own read lands first.
+  const release = net.holdListReads(/status=eq\.rejected/);
+  const row = dbRow(net, 1002);
+  row.status = "rejected";
+  row.in_slideshow = false;
+  net.realtime.pushChange("UPDATE", { ...row });
+  await expect.poll(() => net.requests.filter((r) => r.query.includes("status=eq.rejected") && r.query.includes("limit=48")).length).toBeGreaterThan(1);
+  await filter("approved");
+  await expect.poll(() => guestNumbers(lib(page))).toEqual([1000, 1001, 1003, 1004, 1005].reverse());
+  release();
+  await page.waitForTimeout(500);
+  expect(await guestNumbers(lib(page))).toEqual([1000, 1001, 1003, 1004, 1005].reverse());
+});
+
+test("a top-up that comes back empty says nothing is live, and is not tried again", async ({ page, net }) => {
+  net.realtime.answer();
+  await openManage(page, net, "bigqueue");
+  await expect.poll(() => joinedPhotos(net)).toBe(1);
+  await emptyTv(page);
+  const release = net.holdListReads(/in_slideshow=eq\.true/);
+  const row = dbRow(net, 1003);
+  row.in_slideshow = true;
+  net.realtime.pushChange("UPDATE", { ...row });
+  await expect(tv(page).getByText("Loading the photos…")).toBeVisible();
+  row.in_slideshow = false; // the photo leaves before the list is read
+  const reads = slideshowListReads(net).length;
+  // The count asked for after an empty answer is held, so the section is seen at the
+  // count generation the empty answer belongs to: still counted, still empty.
+  const releaseCounts = net.holdCountReads();
+  release();
+  await expect(tv(page).getByText("Nothing is live yet.")).toBeVisible();
+  await expect(page.getByText("On the TV · 1", { exact: true }).filter({ visible: true })).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect(slideshowListReads(net)).toHaveLength(reads);
+  releaseCounts();
+  await expect(page.getByText("On the TV · 0", { exact: true }).filter({ visible: true })).toBeVisible();
+});

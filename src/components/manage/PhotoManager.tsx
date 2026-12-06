@@ -171,6 +171,35 @@ const dayLabel = (day: string) => {
   });
 };
 
+/**
+ * What an empty Slideshow or Library section says (Feature 011 T4.6, T4.7): that its
+ * first page is loading while photos are known to be in it, that the load failed (with
+ * a way to try again), or that there is nothing yet.
+ */
+function EmptySection({
+  waiting,
+  failed,
+  onRetry,
+  nothing,
+}: {
+  waiting: boolean;
+  failed: boolean;
+  onRetry: () => void;
+  nothing: string;
+}) {
+  if (failed) {
+    return (
+      <div className="flex items-center gap-3 text-sm text-ink-soft">
+        <p>Couldn&apos;t load these photos. Check your connection.</p>
+        <button type="button" className="btn btn-outline btn-sm" onClick={onRetry}>
+          Try again
+        </button>
+      </div>
+    );
+  }
+  return <p className="text-sm text-ink-soft">{waiting ? "Loading the photos…" : nothing}</p>;
+}
+
 export function PhotoManager({
   eventId,
   eventSlug,
@@ -247,8 +276,8 @@ export function PhotoManager({
   const [matchingBusy, setMatchingBusy] = useState(false);
   // Every filter change clears the Library's selection, the page's and "all
   // matching", in the same update: until the re-read lands the grid still holds
-  // the old cards, and a selection left over would offer page-level actions (Add to
-  // slideshow, Delete) in the places "all matching" had Remove and Reject
+  // the old cards, and a selection left over would offer page-level actions (Put back
+  // on TV, Delete) in the places "all matching" had Take off TV and Reject
   // (Feature 013 T4.8).
   const changeFilters = (change: Partial<LibraryFilters>) => {
     setFilters((f) => ({ ...f, ...change }));
@@ -445,6 +474,20 @@ export function PhotoManager({
       // Needs review load that is in flight (design §2b).
       const decided = decidedDuringRef.current;
       if (decided) for (const row of rows) if (!matchesNeedsReview(row)) decided.add(row.id);
+      // A card that leaves a section leaves its selection, so it cannot come back
+      // ticked (Feature 012 §2d, P2, for every grid; Feature 011 T4.7). The set is
+      // replaced only when something leaves.
+      const dropLeavers = (matches: (p: Photo) => boolean) => (cur: Set<string>) => {
+        if (cur.size === 0) return cur;
+        let next: Set<string> | null = null;
+        for (const row of rows) {
+          if (cur.has(row.id) && !matches(row)) (next ??= new Set(cur)).delete(row.id);
+        }
+        return next ?? cur;
+      };
+      setNeedsReviewSelected(dropLeavers(matchesNeedsReview));
+      setSlideshowSelected(dropLeavers(matchesSlideshow));
+      setLibrarySelected(dropLeavers((p) => matchesLibrary(p, filtersRef.current)));
       setNeedsReview((prev) => reconcileSection(prev, rows, matchesNeedsReview));
       setSlideshow((prev) => reconcileSection(prev, rows, matchesSlideshow));
       setLibrary((prev) =>
@@ -465,6 +508,15 @@ export function PhotoManager({
     (ids: Set<string>) => {
       const decided = decidedDuringRef.current;
       if (decided) for (const id of ids) decided.add(id);
+      const dropIds = (cur: Set<string>) => {
+        if (![...ids].some((id) => cur.has(id))) return cur;
+        const next = new Set(cur);
+        for (const id of ids) next.delete(id);
+        return next;
+      };
+      setNeedsReviewSelected(dropIds);
+      setSlideshowSelected(dropIds);
+      setLibrarySelected(dropIds);
       setNeedsReview((prev) => removeIdsFromSection(prev, ids));
       setSlideshow((prev) => removeIdsFromSection(prev, ids));
       setLibrary((prev) => removeIdsFromSection(prev, ids));
@@ -474,9 +526,11 @@ export function PhotoManager({
     [scheduleCountRefresh, updateTiles],
   );
 
-  // Realtime: patch/remove already-loaded rows live across all three
-  // sections; never silently insert a row into a loaded page — bump that
-  // section's count instead (design.md §3 of specs/004-photo-library-at-scale).
+  // Realtime: patch, remove or insert already-loaded rows live across all three
+  // sections. A row joining a section is inserted when it sorts at or before the
+  // last card held, else only the count changes; a newest-first Library lists a
+  // fresh arrival at its top instead (design.md §3 of
+  // specs/004-photo-library-at-scale, amended by Feature 011 T4.7).
   useEffect(() => {
     const channel = supabase
       .channel(`manage-photos-${eventId}`)
@@ -836,6 +890,18 @@ export function PhotoManager({
       next.delete("slideshow");
       return next;
     });
+  }
+
+  // "N new · Show" (Feature 011 T4.7): the newest-first Library's first page again,
+  // replacing what it held, so the arrivals listed in `fresh` appear at the top. The
+  // epoch makes the new cards ignore clicks briefly (P7).
+  async function showNewLibrary() {
+    const f = filtersRef.current;
+    const { data, count } = await libraryPage(supabase, eventId, f, null, true);
+    if (data && filtersRef.current === f) {
+      setLibrary((prev) => ({ items: data, count: typeof count === "number" ? count : prev.count }));
+      setLibraryEpoch((n) => n + 1);
+    }
   }
 
   async function loadMoreLibrary() {
@@ -1459,7 +1525,12 @@ export function PhotoManager({
             Ordered the same way it plays on the TV — oldest approved photo first.
           </p>
           {slideshow.items.length === 0 ? (
-            <p className="text-sm text-ink-soft">Nothing is live yet.</p>
+            <EmptySection
+              waiting={desktop && slideshow.count > 0 && !(tvLast?.outcome === "empty" && tvLast.gen === gen)}
+              failed={tvLast?.outcome === "failed" && tvLast.gen === gen}
+              onRetry={() => setTvLast(null)}
+              nothing="Nothing is live yet."
+            />
           ) : (
             <>
             {/* Desktop */}
@@ -1669,9 +1740,12 @@ export function PhotoManager({
         )}
 
         {library.items.length === 0 ? (
-          <p className="text-sm text-ink-soft">
-            Approved and rejected photos will show up here.
-          </p>
+          <EmptySection
+            waiting={desktop && library.count > 0 && !(libLast?.outcome === "empty" && libLast.gen === gen)}
+            failed={libLast?.outcome === "failed" && libLast.gen === gen}
+            onRetry={() => setLibLast(null)}
+            nothing="Approved and rejected photos will show up here."
+          />
         ) : (
           <>
             {/* Desktop */}
@@ -1759,6 +1833,19 @@ export function PhotoManager({
                 </SelectionRow>
               )}
 
+              {/* Feature 011 T4.7: a newest-first Library does not insert a fresh arrival at
+                  its top (decisions elsewhere would shift the grid constantly); this line
+                  counts them. Its height is reserved whether or not it has anything to
+                  say, so it never pushes the grid. */}
+              {filters.sort === "newest" && (
+                <div className="mb-3 flex h-8 items-center">
+                  {(library.fresh?.length ?? 0) > 0 && (
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => void showNewLibrary()}>
+                      {library.fresh!.length} new · Show
+                    </button>
+                  )}
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
                 {library.items.map((photo) => (
                   <div
@@ -1906,7 +1993,7 @@ export function PhotoManager({
                   Open on a computer for the full library
                 </span>
                 <span className="text-xs text-ink-soft">
-                  Search by name, filter by status or slideshow, sort, and bulk actions.
+                  Search by name, filter by status or what&apos;s on the TV, sort, and bulk actions.
                 </span>
               </div>
             </div>

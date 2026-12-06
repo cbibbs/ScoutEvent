@@ -449,9 +449,11 @@ changes before T1.1.
         argument (default `"photos"`, so no existing row changes).
         Rows in `slideshow.spec.ts`: "a new display time pushed over the
         events row is used from the next advance" and "... read by the
-        refresh ...". **Seen red** on the unchanged component: both
-        showed Guest 50 where Guest 20 was expected (the old 4 s timer
-        kept ticking). Green after.
+        refresh ...". **Seen red** on the unchanged component: the
+        pushed-update row showed Guest 40 and the refresh row Guest 50,
+        where Guest 20 was expected (the old 4 s timer kept ticking).
+        Green after. *(Corrected in T4.7: the record first said Guest 50
+        for both.)*
       - **Item 2.** `reconcileSection` takes the section's `order` and
         inserts a joining row whose key lies between the first and last
         held card (keys by `comparePlayingOrder`: instants, then id),
@@ -628,6 +630,66 @@ changes before T1.1.
          - correct T4.5's record (the pushed-update row showed Guest 40).
          - The spec drift in `PROJECT.md` and Feature 013 is fixed in
            this commit.
+
+      **Done 2026-12-06** (Playwright's Chromium on the layout fixtures
+      only; not reviewed again, not seen on the live site).
+      1. `reconcileSection` inserts a joining row at or before the last
+         held card, including before the first; a newest-first section
+         instead lists a row before its first card in `fresh` (no count
+         change), shown by a reserved-height "N new · Show" line above
+         the Library grid whose click reloads the first page (epoch, so
+         the 400 ms rule applies). `removeIdsFromSection` drops deleted
+         ids from `fresh`. `sections.test.ts`: the two "before the first
+         is beyond" assertions replaced as signed off, five cases added;
+         3 seen red, 15 green. Rows in `rejoin.spec.ts`: the top-left
+         photo put back by own action and over realtime, an older photo
+         put back while every held card is newer, the Library's
+         "1 new · Show" with the first card's box unchanged and the
+         landing gate after Show. **Seen red**: the Library row failed
+         (no line); the other three passed on the new `sections.ts` and
+         were seen failing with the old behaviour restored (the section
+         stayed short of the put-back photo).
+      2. `Slideshow.tsx` stamps realtime `events` updates (a ref
+         counter); a refresh applies its event fields only if the stamp
+         is as it was when it started. Row in `slideshow.spec.ts` (held
+         event read, update to 10 s, release): **red** with Guest 40
+         where Guest 20 was expected, green after.
+      3. `reconcileAfterPatch` and `reconcileAfterDelete` drop a leaving
+         card from each grid's raw selection (the set is replaced only
+         when something leaves). Row in `rejoin.spec.ts`: **red**, the
+         card came back ticked with its bulk bar.
+      4. Accepted; Feature 012 §2d's note was already added.
+      5. `EmptySection`: "Loading the photos…" while a section's top-up
+         runs (count above 0, desktop), "Couldn't load these photos.
+         Check your connection." with Try again after a failure (Try
+         again clears the outcome, so the effect loads), else the old
+         "Nothing is live yet." / Library text. Rows: loading with the
+         read held, failure then Try again; both **red** (text not
+         found).
+      6. Gaps, in `topup-sections.spec.ts` (the fake's `holdListReads`
+         gained an optional query pattern, so one read can be held
+         while others pass): next count generation, **seen red** with
+         `shouldTopUp` changed to never expire an outcome; filters
+         changed mid-read, **seen red** with the guard deleted; the
+         "empty" outcome, with the count read held so the section is
+         seen at the generation the answer belongs to, **seen red** with
+         the outcome recorded as `failed`. The first two rows were red
+         at first on the missing failure text, and were then checked by
+         those mutations, each restored.
+      7. Comments, the phone card's wording, and this record corrected.
+      **Outstanding, needs a decision (not ticked):** two existing rows
+      now fail, on desktop-1024 and desktop-1280 for the first and on
+      desktop-1280 for the second: `concurrency.spec.ts:37` ("one of
+      three already decided elsewhere ...") and `realtime.spec.ts:15`
+      ("a pushed UPDATE turning a held Needs review card approved ...").
+      Each approves Guest 0, the oldest photo, and asserts
+      `getByAltText("Guest 0")` has count 0 across the whole page. Under
+      this task's rule an approved photo sorting before the slideshow's
+      first card is inserted at its top, so Guest 0 is rightly on the
+      page in the Slideshow section. The fix is to scope those locators
+      to the Needs review section (the claim being tested: the card left
+      Needs review). That edit to an existing assertion is not among
+      the signed-off ones, so it was not made.
 
 ## Handed on, not done here
 
