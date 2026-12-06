@@ -183,7 +183,7 @@ existing row green.
       decisions, since Safari is where §2c is unverified. A message,
       not code. Then tick Feature 008's K6.
 
-- [ ] T5.5 **Residuals from the cold review** (none blocks; carry them in
+- [x] T5.5 **Residuals from the cold review** (none blocks; carry them in
       the next push that touches `ReviewQueue.tsx`).
       1. **Count reads after leaving.** A page read that lands after
          unmount calls `scheduleCountRefresh()`, which starts an 800 ms
@@ -198,6 +198,18 @@ existing row green.
            no preload `<link>`.
 
          The reviewer's probes show both hold today.
+
+      **Done 2026-12-06.** `ReviewQueue.tsx` has an `alive` ref, set in
+      an effect and cleared in its cleanup; `scheduleCountRefresh` returns
+      at once when it is false, and the cleanup still clears the timer.
+      Rows are in `preload.spec.ts`.
+      - Item 1's row (hold the list read at the ninth, exit, release):
+        seen red first, 2 extra `HEAD`s, on all five projects; green with
+        the fix, and red again with the guard removed.
+      - Item 2's two rows pass today, as the reviewer's probes said
+        (they are pins, not fixes). The "no preload `<link>`" check is
+        limited to `as="image"`, since the framework adds its own script
+        and font preload links.
 
 ## Handed on, not done here
 

@@ -60,6 +60,23 @@ test.describe("review fetches ahead: the next image (US-71, P1, P2)", () => {
     expect(net.patches(), "nothing was decided").toHaveLength(0);
   });
 
+  test("the current image failing to load: the next is fetched and no third (T5.5 item 2)", async ({ page, net }) => {
+    net.failImages();
+    await openReview(page, net, "deciding");
+    await expect.poll(() => net.imagesAsked()).toContain(imageOf(1));
+    await page.waitForTimeout(600);
+    expect(net.imagesAsked(), "the current and the next, no third").toEqual([imageOf(0), imageOf(1)]);
+  });
+
+  test("fetching ahead adds nothing to the page: one <img>, no preload <link> (T5.5 item 2)", async ({ page, net }) => {
+    await openReview(page, net, "deciding");
+    await imageLoaded(page);
+    await expect.poll(() => net.imagesAsked()).toContain(imageOf(1));
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => document.images.length), "one image in the page").toBe(1);
+    expect(await page.locator('link[rel="preload"][as="image"], link[rel="prefetch"][as="image"]').count(), "no image preload link (the framework's own script and font links are not ours)").toBe(0);
+  });
+
   test("after Approve the next photo appears already loaded, with no new request, and 'Loading photo…' is never shown", async ({ page, net }) => {
     await openReview(page, net, "deciding");
     await imageLoaded(page);
@@ -167,5 +184,19 @@ test.describe("review fetches ahead: the next batch (US-71, P3)", () => {
     net.failListReads(false);
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(review(page).image).toHaveAttribute("src", new RegExp(imageOf(10).replace(".", "\\.")));
+  });
+
+  test("a page read that lands after leaving review starts no count read (T5.5 item 1)", async ({ page, net }) => {
+    const release = net.holdListReads();
+    await toNinth(page, net);
+    await expect.poll(() => listReadsAfter(net, fixturePhoto(9).id).length).toBe(1);
+    await page.waitForTimeout(1200); // counts from the skips have settled
+    await review(page).exit.click();
+    await expect(page).not.toHaveURL(/\/fixtures\/review/);
+    const heads = () => net.requests.filter((r) => r.method === "HEAD").length;
+    const before = heads();
+    release();
+    await page.waitForTimeout(1800); // past the 800 ms debounce, with room
+    expect(heads(), "no count read after leaving").toBe(before);
   });
 });

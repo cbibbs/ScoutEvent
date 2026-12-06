@@ -140,7 +140,11 @@ export function ReviewQueue({
   }, [supabase, eventId, horizon]);
 
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // False once the screen has been left: a read that lands after that starts
+  // no count read (Feature 015 T5.5).
+  const alive = useRef(false);
   const scheduleCountRefresh = useCallback(() => {
+    if (!alive.current) return;
     if (refreshTimer.current) clearTimeout(refreshTimer.current);
     refreshTimer.current = setTimeout(() => {
       void refreshCounts();
@@ -148,7 +152,9 @@ export function ReviewQueue({
   }, [refreshCounts]);
 
   useEffect(() => {
+    alive.current = true;
     return () => {
+      alive.current = false;
       if (refreshTimer.current) clearTimeout(refreshTimer.current);
     };
   }, []);
