@@ -267,6 +267,12 @@ from decision 1.
   landing time is read with `performance.now()` in the load's
   continuation, never in render.
 
+> **Note 2026-12-06 (Feature 011 T4.7 item 4):** Feature 013's settle
+> rule gates every card control after a shift, and a grid going from none
+> to some cards is a shift. So topped-up cards' selection boxes are gated
+> for 400 ms too, superseding "Selection boxes and the bulk bar are not
+> gated" above for that case.
+
 ### 2e. Desktop only
 
 A small hook, `useMinWidth(1024)`, built on `useSyncExternalStore` over

@@ -559,6 +559,76 @@ changes before T1.1.
         disabled it fails (the click went through).
       - The wording rows were red before the code, green after.
 
+- [ ] T4.7 **Cold review of T4.5, T4.6 and Feature 010 T5.7 (2026-12-06):
+      No-go, the spec's error.** Decided (planner role); fix before
+      merging.
+      1. **Blocking: a photo that sorts before the first held card was
+         lost.** T4.5 said "beyond the held range, Load more reaches it".
+         That is true only past the **last** card: held cards are always
+         the start of the set. The organizer's top-left Guest, taken off
+         and put back, stayed missing, with Load more doing nothing (A6
+         note).
+         - **Rule** (`PROJECT.md` Realtime, amended): insert a joining row
+           that sorts **at or before the last held card**, including
+           before the first.
+         - **Exception:** in a **newest-first** view (the Library sorted
+           newest first), a row sorting before the first held card is a
+           fresh arrival at the top. It is not inserted, because
+           co-approvers' decisions would shift the grid constantly.
+           Instead, a **fixed-height "N new · Show" line** above the grid
+           (space reserved, so it never pushes the grid) counts it. A
+           click reloads the first page, with the 400 ms landing rule.
+         - Rows after the last held card change only the count, and Load
+           more reaches them.
+         - Rows, red first:
+           - the top-left photo taken off and put back reappears top-left,
+             by the person's own action and over realtime;
+           - an older photo put back while every held card is newer
+             appears first;
+           - in the Library newest-first, a newer arrival shows "1 new ·
+             Show" with the grid unmoved, and Show brings it in.
+         - Update `sections.test.ts`'s two "before the first is beyond"
+           assertions to the new rule. That is signed off here, because
+           the old rule was the spec's error.
+      2. **The event fields keep their order.** A refresh that read the
+         event before a realtime `events` UPDATE, and lands after it, put
+         the old interval back. Stamp each realtime event update with a
+         counter. A refresh records the counter when it starts, and
+         applies its event fields only if the counter is unchanged when
+         it lands. This covers every event field, not only the interval.
+         Row: hold the refresh, push an UPDATE to 10 s, release; 10 s
+         stays.
+      3. **A card that leaves a section leaves the selection.** Feature
+         012 §2d's P2 ("nothing from before can come back selected")
+         extends to every grid. Row: tick a card, another device takes it
+         off and puts it back, and it returns unticked with no bulk bar.
+      4. **Accepted, recorded:** the none-to-some shift now gates Needs
+         review's selection boxes for 400 ms too. Feature 013's settle
+         rule (every card control) supersedes Feature 012 §2d's "selection
+         boxes are not gated" for that case. Add a note to Feature 012
+         §2d.
+      5. **An empty section says what it's doing.** While its top-up
+         loads, show "Loading the photos…". After a failure, "Couldn't
+         load these photos. Check your connection." with **Try again**,
+         as Needs review does (Feature 012 §2c). The heading's count
+         stays. Rows: loading text with the read held; failure with Try
+         again, which reloads.
+      6. **Close the test gaps:**
+         - a row where a failed section top-up **retries at the next
+           count generation**: it must fail with outcomes that never
+           expire;
+         - a row where a Library read whose **filters changed mid-read
+           is dropped**: it must fail with the guard deleted;
+         - a row for the **"empty" outcome**.
+      7. **Drift:**
+         - the stale code comments ("never silently insert…",
+           `PhotoManager.tsx` ~477; "Add to slideshow" ~248);
+         - the phone Library card's "filter by status or slideshow"
+           becomes "filter by status or what's on the TV";
+         - correct T4.5's record (the pushed-update row showed Guest 40).
+         - The spec drift in `PROJECT.md` and Feature 013 is fixed in
+           this commit.
+
 ## Handed on, not done here
 
 - **Feature 008 K5** (bounded refresh) inherits design §5c: a

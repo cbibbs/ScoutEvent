@@ -291,6 +291,12 @@ act on a set that is less current. Phase B does fetch rows, because
 deletion needs each photo's files and must act on exactly what was
 confirmed (§7).
 
+> **Wording, 2026-12-06 (Feature 010 T5.7, Feature 011 T4.6):** "Remove
+> from slideshow" is now **Take off TV**, "Add back to slideshow" is
+> **Put back on TV**, and the filter words "In the slideshow" are **On the
+> TV**. The quotations below keep the old words where they record what
+> was decided.
+
 ### 4e. Confirmation, result, reload — P7
 
 - **Confirm** with the browser's dialog, as deletion already does,

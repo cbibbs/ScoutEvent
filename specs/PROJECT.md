@@ -370,7 +370,7 @@ oversight:
   outcome under principle 2, and worse than refusing.
 - Failing visibly is strictly better than the silent destructive
   success it replaces, and an organizer who needs a photograph off the
-  screen still has Reject and Remove from slideshow.
+  screen still has Reject and Take off TV (named "Remove from slideshow" before 2026-12-06).
 - So the deploy-order rule is satisfied in substance: nothing that
   worked was taken away.
 
@@ -671,9 +671,23 @@ provider's documentation:
 - **Counts come from the server, never from arithmetic on payloads.** A
   change arrives twice — once as the local optimistic update, once as
   the realtime echo — so anything that increments will double-count.
-- **Never silently insert a new row into an already-loaded, paginated
-  page**; it misrepresents the pagination bounds. Update what's loaded,
-  refresh the count, let the user page to the rest.
+  *Amended 2026-12-06 (Feature 011 T4.5/T4.7):* a section may add 1 when
+  it inserts a row it did not hold. Applying the row twice gives the
+  same result, so the echo can't double it, and the server count
+  corrects it within the debounce.
+- ~~Never silently insert a new row into an already-loaded, paginated
+  page.~~ **Amended 2026-12-06 (Feature 011 T4.7; Feature 004 §3):** a
+  section's held cards are always the **start** of its sorted set. So a
+  row that joins and sorts **at or before the last held card** is
+  inserted in place, or it could never be reached: Load more only reads
+  after the last card.
+  - **The one exception:** in a **newest-first** view, a row that sorts
+    **before the first** held card (a fresh arrival at the top) is not
+    inserted. A fixed-height "N new · Show" line above the grid counts
+    it, and a click reloads the first page.
+  - Rows after the last held card change only the count, and Load more
+    reaches them.
+  - Inserted cards take the 400 ms settle rule.
 - **A subscriber is not told when a row leaves its view.** Added
   2026-12-01 (Feature 011 design §1c), **read from the provider's
   documentation, not yet observed here**. Postgres Changes "authorizes
@@ -758,7 +772,8 @@ and the organizer's laptop is busy running the TV.
     nothing already shown moves. The new cards ignore decisions for
     400 ms.
   - *Added 2026-12-05 (Feature 013; Phase A live 2026-12-06 as `a225dca`), for the desktop
-    grids:* **a card that slides** because another left its grid, for
+    grids:* **a card that slides** because another left or joined its grid
+    (joined: Feature 011 T4.5/T4.7), for
     any reason including the person's own decision, ignores clicks on
     its buttons and selection box for 400 ms; the time is taken in a
     layout effect, so no click can see the new layout first. **A
@@ -779,7 +794,7 @@ and the organizer's laptop is busy running the TV.
 once, bulk download's selection included.*
 
 - **An action over photos nobody has looked at may only take photos
-  off the screen**: Remove from slideshow, Reject, Delete. It never
+  off the screen**: Take off TV (formerly "Remove from slideshow"), Reject, Delete. It never
   approves, restores or adds to the slideshow. Putting a photo in front
   of the room needs a person to have seen it (`CONSTITUTION.md`
   principle 1).
