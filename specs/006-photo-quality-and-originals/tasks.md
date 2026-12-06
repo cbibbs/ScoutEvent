@@ -1295,10 +1295,17 @@ implementer's.
       select '02 owner of ' || p.oid::regprocedure::text,
              pg_get_userbyid(p.proowner) || ' super=' || r.rolsuper || ' bypassrls=' || r.rolbypassrls
                || ' secdef=' || p.prosecdef || ' config=' || coalesce(p.proconfig::text, '(none)'),
-             'bypassrls=true or super=true; secdef=true; config={"search_path=\\"\\""}'
+             'bypassrls=true or super=true; secdef=true; config={"search_path=\"\""}'
         from pg_proc p join pg_roles r on r.oid = p.proowner
        where p.pronamespace = 'public'::regnamespace
          and p.proname in ('originals_upload_allowed', 'owner_objects_present', 'orphan_originals')
+      union all
+      select '02a ' || pg_get_userbyid(p.proowner) || ' (owner of ' || p.proname || ') may select ' || v.t,
+             has_table_privilege(p.proowner, v.t, 'select')::text, 'true'
+        from pg_proc p
+       cross join (values ('storage.objects'), ('public.photo_originals')) v(t)
+       where p.pronamespace = 'public'::regnamespace
+         and p.proname in ('owner_objects_present', 'orphan_originals')
       union all
       select '02b authenticated may select ' || v.t,
              has_table_privilege('authenticated', v.t, 'select')::text, 'true'
@@ -1663,6 +1670,26 @@ applies.
       - **Migration numbering** was already in `supabase/README.md`
         ("Numbering after 2026-12-01"); nothing to add.
       - **The T3.9 note** is T3.11, above.
+- [ ] T3P.29 **From the follow-up batch's cold review (2026-12-06;
+      planner role).**
+      1. **The live block's row 02 expected literal had doubled
+         backslashes.** It would have stopped the organizer at Feature
+         008 T6.9 step 1. Fixed in the spec: `config={"search_path=\"\""}`,
+         checked against Postgres 16. **Row 02a was added:** each
+         function's owner may select `storage.objects` and
+         `public.photo_originals` (the function owner's privilege, which
+         02b/02c don't check). Spec-only, done.
+      2. **T3.12 must not claim a deletion that didn't happen.**
+         `originalGone` also covers an original that never finished
+         uploading. Use `REASON_REFUSED_ORIGINAL_GONE` only when this run
+         deleted that photo's original. Otherwise keep the old reason and
+         its "tell the maintainer" advice. Unit case, red first.
+      3. **T3.11 leftovers.**
+         - The `SweepSummary` docs (`deletePhotos.ts` near lines 48 and
+           50) still say "the first ask" and "both asks". Design §3c
+           step 5 still describes one round: add a dated note.
+         - Deleting `stopped ||` (near line 536) passes every case. Add
+           a case that fails without it.
 ## Phase 4 — Storage visibility (US-20)
 
 - [ ] T4.1 Per-event usage from `display_bytes` + `original_bytes`, shown

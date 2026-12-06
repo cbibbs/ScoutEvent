@@ -924,6 +924,35 @@ Each row is written first and seen failing against today's code.
         none.
       - Item 3: the comment now says `minWidth` is a CSS length.
 
+- [ ] T5.4a **T5.4 item 1 regressed P3; fix before merging** (cold
+      review of the follow-up batch, 2026-12-06: **No-go** on this one
+      item; planner role).
+      - **The regression.** Moving the settle gate into the release
+        effect, a passive effect, made it start late on every top-up
+        landing. In React 19.2, after a non-urgent commit the Scheduler
+        yields to the browser before running passive effects. A click
+        dispatched in between passes `cardReady`.
+      - **Proof.** The reviewer's probes decided a card 10 times in 10
+        at `3177433`, and 0 in 10 at `a6146d9`: a click in the microtask
+        right after the landing commit, and a real mouse click arriving
+        while the landing task runs.
+      - **Decided:**
+        1. Keep the release-effect promotion, which closes the round-2
+           window.
+        2. **Also restore the continuation's synchronous write:** `if
+           (landsInEmptyGrid) { setNeedsReviewSelected(new Set());
+           landedRef.current = landingRef.current; }`. The gate is then
+           in force from the landing's first frame.
+        3. Fix the comment that says P2 and P3 are both decided in the
+           release effect. Only P3's promotion is; P2 still keys on
+           `heldCountRef`.
+      - **Row:** turn the reviewer's Probe B into a row in
+        `topup.spec.ts`: a real mouse click arriving while the landing
+        task runs, stretched to 150 ms, inside the gate. The probe is at
+        `/tmp/claude-0/-home-user-ScoutEvent/93770dd9-db96-5949-95cf-7fbb1688f290/scratchpad/probe-f012-settle-gate.spec.ts`
+        if it still exists; otherwise rebuild it from this description.
+        It must be **red at `3177433`'s `PhotoManager.tsx` and green
+        with the fix**, on both desktop projects.
 ## Phase 6 — Who may send and who may receive (US-57; design §4b, §7f)
 
 Merge B. Starts only after T0.2 and T0.3 cleared their stop conditions.
