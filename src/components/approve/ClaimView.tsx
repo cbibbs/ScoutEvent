@@ -51,6 +51,9 @@ const MESSAGES = {
     "That did not work, and you have not been given a place. Check your connection and press the button to try again.",
 } as const;
 
+// The press on a full link came back refused: whoever pressed it holds no place.
+const NO_PLACE_HERE = "This browser doesn't hold a place on this link.";
+
 function PrivateWindowAdvice() {
   return (
     <p className="text-[15px] text-ink-soft">
@@ -148,7 +151,12 @@ export function ClaimView({ token, preview, account }: ClaimViewProps) {
         </p>
       )}
 
-      {/* A full link already says so above, once. */}
+      {/* A full link already says so above, once. Refused on one, this browser holds no place. */}
+      {outcome && full && outcome.kind === "full" && (
+        <p role="alert" data-testid="claim-alert" className="rounded-md border border-border bg-surface p-3 text-[15px] text-danger [overflow-wrap:anywhere]">
+          {NO_PLACE_HERE}
+        </p>
+      )}
       {outcome && outcome.kind !== "account" && outcome.kind !== "invalid" && !(full && outcome.kind === "full") && (
         <p role="alert" data-testid="claim-alert" className="rounded-md border border-border bg-surface p-3 text-[15px] text-danger [overflow-wrap:anywhere]">
           {MESSAGES[outcome.kind]}

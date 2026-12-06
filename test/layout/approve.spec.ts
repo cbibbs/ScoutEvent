@@ -211,7 +211,12 @@ test.describe("claim page: a stranger on a full link (T3.6 item 3)", () => {
   test("no session, full link, press: no sign-in, no claim, the 'full' sentence exactly once", async ({ page, net }) => {
     await open(page, "full");
     await page.getByRole("button", { name: "I already have a place here" }).click();
+    // The press has finished when the button is gone; only then are the requests final.
+    await expect(page.getByRole("button", { name: "I already have a place here" })).toHaveCount(0);
     await expect(page.getByText(/All the places on this link are taken/)).toHaveCount(1);
+    // Someone who expected a place (a new phone, cleared data) is told why not (T3.7 item 3).
+    await expect(page.getByTestId("claim-alert")).toHaveText("This browser doesn't hold a place on this link.");
+    await expect(page.getByTestId("claim-alert")).toHaveAttribute("role", "alert");
     expect(authCalls(net).filter((r) => r.path === "/auth/v1/signup")).toEqual([]);
     expect(claimCalls(net)).toEqual([]);
   });

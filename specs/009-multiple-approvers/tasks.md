@@ -801,7 +801,7 @@ reviews, and their presence live is confirmed. Rounds so far:
         - `/fixtures/approve` is a 404.
 
         No migration was involved.
-- [ ] T3.7 **Residuals from round 2** (none blocks; carry them in the
+- [x] T3.7 **Residuals from round 2** (none blocks; carry them in the
       next push that touches these files).
       1. **A flaky row.** `approver-panel.spec.ts:49-51` reads
          `net.requests` straight after `click()`, before the rotate
@@ -814,6 +814,20 @@ reviews, and their presence live is confirmed. Rounds so far:
          button only vanishes. Show "This browser doesn't hold a place
          on this link." as `role="alert"`, so someone who expected to
          hold a place (a new phone, cleared data) knows why. Row.
+
+      **Done 2026-12-06.**
+      - Item 3: `ClaimView.tsx` shows the sentence as `role="alert"` when
+        a press on a full link is refused (no session, or a session that
+        holds no place; either way this browser holds none). The "full"
+        sentence still appears once. The T3.6 item 3 row now asserts the
+        alert's text and role: **seen red first** (its text differed: no
+        such alert), on all five projects, then green.
+      - Item 2: the same row waits for the button to be gone before it
+        reads requests.
+      - Item 1: `approver-panel.spec.ts` polls for the rotate request
+        before reading its body. **No red seen:** the flake is a
+        click-to-arrival race that cannot be forced; the two files
+        ran green three times over on all five projects (`--repeat-each=3`).
 - [ ] T3.8 **The organizer's live pass for Phases 3-5** (about 10
       minutes; the review's list). This closes T3.3a, T3.5, T5.2, T5.3's
       live look and T5.4:

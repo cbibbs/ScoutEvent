@@ -47,6 +47,8 @@ test.describe("reviewer link panel: no link yet (T4.1)", () => {
     await expect(page.getByText(/cannot change settings or stop uploads/)).toBeVisible();
     net.approver.nextToken = "brand-new-token";
     await page.getByRole("button", { name: "Create a reviewer link" }).click();
+    // The request may not have arrived when click() returns: wait for it.
+    await expect.poll(() => net.requests.some((r) => r.path === "/rest/v1/rpc/rotate_approver_link")).toBe(true);
     const call = net.requests.find((r) => r.path === "/rest/v1/rpc/rotate_approver_link");
     expect(call?.body).toEqual({ p_event_id: FIXTURE_EVENT_ID });
     await expect(page.getByText(`${FIXTURE_ORIGIN}/approve/brand-new-token`)).toBeVisible();
