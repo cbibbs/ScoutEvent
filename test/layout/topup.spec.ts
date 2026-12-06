@@ -469,3 +469,58 @@ test.describe("T3.8: the gate is lg in rem, and landing is judged at landing", (
     await expect.poll(() => net.patches().length).toBe(1);
   });
 });
+
+// ---------------------------------------------------------------------------
+// T5.4a: the gate is in force from the landing's first frame.
+
+test.describe("T5.4a: a real click arriving while the landing task runs is inside the gate (P3)", () => {
+  test("Approve by a mouse click that arrives during the landing task, stretched to 150 ms, sends nothing", async ({ page, net }) => {
+    desktopOnly();
+    const cdp = await page.context().newCDPSession(page);
+    const release = net.holdListReads();
+    await openManage(page, net, "drained");
+    await expect.poll(() => pendingListReads(net).length).toBe(1);
+    // When the first Approve button appears, tell the test where it is, then keep the
+    // task busy for 150 ms: the click is queued by the browser and runs after the task,
+    // before React has run any passive effect it scheduled.
+    let sent = false;
+    page.on("console", (msg) => {
+      const t = msg.text();
+      if (!t.startsWith("LANDED ") || sent) return;
+      sent = true;
+      const { x, y } = JSON.parse(t.slice("LANDED ".length));
+      void cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
+      void cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
+    });
+    await page.evaluate(() => {
+      const find = () => {
+        const sec = Array.from(document.querySelectorAll("section")).find((s) => /^Needs review · /.test(s.textContent ?? ""));
+        return sec
+          ? (Array.from(sec.querySelectorAll("button")).find(
+              (b) => b.textContent?.trim() === "Approve" && b.getBoundingClientRect().width > 0,
+            ) as HTMLButtonElement | undefined)
+          : undefined;
+      };
+      const mo = new MutationObserver(() => {
+        const b = find();
+        if (!b) return;
+        mo.disconnect();
+        b.scrollIntoView({ block: "center" });
+        const r = b.getBoundingClientRect();
+        console.log("LANDED " + JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2 }));
+        const until = performance.now() + 150; // well inside the 400 ms gate
+        while (performance.now() < until) {
+          /* the landing task, stretched */
+        }
+      });
+      mo.observe(document.body, { childList: true, subtree: true });
+    });
+    release();
+    await expect.poll(() => sent).toBe(true);
+    await page.waitForTimeout(500);
+    expect(net.patches(), "the click that arrived inside the gate decided nothing").toHaveLength(0);
+    // And the gate does end: a click after 400 ms goes through.
+    await approveButtons(page).first().click();
+    await expect.poll(() => net.patches().length).toBe(1);
+  });
+});

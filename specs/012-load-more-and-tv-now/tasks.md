@@ -924,7 +924,7 @@ Each row is written first and seen failing against today's code.
         none.
       - Item 3: the comment now says `minWidth` is a CSS length.
 
-- [ ] T5.4a **T5.4 item 1 regressed P3; fix before merging** (cold
+- [x] T5.4a **T5.4 item 1 regressed P3; fix before merging** (cold
       review of the follow-up batch, 2026-12-06: **No-go** on this one
       item; planner role).
       - **The regression.** Moving the settle gate into the release
@@ -953,6 +953,17 @@ Each row is written first and seen failing against today's code.
         if it still exists; otherwise rebuild it from this description.
         It must be **red at `3177433`'s `PhotoManager.tsx` and green
         with the fix**, on both desktop projects.
+
+      **Done 2026-12-06.** The continuation writes `landedRef` again,
+      synchronously, under `landsInEmptyGrid`, and the release effect
+      still promotes; the comments say which does what. Row: "T5.4a: a
+      real click arriving while the landing task runs" in `topup.spec.ts`
+      (the reviewer's Probe B: a CDP mouse press queued during a 150 ms
+      busy landing task; then a click after the gate must go through).
+      **Seen red at `3177433`'s `PhotoManager.tsx`** (the unchanged code
+      before this fix): 1 PATCH instead of 0, on desktop-1024 and
+      desktop-1280. Green with the fix; `topup.spec.ts` and
+      `manage.spec.ts` 226 passed.
 ## Phase 6 — Who may send and who may receive (US-57; design §4b, §7f)
 
 Merge B. Starts only after T0.2 and T0.3 cleared their stop conditions.

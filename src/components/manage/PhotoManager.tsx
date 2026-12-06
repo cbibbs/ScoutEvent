@@ -435,11 +435,16 @@ export function PhotoManager({
             // removed held rows while the request was in flight.
             setNeedsReview((prev) => ({ ...prev, items: mergeLoaded(prev.items, rows) }));
             setLastLoad(null);
-            // Whether these cards ignore decisions briefly (P2, P3) is decided in
-            // the release effect, in the commit that shows them.
             landingRef.current = { ids: new Set(rows.map((p) => p.id)), at };
-            // Cards landing in an empty grid arrive unselected.
-            if (landsInEmptyGrid) setNeedsReviewSelected(new Set());
+            if (landsInEmptyGrid) {
+              // Cards landing in an empty grid arrive unselected (P2) and ignore
+              // decisions briefly (P3). The gate is written here, synchronously,
+              // so it is in force from the landing's first frame: a passive effect
+              // runs after the browser has had a turn, and a click in between
+              // would pass. The release effect below may also promote it.
+              setNeedsReviewSelected(new Set());
+              landedRef.current = landingRef.current;
+            }
             // With the count unknown the heading would read "· 0" beside cards.
             if (!pendingCountKnownRef.current) void refreshCounts();
           } else {
@@ -478,10 +483,12 @@ export function PhotoManager({
   // flag of a load still in flight.
   const releasedEpochRef = useRef(0);
   //
-  // It also decides the settle gate (P3): this runs in the commit that shows the
+  // It also promotes the settle gate (P3): this runs in the commit that shows the
   // merged page, so a card removed in the same tick as the response is already
   // gone from `items`. "Every card held is from this landing" means the page
-  // landed in an empty grid, whatever the passive effects had caught up to.
+  // landed in an empty grid, whatever the passive effects had caught up to. The
+  // continuation writes the gate synchronously too, for the usual case (it cannot
+  // wait for this effect); P2's clearing of the selection keys on `heldCountRef`.
   useEffect(() => {
     if (releasedEpochRef.current === loadEpoch) return;
     releasedEpochRef.current = loadEpoch;
