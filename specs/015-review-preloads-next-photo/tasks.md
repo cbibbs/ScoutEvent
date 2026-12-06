@@ -223,7 +223,7 @@ existing row green.
       timing lists the eleventh image with a `responseEnd` (that is, it
       has loaded), then the 400 ms. No red run, as specified; the file
       passes on all five projects.
-- [ ] T5.7 **The same row still flakes under load** (Feature 013 cold
+- [x] T5.7 **The same row still flakes under load** (Feature 013 cold
       review, 2026-12-06). `preload.spec.ts` near line 153.
       **Wait made deterministic, row NOT fixed; reopened.** The row now
       lets two animation frames pass and waits 800 ms (was 400) after the
@@ -258,6 +258,13 @@ existing row green.
       - The 400 ms rule is unaffected: it starts at the shown image's own
         load.
       - Build it with Feature 013's next push.
+
+      **Done 2026-12-06.** The eleventh-photo row no longer asserts
+      `sawLoading` (a comment cites this record; the title no longer claims
+      it). It asserts `complete` and, new, that the eleventh image was asked
+      for exactly once (the row had no such check before). The main-path row
+      is untouched. 75 of 75 on the five projects with `--repeat-each=15`;
+      the full suite passes it.
 ## Handed on, not done here
 
 - **Two photos ahead**, if D4 shows reviewers outpacing one (design

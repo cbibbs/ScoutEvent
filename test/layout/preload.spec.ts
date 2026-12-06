@@ -150,7 +150,7 @@ test.describe("review fetches ahead: the next batch (US-71, P3)", () => {
     await expect(review(page).image).toHaveAttribute("src", new RegExp(imageOf(8).replace(".", "\\.")));
   }
 
-  test("at the ninth of ten the next list is read, and the eleventh photo appears loaded with no 'Loading…' between", async ({ page, net }) => {
+  test("at the ninth of ten the next list is read, and the eleventh photo appears loaded, without a second fetch", async ({ page, net }) => {
     await toNinth(page, net);
     await expect.poll(() => listReadsAfter(net, fixturePhoto(9).id).length).toBeGreaterThan(0);
     await spyOnScreen(page);
@@ -173,7 +173,11 @@ test.describe("review fetches ahead: the next batch (US-71, P3)", () => {
     await page.waitForTimeout(200);
     const spy = await spied(page);
     expect(spy.shown.find((s) => s.src.endsWith(imageOf(10)))?.complete).toBe(true);
-    expect(spy.sawLoading, "no 'Loading…' between the tenth and the eleventh").toBe(false);
+    expect(asked(net, imageOf(10)), "the eleventh is not fetched a second time").toBe(1);
+    // No `sawLoading` assertion here (Feature 015 T5.7, "Decided 2026-12-06"): the browser
+    // may drop its list of available images at any time, so "no Loading… flash" is
+    // stronger than the platform guarantees. US-71's "without fetching it again" is
+    // asserted above (no second request) and by `complete`.
   });
 
   test("a background read that fails shows nothing; at the end of the batch a foreground read is made, its failure is shown, and 'Try again' loads", async ({ page, net }) => {
