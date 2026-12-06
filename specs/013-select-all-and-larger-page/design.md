@@ -634,8 +634,8 @@ of the controls until Feature 009 T5.3 adds its scenario.
 
 | # | Default (recommended) | Main alternative | Why the default | Status |
 |---|---|---|---|---|
-| P1 | **"All matching" only takes photos off the screen**: Remove from slideshow and Reject (and the owner's Delete, Phase B). Never Approve, Restore or Add | Also "Add to slideshow" for all matching, a quick undo of a curation slip | Photos pulled from the TV for cause look exactly like curated ones (§1e); adding all matching would put them back unseen | **Confirm** |
-| P2 | **"Select all matching" is the owner's alone**; co-approvers keep "Select all shown" | Co-approvers too, so any reviewer can do the day-3 clear-out | One slip empties the TV in front of the room, and P1 makes putting back a page at a time; the owner is on site throughout (Q4) | **Confirm** |
+| P1 | **"All matching" only takes photos off the screen**: Remove from slideshow and Reject (and the owner's Delete, Phase B). Never Approve, Restore or Add | Also "Add to slideshow" for all matching, a quick undo of a curation slip | Photos pulled from the TV for cause look exactly like curated ones (§1e); adding all matching would put them back unseen | **Confirmed 2026-12-06** by the organizer |
+| P2 | **"Select all matching" is the owner's alone**; co-approvers keep "Select all shown" | Co-approvers too, so any reviewer can do the day-3 clear-out | One slip empties the TV in front of the room, and P1 makes putting back a page at a time; the owner is on site throughout (Q4) | **Confirmed 2026-12-06** by the organizer |
 | P3 | Needs review and Library pages of 48; the slideshow section stays 16 | 24 | Feature 008 §5b's grid of 48; lazy loading bounds the bytes | Planner's call |
 | P4 | "Select all shown" picks only photos whose image has loaded | Every card held | Approving a blank card is an unseen approval (Feature 010 US-43) | Planner's call |
 | P5 | The Library's "Uploaded" filter by the device's local day, offering each day from the first upload to the latest | A "before this photo" cut; a date-time picker | §7's task is "day 1's photographs"; the laptop is at the venue | Planner's call |

@@ -49,7 +49,7 @@ change the spec before the code.
 
 ## Phase 0 — Before code
 
-- [ ] T0.1 **Put design §11's two questions to the organizer** (P1,
+- [x] T0.1 **Put design §11's two questions to the organizer** (P1,
       P2), in the plain words given there, and record each answer, with
       the date, in §11's Status column. Then leave each requirement
       that names P1 or P2 as decided, or rewrite it.
@@ -61,6 +61,13 @@ change the spec before the code.
       **If P2 is overturned:** drop the `owner` gate from
       `offerAllMatching` and `allMatchingActions` (Delete stays the
       owner's), and drop the Feature 009 T5.3 omission. Not code.
+      **Answered 2026-12-06: both defaults stand.**
+      - **P1:** "all matching" offers Remove from slideshow and Reject
+        only, plus the owner's Delete in Phase B. Putting photos back
+        stays page by page.
+      - **P2:** "Select all matching" is the owner's alone; co-approvers
+        keep "Select all shown".
+      Recorded in design §11. No requirement is rewritten.
 
 ## Phase 1 — The modules, test-first (US-60 to US-65; design §2-§8, §9a)
 
