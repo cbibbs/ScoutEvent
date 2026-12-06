@@ -335,6 +335,10 @@ confirmed (§7).
 >     are already in the target state, the dialog may add "(14 of the
 >     226 matching already are.)".
 >   - "7 had already changed" then means exactly what it says.
+>   - *Accepted at the build:* if that count read fails, "Couldn't count
+>     those photos…" and nothing is written. If it is 0, "None of the
+>     matching photos is in a state this applies to." and nothing is
+>     written.
 
 ### 4f. How it reaches the screens
 
