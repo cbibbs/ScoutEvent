@@ -87,14 +87,19 @@ existing row green.
 
 ## Phase 3 — Wiring (design §2b, §3, §4)
 
-- [ ] T3.1 **The next batch** (§3; P3). The page-fetch effect is keyed
+- [x] T3.1 **The next batch** (§3; P3). The page-fetch effect is keyed
       on `pageWanted` and the cursor; one fetch at a time
       (`fetchingRef`, as today); a failure is shown only if the queue
       has run out when it fails, and otherwise sets `backgroundFailed`,
       which the next page's arrival clears.
       **Verify:** the P3 rows pass; every existing review row stays
       green, the end screens and "Couldn't load more photos" included.
-- [ ] T3.2 **The next image** (§2a, §2b; P1, P2). An effect keyed on
+      *Done:* `pageWanted` in `ReviewQueue.tsx`; `backgroundFailed`
+      state; a failure is `fetchFailed` only if `qRef.current.queue` is
+      empty when it lands. With T3.2 in: all 30 `preload.spec.ts` cases
+      pass (6 rows x 5 projects), including both P3 rows. The existing
+      rows are in the Phase 5 full run.
+- [x] T3.2 **The next image** (§2a, §2b; P1, P2). An effect keyed on
       the target's address creates the image object, sets `decoding`
       and `src`, calls `decode()` ignoring failures, and keeps it in a
       ref. Nothing is added to the page, nothing renders from it, and
@@ -103,12 +108,26 @@ existing row green.
       its `key`, its ref callback, `markLoaded`, `markFailed` and
       `decide` are unchanged; no `setState` in the new effect. Record
       each.
-- [ ] T3.3 **The breakage** (§4, §6c; P4). In the working tree, take
+      *Done:* `preload.spec.ts` 30/30 pass. Diff checked: the `<img>`,
+      its `key`, `imgRef`, `markLoaded`, `markFailed` and `decide` have
+      no changed lines (the diff touches the imports, one new state, the
+      page-fetch effect, and adds the preload block before `decide`);
+      the new effect calls no setter (`preloadRef.current` is assigned
+      inside it; `npm run lint` is clean).
+- [x] T3.3 **The breakage** (§4, §6c; P4). In the working tree, take
       the load record's time from the preload's `load` event instead
       of from the element on screen. Run the ~100 ms row and record its
       failure. Restore the code, run it again, and record the pass.
       **Verify:** both runs recorded here. A row that survives the
       breakage is not accepted.
+      *Done:* breakage in the working tree: the preload's `onload`
+      stored `performance.now()` by address, and `markLoaded` used that
+      time for an element with the same address. The ~100 ms row failed
+      on all five projects at "the photo fetched ahead is not decided
+      100 ms after it appears" (expected 1 patch, received 2: `p00001`
+      was approved by the tap or key about 100 ms in). Restored
+      (`grep __pl` finds nothing), the row passes on all five. The
+      breakage was never committed.
 
 ## Phase 4 — Records
 

@@ -14,6 +14,7 @@ import {
 } from "@/lib/review/decisionRule";
 import { decidePhoto, readBackStatus } from "@/lib/review/decidePhoto";
 import { reviewKeyAction } from "@/lib/review/keys";
+import { preloadTarget } from "@/lib/review/preload";
 import {
   countPendingSince,
   countPendingThrough,
@@ -33,6 +34,7 @@ import {
   elsewhereMessage,
   emptyTally,
   initQueue,
+  pageWanted,
   progressFigures,
   reviewSkipped,
   skipCurrent,
@@ -64,6 +66,9 @@ export function ReviewQueue({
   const [tally, setTally] = useState(emptyTally);
   const counts = tallyView(tally);
   const [fetchFailed, setFetchFailed] = useState(false);
+  // A background page read failed while photos were still held (Feature 015
+  // §3): nothing is shown, and the next page's arrival clears it.
+  const [backgroundFailed, setBackgroundFailed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   // Server counts (design §7c). Replaced wholesale on refresh, never incremented.
   const [remaining, setRemaining] = useState<number | null>(batchTotal);
@@ -194,11 +199,12 @@ export function ReviewQueue({
   }, [eventId, supabase, scheduleCountRefresh]);
 
   // Page forward by keyset from the last row fetched, never past the horizon
-  // (design §7a, §7b).
-  const loading = completion.phase === "loading";
+  // (design §7a, §7b). The next page is read in the background once two or
+  // fewer photos are left, and in the foreground when none are (Feature 015 §3).
+  const wanted = pageWanted(q, { fetchFailed, backgroundFailed });
   const cursor = q.cursor;
   useEffect(() => {
-    if (!loading || fetchingRef.current) return;
+    if (wanted === "none" || fetchingRef.current) return;
     fetchingRef.current = true;
     (async () => {
       const r = await fetchPendingPage(supabase, {
@@ -209,20 +215,40 @@ export function ReviewQueue({
       });
       if (r.ok) {
         setFetchFailed(false);
+        setBackgroundFailed(false);
         setQ((s) => appendPage(s, r.rows));
         // The walk may be ending: refresh what has arrived since, so the end
         // screen can always say (US-37).
         scheduleCountRefresh();
-      } else {
+      } else if (qRef.current.queue.length === 0) {
+        // The batch has run out: say so, as today.
         setFetchFailed(true);
+      } else {
+        // Photos are still held: stay silent, and try again when they run out.
+        setBackgroundFailed(true);
       }
       fetchingRef.current = false;
     })();
-  }, [loading, cursor, horizon, eventId, supabase, scheduleCountRefresh]);
+  }, [wanted, cursor, horizon, eventId, supabase, scheduleCountRefresh]);
 
   function publicUrlFor(path: string): string {
     return supabase.storage.from("photos").getPublicUrl(path).data.publicUrl;
   }
+
+  // Fetch the next photo's image ahead (Feature 015 §2). An image object that
+  // is never put in the page, so the load record above cannot see it: the
+  // decision rule's 400 ms starts when the photo's own <img> appears (§4).
+  const preloadRef = useRef<HTMLImageElement | null>(null);
+  const nextPhoto = preloadTarget(q, photoLoad.load);
+  const nextPath = nextPhoto?.storage_path;
+  useEffect(() => {
+    if (!nextPath) return;
+    const img = new Image();
+    img.decoding = "async";
+    img.src = supabase.storage.from("photos").getPublicUrl(nextPath).data.publicUrl;
+    img.decode().catch(() => {});
+    preloadRef.current = img; // kept so it is not collected mid-fetch
+  }, [nextPath, supabase]);
 
   const decide = useCallback(
     async (kind: "approve" | "reject") => {
