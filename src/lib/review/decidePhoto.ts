@@ -140,7 +140,7 @@ export function describeBulk(
 }
 
 /**
- * Remove from slideshow or Reject for every photo of this event that the
+ * Take off TV or Reject for every photo of this event that the
  * Library's filters select, in one filtered update (Feature 013 design §4d).
  * Never approves, restores or adds (P1).
  */

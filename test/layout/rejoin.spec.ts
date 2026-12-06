@@ -36,7 +36,7 @@ const mark = (page: Page) => page.evaluate(() => ((window as unknown as { __kept
 const kept = (page: Page) => page.evaluate(() => (window as unknown as { __kept?: boolean }).__kept === true);
 
 async function takeOff(page: Page, n: number) {
-  await card(tv(page), n).getByRole("button", { name: "Remove from slideshow" }).click();
+  await card(tv(page), n).getByRole("button", { name: "Take off TV" }).click();
   await expect.poll(() => guestNumbers(tv(page))).toEqual(without(n));
   await page.waitForTimeout(500); // the settle interval after a card leaves
 }
@@ -45,7 +45,7 @@ test("remove a held slideshow photo, then add it back from the Library: it reapp
   await openManage(page, net, "bigqueue");
   await mark(page);
   await takeOff(page, 1002);
-  await card(lib(page), 1002).getByRole("button", { name: "Add back to slideshow" }).click();
+  await card(lib(page), 1002).getByRole("button", { name: "Put back on TV" }).click();
   await expect.poll(() => guestNumbers(tv(page))).toEqual(SIX);
   await expect(page.getByText("In the slideshow · 6")).toBeVisible();
   expect(await kept(page)).toBe(true);
@@ -68,30 +68,30 @@ test("a card inserted by an add-back ignores clicks for the settle interval, and
   await takeOff(page, 1002);
   const before = await card(tv(page), 1000).boundingBox();
   const patches = net.patches().length;
-  await card(lib(page), 1002).getByRole("button", { name: "Add back to slideshow" }).click();
+  await card(lib(page), 1002).getByRole("button", { name: "Put back on TV" }).click();
   await expect.poll(() => net.patches().length).toBe(patches + 1);
   await expect.poll(() => guestNumbers(tv(page))).toEqual(SIX);
   // The landing is a layout change under the finger: a click now does nothing.
-  await card(tv(page), 1003).getByRole("button", { name: "Remove from slideshow" }).click();
+  await card(tv(page), 1003).getByRole("button", { name: "Take off TV" }).click();
   await page.waitForTimeout(100);
   expect(net.patches()).toHaveLength(patches + 1);
   expect(await card(tv(page), 1000).boundingBox()).toEqual(before); // cards before it stay put
   await page.waitForTimeout(500);
-  await card(tv(page), 1003).getByRole("button", { name: "Remove from slideshow" }).click();
+  await card(tv(page), 1003).getByRole("button", { name: "Take off TV" }).click();
   await expect.poll(() => net.patches().length).toBe(patches + 2);
 });
 
 test("a restore beyond the held range changes only the count, and Load more reaches it", async ({ page, net }) => {
   await openManage(page, net, "bigqueue");
   await takeOff(page, 1005); // the last card: the section now ends at 1004
-  await card(lib(page), 1005).getByRole("button", { name: "Add back to slideshow" }).click();
+  await card(lib(page), 1005).getByRole("button", { name: "Put back on TV" }).click();
   await expect(tv(page).getByText("Showing 1–5 of 6 in slideshow")).toBeVisible();
   expect(await guestNumbers(tv(page))).toEqual(without(1005));
   await tv(page).getByRole("button", { name: "Load 16 more" }).click();
   await expect.poll(() => guestNumbers(tv(page))).toEqual(SIX);
 });
 
-// The Library's "Off the TV" view (the filter "In slideshow: No"), in reverse.
+// The Library's "Off the TV" view (the filter "On the TV: No"), in reverse.
 const { approved } = curationPhotos();
 const onTv = approved.filter((p) => p.in_slideshow);
 const newestFirst = (a: { created_at: string; id: string }, b: { created_at: string; id: string }) =>

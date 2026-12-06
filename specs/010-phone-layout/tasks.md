@@ -695,7 +695,7 @@ design §8). If T0.1 overturns one, change the spec before the code.
       4. The Save-width assertion is dropped from the desktop-shift row;
          the height and the Needs review y remain.
 
-- [ ] T5.7 **One label for taking a photo off the TV** (organizer
+- [x] T5.7 **One label for taking a photo off the TV** (organizer
       decision 2026-12-06, from the live check, step A5).
       - The laptop says "Remove from slideshow" and the phone "Take off
         TV". Use **"Take off TV"** everywhere, and **"Put back on TV"**
@@ -709,6 +709,33 @@ design §8). If T0.1 overturns one, change the spec before the code.
       - **Build after the organizer finishes checklist section C,** whose
         steps still use the old labels. Then update the checklist's
         wording.
+
+      **Done 2026-12-06** (seen in Playwright's Chromium on the layout
+      fixtures; not on the live site). Renamed, in `PhotoManager.tsx`:
+      the Slideshow card's and the Library card's button, the Library's
+      page bulk action and its all-matching action ("Take off TV"); the
+      Library card's "Add back to slideshow" and the page bulk "Add to
+      slideshow" ("Put back on TV"); the filter's three options ("On the
+      TV: Any / Yes / No"); and the two sentences in `deletePhotos.ts`
+      that name the button. The result notices already read "Took N
+      photos off the TV", so they did not change. Reject is untouched.
+      Rows: names only, in `select.spec.ts`, `approver-views.spec.ts`
+      and (added the same day) `rejoin.spec.ts`; no assertion changed.
+      **Seen red** with the names changed and the code not: 17 failed
+      on desktop-1280 (the all-matching and settle rows, the toolbar's
+      text row, the co-approver's Library row, and the four `rejoin`
+      rows). Green after: those files and `manage.spec.ts`, 92 passed. A
+      new row in `manage.spec.ts` ("'Take off TV' everywhere") reads the
+      filter's options and finds no old name on the page; it failed on
+      the old `PhotoManager.tsx` (the options) and passes now.
+      **Not done here, for the planner or coordinator:** (1) the
+      checklist's own wording (it is not in the repository); (2) the
+      confirmation's filter description in `library.ts` still says "In
+      the slideshow" / "Not in the slideshow", and the desktop section
+      heading and its "in slideshow" count line are unchanged: the task
+      names neither; (3) "Add to slideshow", the page bulk action, was
+      renamed to "Put back on TV" as the counterpart of the listed
+      "Add back"; the task does not name it.
 
 ## Handed on, not done here
 

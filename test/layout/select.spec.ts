@@ -276,7 +276,7 @@ test.describe("US-61 (P6): a card that slides ignores clicks for 400 ms", () => 
     await expect(nr(page).locator(".pick.on")).toHaveCount(1);
   });
 
-  test("the slideshow section: Remove from slideshow, same rule", async ({ page, net }) => {
+  test("the slideshow section: Take off TV, same rule", async ({ page, net }) => {
     net.realtime.answer();
     await openManage(page, net, "curation");
     await expect.poll(() => joinedPhotos(net)).toBe(1);
@@ -286,11 +286,11 @@ test.describe("US-61 (P6): a card that slides ignores clicks for 400 ms", () => 
     net.realtime.pushChange("UPDATE", { ...row });
     await expect(tv(page).getByAltText(first.uploader_name!, { exact: true })).toHaveCount(0);
     await page.waitForTimeout(100);
-    await tv(page).getByRole("button", { name: "Remove from slideshow" }).first().click();
+    await tv(page).getByRole("button", { name: "Take off TV" }).first().click();
     await page.waitForTimeout(150);
     expect(net.patches()).toHaveLength(0);
     await page.waitForTimeout(300);
-    await tv(page).getByRole("button", { name: "Remove from slideshow" }).first().click();
+    await tv(page).getByRole("button", { name: "Take off TV" }).first().click();
     await expect.poll(() => net.patches().length).toBe(1);
   });
 
@@ -453,24 +453,24 @@ test.describe("US-63: all matching", () => {
     await pickAllMatching(page);
     await expect(allSelected(page, 280)).toBeVisible();
     const t = toolbar(lib(page));
-    await expect(t.getByRole("button")).toHaveText(["Select all shown", "Remove from slideshow", "Reject", "Clear"]);
+    await expect(t.getByRole("button")).toHaveText(["Select all shown", "Take off TV", "Reject", "Clear"]);
     await expect(t.getByText("To put photos on the TV, select them on the page.")).toBeVisible();
-    for (const name of ["Approve", "Add to slideshow", "Restore", "Delete"]) {
+    for (const name of ["Approve", "Put back on TV", "Restore", "Delete"]) {
       await expect(t.getByRole("button", { name: new RegExp(name) })).toHaveCount(0);
     }
   });
 
-  test("the status 'Rejected' hides both; 'In slideshow: No' hides Remove", async ({ page, net }) => {
+  test("the status 'Rejected' hides both; 'On the TV: No' hides Remove", async ({ page, net }) => {
     await openManage(page, net, "curation");
     await pickAllMatching(page, { status: "rejected", count: 60 });
     await expect(allSelected(page, 60)).toBeVisible();
-    await expect(toolbar(lib(page)).getByRole("button", { name: /^(Remove from slideshow|Reject)$/ })).toHaveCount(0);
+    await expect(toolbar(lib(page)).getByRole("button", { name: /^(Take off TV|Reject)$/ })).toHaveCount(0);
     await page.reload();
     await pickAllMatching(page, { slideshow: "no", count: 133 });
     // 73 approved and off the TV, and the 60 rejected.
     await expect(allSelected(page, 133)).toBeVisible();
     await expect(toolbar(lib(page)).getByRole("button", { name: "Reject" })).toBeVisible();
-    await expect(toolbar(lib(page)).getByRole("button", { name: "Remove from slideshow" })).toHaveCount(0);
+    await expect(toolbar(lib(page)).getByRole("button", { name: "Take off TV" })).toHaveCount(0);
   });
 
   test("cancel on the confirmation sends nothing", async ({ page, net }) => {
@@ -481,7 +481,7 @@ test.describe("US-63: all matching", () => {
       messages.push(d.message());
       void d.dismiss();
     });
-    await toolbar(lib(page)).getByRole("button", { name: "Remove from slideshow" }).click();
+    await toolbar(lib(page)).getByRole("button", { name: "Take off TV" }).click();
     await expect.poll(() => messages.length).toBe(1);
     expect(messages[0]).toMatch(/^Take 147 photos off the TV\? \(In the slideshow\.\) /);
     await page.waitForTimeout(300);
@@ -493,7 +493,7 @@ test.describe("US-63: all matching", () => {
     await openManage(page, net, "curation");
     await pickAllMatching(page, { slideshow: "yes", count: 147 });
     page.once("dialog", (d) => void d.accept());
-    await toolbar(lib(page)).getByRole("button", { name: "Remove from slideshow" }).click();
+    await toolbar(lib(page)).getByRole("button", { name: "Take off TV" }).click();
     await expect.poll(() => net.patches().length).toBe(1);
     await page.waitForTimeout(300);
     expect(net.patches()).toHaveLength(1);
@@ -555,7 +555,7 @@ test.describe("US-63: all matching", () => {
       messages.push(d.message());
       void d.dismiss();
     });
-    await toolbar(lib(page)).getByRole("button", { name: "Remove from slideshow" }).click();
+    await toolbar(lib(page)).getByRole("button", { name: "Take off TV" }).click();
     await expect.poll(() => messages.length).toBe(1);
     expect(messages[0]).toMatch(/^Take 147 photos off the TV\? /);
     expect(messages[0]).toContain("(133 of the 280 matching already are.)");
@@ -566,7 +566,7 @@ test.describe("US-63: all matching", () => {
     await openManage(page, net, "curation");
     await pickAllMatching(page, { slideshow: "yes", count: 147 });
     page.once("dialog", (d) => void d.accept());
-    await toolbar(lib(page)).getByRole("button", { name: "Remove from slideshow" }).click();
+    await toolbar(lib(page)).getByRole("button", { name: "Take off TV" }).click();
     await expect(page.getByRole("alert").getByText("Took 147 photos off the TV.", { exact: true })).toBeVisible();
   });
 
@@ -578,7 +578,7 @@ test.describe("US-63: all matching", () => {
       for (const p of net.scenario.db.filter((x) => x.in_slideshow).slice(0, 7)) p.in_slideshow = false;
       void d.accept();
     });
-    await toolbar(lib(page)).getByRole("button", { name: "Remove from slideshow" }).click();
+    await toolbar(lib(page)).getByRole("button", { name: "Take off TV" }).click();
     await expect(page.getByRole("alert").getByText("Took 140 photos off the TV; 7 had already changed.", { exact: true })).toBeVisible();
   });
 
@@ -589,7 +589,7 @@ test.describe("US-63: all matching", () => {
       net.scenario.db.push(...[1, 2, 3].map((n) => fixturePhoto(5000 + n, { status: "approved", in_slideshow: true })));
       void d.accept();
     });
-    await toolbar(lib(page)).getByRole("button", { name: "Remove from slideshow" }).click();
+    await toolbar(lib(page)).getByRole("button", { name: "Take off TV" }).click();
     await expect(page.getByRole("alert").getByText("Took 150 photos off the TV; 3 more had matched by then.", { exact: true })).toBeVisible();
   });
 
@@ -598,13 +598,13 @@ test.describe("US-63: all matching", () => {
     await pickAllMatching(page, { slideshow: "yes", count: 147 });
     net.failPhotoWrites();
     page.once("dialog", (d) => void d.accept());
-    await toolbar(lib(page)).getByRole("button", { name: "Remove from slideshow" }).click();
+    await toolbar(lib(page)).getByRole("button", { name: "Take off TV" }).click();
     await expect(page.getByRole("alert").getByText(/Couldn.t save those changes/)).toBeVisible();
     await expect(allSelected(page, 147)).toBeVisible();
     expect(net.scenario.db.filter((x) => x.in_slideshow)).toHaveLength(147);
     net.failPhotoWrites(false);
     page.once("dialog", (d) => void d.accept());
-    await toolbar(lib(page)).getByRole("button", { name: "Remove from slideshow" }).click();
+    await toolbar(lib(page)).getByRole("button", { name: "Take off TV" }).click();
     await expect(page.getByRole("alert").getByText("Took 147 photos off the TV.", { exact: true })).toBeVisible();
   });
 
@@ -615,7 +615,7 @@ test.describe("US-63: all matching", () => {
     const tvReads = slideshowListReads(net).length;
     const headReads = heads(net).length;
     page.once("dialog", (d) => void d.accept());
-    await toolbar(lib(page)).getByRole("button", { name: "Remove from slideshow" }).click();
+    await toolbar(lib(page)).getByRole("button", { name: "Take off TV" }).click();
     await expect.poll(() => net.patches().length).toBe(1);
     await expect(page.getByText("In the slideshow · 0", { exact: true })).toBeVisible();
     await expect.poll(() => libraryListReads(net).length - libReads).toBe(1);
@@ -636,11 +636,11 @@ test.describe("US-63: all matching", () => {
     await pickAllMatching(page);
     const release = net.holdListReads();
     page.once("dialog", (d) => void d.accept());
-    await toolbar(lib(page)).getByRole("button", { name: "Remove from slideshow" }).click();
+    await toolbar(lib(page)).getByRole("button", { name: "Take off TV" }).click();
     await expect.poll(() => net.patches().length).toBe(1);
     release();
-    // Old cards say "Remove from slideshow"; "Add back" is the reloaded page's.
-    const add = lib(page).getByRole("button", { name: "Add back to slideshow" }).first();
+    // Old cards say "Take off TV"; "Add back" is the reloaded page's.
+    const add = lib(page).getByRole("button", { name: "Put back on TV" }).first();
     await expect(add).toBeVisible();
     await page.waitForTimeout(100);
     await add.click();
@@ -721,7 +721,7 @@ test.describe("US-63: all matching", () => {
     await openManage(page, net, "curation");
     await pickAllMatching(page);
     page.once("dialog", (d) => void d.accept());
-    await toolbar(lib(page)).getByRole("button", { name: "Remove from slideshow" }).click();
+    await toolbar(lib(page)).getByRole("button", { name: "Take off TV" }).click();
     await expect.poll(() => net.patches().length).toBe(1);
     const q = new URLSearchParams(net.patches()[0].query);
     expect(q.getAll("in_slideshow")).toEqual(["eq.true"]);

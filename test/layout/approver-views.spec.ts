@@ -89,7 +89,7 @@ test.describe("event page, co-approver (T5.3)", () => {
     await page.getByRole("button", { name: "Select photo" }).first().click();
     await expect(page.getByText("1 selected")).toBeVisible();
     // Decisions stay: the bulk bar still offers them.
-    await expect(page.getByRole("button", { name: "Remove from slideshow" }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Take off TV" }).first()).toBeVisible();
     await expect(del).toHaveCount(0);
     // And for the owner both exist.
     await openManage(page, net, "role=owner");

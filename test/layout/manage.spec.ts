@@ -566,3 +566,16 @@ test.describe("event page: Settings' Save shows whether there is anything to sav
     await expect(page.locator(`[id="${id}"]`)).toHaveText("Unsaved changes");
   });
 });
+
+// Feature 010 T5.7: one label for taking a photo off the TV, on every desktop control.
+test.describe("event page: 'Take off TV' everywhere (T5.7)", () => {
+  test("the Library's TV filter, and no card or bulk button, has the new words and none of the old", async ({ page, net }) => {
+    test.skip(isPhoneProject(test.info().project.name));
+    await openManage(page, net, "busy");
+    const filter = page.locator("select").filter({ has: page.locator('option[value="yes"]') });
+    await expect(filter.locator("option")).toHaveText(["On the TV: Any", "On the TV: Yes", "On the TV: No"]);
+    await expect(page.getByRole("button", { name: "Take off TV" }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Put back on TV" }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /Remove from slideshow|Add back to slideshow|Add to slideshow/ })).toHaveCount(0);
+  });
+});

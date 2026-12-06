@@ -966,7 +966,7 @@ export function PhotoManager({
     }
   }, [eventId, supabase]);
 
-  // Remove from slideshow or Reject for every photo the Library's filters select
+  // Take off TV or Reject for every photo the Library's filters select
   // (Feature 013 §4). Confirmed first, naming the count and the filters; one
   // filtered write carrying its expected status; the server's count reported.
   async function bulkAllMatching(action: "removeFromSlideshow" | "reject") {
@@ -1367,7 +1367,7 @@ export function PhotoManager({
                     setSlideshowSelected((cur) => selectionAfterBulk(cur, result));
                   }}
                 >
-                  Remove from slideshow
+                  Take off TV
                 </button>
               </SelectionRow>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
@@ -1414,7 +1414,7 @@ export function PhotoManager({
                         }}
                         className="btn btn-primary btn-sm w-full"
                       >
-                        Remove from slideshow
+                        Take off TV
                       </button>
                     </div>
                   </div>
@@ -1496,9 +1496,9 @@ export function PhotoManager({
                 changeFilters({ slideshow: e.target.value as LibraryFilters["slideshow"] })
               }
             >
-              <option value="any">In slideshow: Any</option>
-              <option value="yes">In slideshow: Yes</option>
-              <option value="no">In slideshow: No</option>
+              <option value="any">On the TV: Any</option>
+              <option value="yes">On the TV: Yes</option>
+              <option value="no">On the TV: No</option>
             </select>
             <select
               className="select-chip appearance-none"
@@ -1602,7 +1602,7 @@ export function PhotoManager({
                             .map((a: MatchingAction) =>
                               a === "removeFromSlideshow"
                                 ? {
-                                    label: "Remove from slideshow",
+                                    label: "Take off TV",
                                     tone: "primary" as const,
                                     onClick: () => void bulkAllMatching("removeFromSlideshow"),
                                   }
@@ -1623,7 +1623,7 @@ export function PhotoManager({
                       setLibrarySelected((cur) => selectionAfterBulk(cur, result));
                     }}
                   >
-                    Remove from slideshow
+                    Take off TV
                   </button>
                   <button
                     className="btn btn-sm shrink-0 border border-white/35 bg-transparent text-white"
@@ -1632,7 +1632,7 @@ export function PhotoManager({
                       setLibrarySelected((cur) => selectionAfterBulk(cur, result));
                     }}
                   >
-                    Add to slideshow
+                    Put back on TV
                   </button>
                   {canDelete && (
                     <button
@@ -1706,7 +1706,7 @@ export function PhotoManager({
                             }}
                             className={`btn btn-sm w-full ${photo.in_slideshow ? "btn-primary" : "btn-outline"}`}
                           >
-                            {photo.in_slideshow ? "Remove from slideshow" : "Add back to slideshow"}
+                            {photo.in_slideshow ? "Take off TV" : "Put back on TV"}
                           </button>
                           <div className="flex gap-2">
                             <button

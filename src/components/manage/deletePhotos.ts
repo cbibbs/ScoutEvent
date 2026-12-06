@@ -58,7 +58,7 @@ export type SweepSummary = {
 export const REASON_REFUSED =
   "Storage refused to delete this photo's file, so the photo was left exactly as it was. " +
   "Nothing was lost or changed. This is a setup problem that only the site maintainer " +
-  "can fix, so please tell them. In the meantime, Reject or Remove from slideshow will " +
+  "can fix, so please tell them. In the meantime, Reject or Take off TV will " +
   "still take the photo off the screen.";
 // Diagnostic detail for whoever maintains the deployment. Shown in the console,
 // not to the organizer, who can do nothing with a migration filename.
@@ -89,7 +89,7 @@ export const REASON_ORIGINAL_NOT_CHECKED =
 export const REASON_ORIGINAL_REFUSED =
   "Storage refused to delete this photo's full-size original, so the photo was kept. " +
   "This is a setup problem that only the site maintainer can fix, so please tell " +
-  "them. In the meantime, Reject or Remove from slideshow will still take the photo " +
+  "them. In the meantime, Reject or Take off TV will still take the photo " +
   "off the screen.";
 export const REASON_ORIGINAL_UNCONFIRMED =
   "Storage did not confirm this photo's full-size original was deleted, so the photo " +
