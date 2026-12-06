@@ -737,6 +737,10 @@ design §8). If T0.1 overturns one, change the spec before the code.
       renamed to "Put back on TV" as the counterpart of the listed
       "Add back"; the task does not name it.
 
+      **Live 2026-12-06 as `e499c73`** (with Feature 011 T4.5-T4.7). The
+      remaining strings, the heading, counts and confirmation words, were
+      changed under Feature 011 T4.6. The checklist's wording is updated
+      in its Re-checks section.
 ## Handed on, not done here
 
 - **C25** (design §9): phone paging of Needs review if P9 is overturned;

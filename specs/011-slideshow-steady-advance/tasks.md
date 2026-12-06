@@ -707,6 +707,36 @@ changes before T1.1.
       quiet machine: lint and build clean (no `/fixtures` route);
       `npm test` 663; `test:db` 116; `test:layout` all five projects
       1088 passed, 552 skipped, 0 failed.
+      **Cold review round 2 (`80b18da..e499c73`): Go.** R1/R2 (put back
+      top-left, or older over realtime) are fixed. S1 (the interval race)
+      passes. R4/R5 come back unticked. Mutations G, F, J and K go red.
+      The two narrowed rows still prove the card left Needs review.
+      Counts: `npm test` 663; `test:db` 116; `test:layout` 1088 passed,
+      552 skipped, 0 failed. **Live 2026-12-06 as `e499c73`**, with T4.5,
+      T4.6 and Feature 010 T5.7. `main` was fast-forwarded from
+      `7a2452c`, and the deployment reached `success`. No migration.
+- [ ] T4.8 **Residuals from round 2** (none blocks; carry them in the next
+      push that touches these files).
+      1. **The Show row's 400 ms check can't fail**
+         (`rejoin.spec.ts` ~193-196). It reads `net.patches()` in the same
+         tick as the click. Wait about 300 ms first, as the older rows
+         do. It must go red with the Library gate removed (mutation H).
+      2. **A fresh arrival offers a Load more that can't reach it.** In
+         a newest-first Library holding every older photo, "Showing 1–6
+         of 7" with **Load 48 more** fetches nothing; only Show reaches
+         the photo. While `fresh` is non-empty, count fresh rows out of
+         the bar's "of N", and hide Load more when nothing lies past the
+         last card. Row.
+      3. **A deleted fresh arrival may leave a stale "N new" line in
+         production**, since filtered subscriptions probably receive no
+         deletions (`PROJECT.md` Realtime). Show clears it. Accepted;
+         recorded.
+      4. **Show keeps hidden ticks** of cards pushed off the first page.
+         Clear the raw selection of cards that Show's reload no longer
+         holds, as T4.7 item 3 does for leaving cards.
+      5. Doc drift: Feature 004 §3 now has a corrected box. The note on
+         selection boxes is in Feature 012 §2d, just before §2e.
+
 ## Handed on, not done here
 
 - **Feature 008 K5** (bounded refresh) inherits design §5c: a

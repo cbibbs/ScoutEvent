@@ -297,6 +297,23 @@ this feature removes. Revised behavior:
 > starts the settle interval of Feature 013 §5 like a card leaving does:
 > every card in that grid ignores clicks for 400 ms.
 
+> **Corrected by Feature 011 (T4.7), 2026-12-06; live as `e499c73`.** The
+> T4.5 rule above was wrong at its lower end. A section's held cards are
+> always the **start** of its set, so a row sorting **before the first**
+> card was never fetched by Load more and stayed lost. This was the
+> organizer's own top-left case.
+> - **The rule now:** a joining row that sorts **at or before the last
+>   held card** is inserted in place, including before the first.
+> - **Exception:** in a **newest-first** view, a row sorting before the
+>   first held card is a fresh arrival. It is not inserted, so that
+>   co-approvers' decisions don't shift the grid. A fixed-height "N new ·
+>   Show" line counts it, and Show reloads the first page.
+> - Rows after the last held card change only the count, and Load more
+>   reaches them.
+> - An emptied section loads its first page by itself (Feature 011
+>   T4.6).
+> - A card that leaves a section also leaves the selection.
+
 ## 4. "Review one at a time"
 
 A focused view at its own route, `/dashboard/[slug]/review`, entered

@@ -676,7 +676,7 @@ provider's documentation:
   same result, so the echo can't double it, and the server count
   corrects it within the debounce.
 - ~~Never silently insert a new row into an already-loaded, paginated
-  page.~~ **Amended 2026-12-06 (Feature 011 T4.7; Feature 004 §3):** a
+  page.~~ **Amended 2026-12-06 (Feature 011 T4.7; Feature 004 §3's corrected box; live as `e499c73`):** a
   section's held cards are always the **start** of its sorted set. So a
   row that joins and sorts **at or before the last held card** is
   inserted in place, or it could never be reached: Load more only reads
