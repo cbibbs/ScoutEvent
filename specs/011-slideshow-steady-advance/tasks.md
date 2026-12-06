@@ -329,6 +329,25 @@ changes before T1.1.
       - **This box stays open until A6 passes.** If A6 shows it waiting
         for its turn, or for the refresh, that is a spec matter (realtime
         not reaching the signed-in TV), not a quiet fix.
+      **A6, 2026-12-06: FAIL.** At 30 s a photo, a photo taken off the TV
+      "stayed up for the full 30 seconds". So the signed-in TV is not
+      acting on the realtime removal: it waits for its turn, or for the
+      30 s refresh. **This goes back to the spec, per the rule above.**
+      Investigation so far (planner role):
+      - Since 2026-09, both `photos` and `events` are in
+        `supabase_realtime` (`20260913000000_init.sql`,
+        `20260921000000_upload_abuse_protection.sql`).
+      - `Slideshow.tsx` uses the cookie-backed browser client, so the
+        "Open TV view" tab is signed in.
+      - The removal's new row is visible to the owner only through
+        `can_moderate_event`. That function is fully qualified, and
+        granted to `authenticated` and `anon`.
+      - A late sign-in would self-heal: the Realtime server re-subscribes
+        postgres changes with the new claims on `access_token`
+        (`realtime_channel.ex`, read 2026-12-06).
+      - **Next: a read-only live check** of `realtime.subscription` while
+        the TV tab is open. Does the TV's subscription exist, under which
+        role, and does it carry the owner's `sub`? Then decide.
 - [ ] T4.4 **Hand to the dry run** (Feature 008 §12c, D6): ask the
       coordinator to have the TV opened from the owner's signed-in
       browser (P2), and to note any jump when photos are approved and
@@ -371,6 +390,30 @@ changes before T1.1.
       the property test is extended to the new state.
       **Verify:** `npm test` green, the new cases seen failing first.
       Adds about a day (design §11).
+
+- [ ] T4.5 **Two gaps from the organizer's A6 note (2026-12-06; planner
+      role).** Decided; build with the A6 fix.
+      1. **The interval is live.** "When I changed the time to 30 seconds,
+         I had to reload the TV display." `intervalSeconds` is a prop read
+         once. Hold it in state, and set it from the `events` realtime
+         UPDATE and from each refresh's event read. The advance effect
+         already depends on it. Row: change the event's interval in the
+         fake, push the update, and the next advance uses it.
+      2. **The owner's own restore appears on the manage page.** "I added
+         a previously rejected photo to the slide show and it didn't show
+         on the admin screen until I reloaded."
+         - `reconcileSection` never inserts (Feature 004 §3), because an
+           insertion can misrepresent a page's bounds. But a photo whose
+           sort key lies **within** the held range doesn't misrepresent
+           them.
+         - Amend Feature 004 §3: a photo that joins a section, live or
+           by the person's own action, is inserted when it sorts within
+           the held cards. Otherwise only the count changes, and Load more
+           reaches it.
+         - Rows: a restore that sorts within the held range appears in
+           place, and one beyond it changes only the count. Nothing
+           already shown moves under a finger: insert with the 400 ms
+           landing rule for that card.
 
 ## Handed on, not done here
 
