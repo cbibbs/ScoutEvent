@@ -561,7 +561,7 @@ changes before T1.1.
         disabled it fails (the click went through).
       - The wording rows were red before the code, green after.
 
-- [ ] T4.7 **Cold review of T4.5, T4.6 and Feature 010 T5.7 (2026-12-06):
+- [x] T4.7 **Cold review of T4.5, T4.6 and Feature 010 T5.7 (2026-12-06):
       No-go, the spec's error.** Decided (planner role); fix before
       merging.
       1. **Blocking: a photo that sorts before the first held card was
@@ -689,7 +689,7 @@ changes before T1.1.
       page in the Slideshow section. The fix is to scope those locators
       to the Needs review section (the claim being tested: the card left
       Needs review). That edit to an existing assertion is not among
-      the signed-off ones, so it was not made.
+      the signed-off ones, so it was not made. (Made after the organizer's approval below.)
 
       **Approved by the organizer 2026-12-06: two existing rows are
       narrowed.** `test/layout/concurrency.spec.ts:37` and
@@ -701,6 +701,12 @@ changes before T1.1.
       section, and nothing else in either row changes. (The implementer's
       first attempt at this edit was refused by the permission system; the
       organizer approved it in conversation.)
+
+      **Closed 2026-12-06.** The two locators are scoped to the Needs
+      review section, nothing else in either row changed. Full run on a
+      quiet machine: lint and build clean (no `/fixtures` route);
+      `npm test` 663; `test:db` 116; `test:layout` all five projects
+      1088 passed, 552 skipped, 0 failed.
 ## Handed on, not done here
 
 - **Feature 008 K5** (bounded refresh) inherits design §5c: a

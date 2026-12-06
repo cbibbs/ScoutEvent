@@ -22,7 +22,7 @@ test.describe("realtime fake: Postgres Changes (T1.1)", () => {
     const held = manageScenario("busy").needsReview.items[0];
     net.realtime.pushChange("UPDATE", { ...held, status: "approved", in_slideshow: true });
     await expect(approve).toHaveCount(7);
-    await expect(page.getByAltText(held.uploader_name!, { exact: true })).toHaveCount(0);
+    await expect(page.locator("section").filter({ hasText: /^Needs review · / }).getByAltText(held.uploader_name!, { exact: true })).toHaveCount(0);
   });
 
   test("a change for another event does not reach the page", async ({ page, net }) => {

@@ -53,7 +53,7 @@ test.describe("bulk decisions refused in part (F009 T1.3)", () => {
     expect(patch.body).toMatchObject({ status: "approved", in_slideshow: true });
     // All three leave the grid: two were approved, the third is shown as what it now is.
     await expect(approve).toHaveCount(5);
-    for (const n of [0, 1, 2]) await expect(page.getByAltText(`Guest ${n}`, { exact: true })).toHaveCount(0);
+    for (const n of [0, 1, 2]) await expect(page.locator("section").filter({ hasText: /^Needs review · / }).getByAltText(`Guest ${n}`, { exact: true })).toHaveCount(0);
     await expect(page.getByText(/\d+ selected/)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Approve selected" })).toHaveCount(0);
   });
