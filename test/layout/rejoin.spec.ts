@@ -20,7 +20,7 @@ test.beforeEach(() => test.skip(isPhoneProject(test.info().project.name)));
 
 const PHOTOS_CHANNEL = `manage-photos-${FIXTURE_EVENT_ID}`;
 const section = (page: Page, re: RegExp) => page.locator("section").filter({ hasText: re });
-const tv = (page: Page) => section(page, /^In the slideshow · /);
+const tv = (page: Page) => section(page, /^On the TV · /);
 const lib = (page: Page) => section(page, /^Library · /);
 const joinedPhotos = (net: Net) => net.realtime.joins.filter((j) => j.topic === PHOTOS_CHANNEL && !j.refused).length;
 const guestNumbers = (sec: Locator) =>
@@ -47,7 +47,7 @@ test("remove a held slideshow photo, then add it back from the Library: it reapp
   await takeOff(page, 1002);
   await card(lib(page), 1002).getByRole("button", { name: "Put back on TV" }).click();
   await expect.poll(() => guestNumbers(tv(page))).toEqual(SIX);
-  await expect(page.getByText("In the slideshow · 6")).toBeVisible();
+  await expect(page.getByText("On the TV · 6").filter({ visible: true })).toBeVisible();
   expect(await kept(page)).toBe(true);
 });
 
@@ -60,7 +60,7 @@ test("the add-back arriving over realtime (another device) reappears in place to
   row.in_slideshow = true;
   net.realtime.pushChange("UPDATE", { ...row });
   await expect.poll(() => guestNumbers(tv(page))).toEqual(SIX);
-  await expect(page.getByText("In the slideshow · 6")).toBeVisible();
+  await expect(page.getByText("On the TV · 6").filter({ visible: true })).toBeVisible();
 });
 
 test("a card inserted by an add-back ignores clicks for the settle interval, and no card shown before it moves", async ({ page, net }) => {
@@ -85,7 +85,7 @@ test("a restore beyond the held range changes only the count, and Load more reac
   await openManage(page, net, "bigqueue");
   await takeOff(page, 1005); // the last card: the section now ends at 1004
   await card(lib(page), 1005).getByRole("button", { name: "Put back on TV" }).click();
-  await expect(tv(page).getByText("Showing 1–5 of 6 in slideshow")).toBeVisible();
+  await expect(tv(page).getByText("Showing 1–5 of 6 on the TV")).toBeVisible();
   expect(await guestNumbers(tv(page))).toEqual(without(1005));
   await tv(page).getByRole("button", { name: "Load 16 more" }).click();
   await expect.poll(() => guestNumbers(tv(page))).toEqual(SIX);

@@ -146,6 +146,8 @@ function useLeftAt(items: Photo[], epoch: number) {
       before &&
       (before.epoch !== epoch ||
         before.ids.some((id) => !now.has(id)) ||
+        // A grid that goes from none to some: cards landing in an empty section (T4.6).
+        (before.ids.length === 0 && ids.length > 0) ||
         // Nothing left, so every earlier card is still held: a new one is among them
         // unless the earlier cards are the first of the new list, in the same order.
         before.ids.some((id, i) => ids[i] !== id))
@@ -676,6 +678,115 @@ export function PhotoManager({
       return;
     }
     void loadNeedsReviewPage([]);
+  });
+
+  // Top-up of the Slideshow and Library sections (Feature 011 T4.6): a section that
+  // holds no cards while its count is above 0 loads its first page, by Feature 012's
+  // rule (§2a) and its guard. An emptied section holds no range, so nothing can be
+  // inserted into it, and it renders no "Load more": without this a photo joining it
+  // would be invisible until a reload. A failed or empty load is recorded with the
+  // count generation, and not repeated within it. The landed cards ignore clicks for
+  // DECISION_DWELL_MS (`useLeftAt` takes a grid going from none to some as a shift).
+  // The in-flight flags are released in an effect keyed on an epoch, in the commit
+  // that shows the outcome, as the Needs review loader does.
+  const [tvLast, setTvLast] = useState<LoadOutcome>(null);
+  const [libLast, setLibLast] = useState<LoadOutcome>(null);
+  const tvInFlightRef = useRef(false);
+  const libInFlightRef = useRef(false);
+  const [tvTopEpoch, setTvTopEpoch] = useState(0);
+  const [libTopEpoch, setLibTopEpoch] = useState(0);
+  const tvReleasedRef = useRef(0);
+  const libReleasedRef = useRef(0);
+  useEffect(() => {
+    if (tvReleasedRef.current === tvTopEpoch) return;
+    tvReleasedRef.current = tvTopEpoch;
+    tvInFlightRef.current = false;
+  }, [tvTopEpoch]);
+  useEffect(() => {
+    if (libReleasedRef.current === libTopEpoch) return;
+    libReleasedRef.current = libTopEpoch;
+    libInFlightRef.current = false;
+  }, [libTopEpoch]);
+
+  const topUpSlideshow = useCallback(async () => {
+    if (tvInFlightRef.current) return;
+    tvInFlightRef.current = true;
+    const atGen = genRef.current;
+    try {
+      const { data, count, error } = await slideshowPage(supabase, eventId, null, true);
+      if (error || !data) {
+        setTvLast({ outcome: "failed", gen: atGen });
+      } else if (data.length === 0) {
+        setTvLast({ outcome: "empty", gen: atGen });
+        void refreshCounts();
+      } else {
+        setSlideshow((prev) => ({
+          items: mergeLoaded(prev.items, data),
+          count: typeof count === "number" ? count : prev.count,
+        }));
+        setTvLast(null);
+      }
+    } catch {
+      setTvLast({ outcome: "failed", gen: genRef.current });
+    } finally {
+      setTvTopEpoch((n) => n + 1);
+    }
+  }, [eventId, supabase, refreshCounts]);
+
+  const topUpLibrary = useCallback(async () => {
+    if (libInFlightRef.current) return;
+    libInFlightRef.current = true;
+    const atGen = genRef.current;
+    const f = filtersRef.current;
+    try {
+      const { data, count, error } = await libraryPage(supabase, eventId, f, null, true);
+      // Rows read under filters that have since changed belong to a list that is gone.
+      if (filtersRef.current !== f) return;
+      if (error || !data) {
+        setLibLast({ outcome: "failed", gen: atGen });
+      } else if (data.length === 0) {
+        setLibLast({ outcome: "empty", gen: atGen });
+        void refreshCounts();
+      } else {
+        setLibrary((prev) => ({
+          items: mergeLoaded(prev.items, data),
+          count: typeof count === "number" ? count : prev.count,
+        }));
+        setLibLast(null);
+      }
+    } catch {
+      setLibLast({ outcome: "failed", gen: genRef.current });
+    } finally {
+      setLibTopEpoch((n) => n + 1);
+    }
+  }, [eventId, supabase, refreshCounts]);
+
+  // After every render, like Needs review's: the condition mixes state with the
+  // in-flight refs, which must be read here, not in render.
+  useEffect(() => {
+    const common = { desktop, gen, loading: false } as const;
+    if (
+      shouldTopUp({
+        ...common,
+        held: slideshow.items.length,
+        count: slideshow.count,
+        last: tvLast,
+        inFlight: tvInFlightRef.current,
+      })
+    ) {
+      void topUpSlideshow();
+    }
+    if (
+      shouldTopUp({
+        ...common,
+        held: library.items.length,
+        count: library.count,
+        last: libLast,
+        inFlight: libInFlightRef.current,
+      })
+    ) {
+      void topUpLibrary();
+    }
   });
 
   // A card ignores clicks on its buttons and selection box for a short interval
@@ -1237,7 +1348,7 @@ export function PhotoManager({
             <div className="hidden lg:block">
               <div className="section-label text-secondary-dark">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="12" rx="2" /><path d="M8 21 H16" /><path d="M12 17 V21" /></svg>
-                In the slideshow · {slideshow.count}
+                On the TV · {slideshow.count}
               </div>
             </div>
             <div className="lg:hidden">
@@ -1424,7 +1535,7 @@ export function PhotoManager({
               {slideshow.items.length < slideshow.count && (
                 <div className="mt-4 flex items-center justify-between border-t border-border-soft pt-4 text-[13px] text-ink-soft">
                   <span>
-                    Showing 1–{slideshow.items.length} of {slideshow.count} in slideshow
+                    Showing 1–{slideshow.items.length} of {slideshow.count} on the TV
                   </span>
                   <button
                     className="btn btn-outline btn-sm"

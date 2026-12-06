@@ -58,7 +58,7 @@ export function ManageEventView({
           {/* Counts only at lg and up: fixed at page load, they would
               disagree with the live ones in the sections below (P14). */}
           <span className="hidden font-semibold text-secondary-dark lg:inline">
-            {slideshow.count} in slideshow
+            {slideshow.count} on the TV
           </span>
           {needsReview.count > 0 && (
             <span className="hidden font-semibold text-warn lg:inline">

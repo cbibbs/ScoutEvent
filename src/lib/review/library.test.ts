@@ -320,10 +320,10 @@ describe("describeFilters, confirmMatching, describeMatching (§4e)", () => {
 
   it("says the filters in words", () => {
     expect(describeFilters(F({ day: "2026-12-05", slideshow: "yes" }), label)).toBe(
-      "Uploaded <2026-12-05> · In the slideshow",
+      "Uploaded <2026-12-05> · On the TV",
     );
     expect(describeFilters(F({ status: "approved", slideshow: "no", search: " Ann " }), label)).toBe(
-      "Approved · Not in the slideshow · Name contains “Ann”",
+      "Approved · Off the TV · Name contains “Ann”",
     );
     expect(describeFilters(F({ status: "rejected" }), label)).toBe("Rejected");
   });
@@ -337,8 +337,8 @@ describe("describeFilters, confirmMatching, describeMatching (§4e)", () => {
   });
 
   it("confirms Remove with the count, the filters and the consequence", () => {
-    expect(confirmMatching("removeFromSlideshow", 212, "Uploaded Fri 5 Feb · In the slideshow")).toBe(
-      "Take 212 photos off the TV? (Uploaded Fri 5 Feb · In the slideshow.) They stay approved and in the Library. Putting them back is done a page at a time.",
+    expect(confirmMatching("removeFromSlideshow", 212, "Uploaded Fri 5 Feb · On the TV")).toBe(
+      "Take 212 photos off the TV? (Uploaded Fri 5 Feb · On the TV.) They stay approved and in the Library. Putting them back is done a page at a time.",
     );
   });
   it("confirms Reject", () => {

@@ -102,7 +102,7 @@ test.describe("event page: On the TV on a phone (US-46)", () => {
   test("the heading reads 'On the TV · 58'", async ({ page, net }) => {
     phoneOnly();
     await openManage(page, net, "busy");
-    await expect(page.getByText("On the TV · 58")).toBeVisible();
+    await expect(page.getByText("On the TV · 58").filter({ visible: true })).toBeVisible();
   });
 
   test("the first tile is the newest photo on the TV", async ({ page, net }) => {
@@ -242,7 +242,7 @@ test.describe("event page: collapsed panels, upload row, title, banner (phone)",
 
   test("the title shows no counts on a phone, and keeps them at desktop-1280", async ({ page, net }) => {
     await openManage(page, net, "busy");
-    const counts = page.getByText(/^\d+ in slideshow$/);
+    const counts = page.getByText(/^\d+ on the TV$/);
     if (test.info().project.name === "desktop-1280") await expect(counts).toBeVisible();
     else if (isPhoneProject(test.info().project.name)) await expect(counts).toBeHidden();
   });
@@ -331,7 +331,7 @@ test.describe("event page: the right empty message for On the TV (T5.2a item 7)"
   test("a list that loaded empty while the count is above 0 says 'Tap Refresh to see them.'", async ({ page, net }) => {
     phoneOnly();
     await openManage(page, net, "tvempty");
-    await expect(page.getByText("On the TV · 58")).toBeVisible();
+    await expect(page.getByText("On the TV · 58").filter({ visible: true })).toBeVisible();
     await expect(page.getByText("Tap Refresh to see them.")).toBeVisible();
     await expect(page.getByText("Nothing is on the TV yet.")).toBeHidden();
     await expect(page.getByText(/Couldn.t load the list/)).toBeHidden();

@@ -491,7 +491,7 @@ changes before T1.1.
         the same millisecond but different microseconds could be placed
         by id where the server orders by the microsecond.
 
-- [ ] T4.6 **Settled after T4.5's build (planner role, 2026-12-06).**
+- [x] T4.6 **Settled after T4.5's build (planner role, 2026-12-06).**
       Build before the cold review, so that one review covers T4.5,
       Feature 010 T5.7 and this.
       1. **An emptied section loads its first page by itself.** Taking
@@ -525,6 +525,39 @@ changes before T1.1.
            same millisecond may be placed by id where the server orders
            by microsecond. That is harmless, and the next load corrects
            it.
+
+      **Done 2026-12-06** (Playwright's Chromium on the layout fixtures
+      only; not reviewed, not seen on the live site).
+      - **Item 1.** `PhotoManager.tsx`: a top-up effect for each of the
+        two sections, using `shouldTopUp` (desktop, no cards, count above
+        0, no load in flight, no failed or empty outcome at this count
+        generation), its own in-flight ref released in an effect keyed on
+        an epoch, and a first-page read by `slideshowPage` or
+        `libraryPage`. A Library read whose filters changed meanwhile is
+        dropped. `useLeftAt` takes a grid going from none to some as a
+        shift, so landed cards ignore clicks for 400 ms.
+      - **Item 2.** `library.ts` now says "On the TV" / "Off the TV";
+        the heading, the title's count and the section's "Showing 1-N of
+        M on the TV" likewise. Assertions changed in text only
+        (`library.test.ts`, `select.spec.ts`, `rejoin.spec.ts`,
+        `manage.spec.ts`). Some of those rows also gained
+        `.filter({ visible: true })`: the desktop heading now reads the
+        same as the phone's, so the text matches two elements (one
+        hidden) and the strict locator failed; the asserted text and
+        visibility are unchanged.
+      - **Rows**, `topup-sections.spec.ts`, desktop: own take-everything-off
+        then put one back; the same over realtime; landed cards ignore
+        clicks at once and take them after 500 ms; a failed top-up is not
+        repeated within a count generation; the Library emptied by its
+        filter, then a photo joining. **Seen red** on the unchanged
+        sections (after the wording was done, so they failed on behaviour):
+        the section stayed empty (expected [1002] or [1003], received []),
+        the landing row found no card, the failure row saw no list read,
+        the Library row stayed empty. Green after. The landing row's click
+        comes from a mutation observer, because a poll can notice the card
+        hundreds of milliseconds late; with the none-to-some shift
+        disabled it fails (the click went through).
+      - The wording rows were red before the code, green after.
 
 ## Handed on, not done here
 

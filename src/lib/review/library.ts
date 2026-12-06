@@ -149,8 +149,8 @@ export function describeFilters(f: LibraryFilters, dayLabel: (day: string) => st
   if (f.day) parts.push(`Uploaded ${dayLabel(f.day)}`);
   if (f.status === "approved") parts.push("Approved");
   if (f.status === "rejected") parts.push("Rejected");
-  if (f.slideshow === "yes") parts.push("In the slideshow");
-  if (f.slideshow === "no") parts.push("Not in the slideshow");
+  if (f.slideshow === "yes") parts.push("On the TV");
+  if (f.slideshow === "no") parts.push("Off the TV");
   // What is searched: trimmed, without the `*` likeTerm drops.
   const words = searchWords(f.search);
   if (words) parts.push(`Name contains “${words}”`);

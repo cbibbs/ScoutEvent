@@ -28,7 +28,7 @@ const phoneOnly = () => test.skip(!isPhoneProject(test.info().project.name));
 
 const section = (page: Page, re: RegExp) => page.locator("section").filter({ hasText: re });
 const nr = (page: Page) => section(page, /^Needs review · /);
-const tv = (page: Page) => section(page, /^In the slideshow · /);
+const tv = (page: Page) => section(page, /^On the TV · /);
 const lib = (page: Page) => section(page, /^Library · /);
 const grids = { "Needs review": nr, "the slideshow section": tv, "the Library": lib } as const;
 
@@ -483,7 +483,7 @@ test.describe("US-63: all matching", () => {
     });
     await toolbar(lib(page)).getByRole("button", { name: "Take off TV" }).click();
     await expect.poll(() => messages.length).toBe(1);
-    expect(messages[0]).toMatch(/^Take 147 photos off the TV\? \(In the slideshow\.\) /);
+    expect(messages[0]).toMatch(/^Take 147 photos off the TV\? \(On the TV\.\) /);
     await page.waitForTimeout(300);
     expect(net.patches()).toHaveLength(0);
     await expect(allSelected(page, 147)).toBeVisible();
@@ -617,7 +617,7 @@ test.describe("US-63: all matching", () => {
     page.once("dialog", (d) => void d.accept());
     await toolbar(lib(page)).getByRole("button", { name: "Take off TV" }).click();
     await expect.poll(() => net.patches().length).toBe(1);
-    await expect(page.getByText("In the slideshow · 0", { exact: true })).toBeVisible();
+    await expect(page.getByText("On the TV · 0", { exact: true }).filter({ visible: true })).toBeVisible();
     await expect.poll(() => libraryListReads(net).length - libReads).toBe(1);
     await expect.poll(() => slideshowListReads(net).length - tvReads).toBe(1);
     expect(heads(net).length).toBeGreaterThan(headReads);
