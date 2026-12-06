@@ -321,6 +321,21 @@ confirmed (§7).
   unticking one card: the selection becomes "every shown card except
   that one", because a filtered write cannot express an exception.
 
+> **Amended 2026-12-06, at the Phase A build (planner role; T4.7).**
+> - **The count is the action's, not the filter's.** The confirmation
+>   and the result name the rows **the action applies to**: the filters
+>   plus the write's own expected-status precondition. For example, for
+>   Reject, matching rows not already rejected; for Remove, matching
+>   rows in the slideshow.
+>   - Under the Library's default filters, a filter-only count included
+>     rows the write would skip. The result then reported them as "had
+>     already changed" when nothing had changed.
+>   - Take the count with one `HEAD` read using the same filters as the
+>     write, when the person picks the action. If some matching rows
+>     are already in the target state, the dialog may add "(14 of the
+>     226 matching already are.)".
+>   - "7 had already changed" then means exactly what it says.
+
 ### 4f. How it reaches the screens
 
 Each changed row is one realtime update and one change on the next

@@ -286,6 +286,44 @@ change the spec before the code.
       Reject says "had already changed" for already-rejected rows, as §4e is
       written.
 
+- [ ] T4.7 **Settled at the build (planner role, 2026-12-06).** T4.2 and
+      T4.4 said Feature 012's rows "stay green". That cannot hold, and it
+      is the spec's error, not the build's.
+      1. **Page size is a fixture-scoped parameter.**
+         - `PhotoManager` takes an optional `pageSize` that defaults to
+           `NEEDS_REVIEW_PAGE_SIZE` (48). Production never passes it.
+         - The fixture page passes the scenario's `pageSize`. Each
+           existing scenario that Feature 012's and Feature 009's rows
+           use declares `pageSize: 8`: `busy`, the top-up scenarios, and
+           those used by `concurrency.spec.ts`.
+         - **The 12 rows** (`topup.spec.ts` 117, 144, 227, 262, 304, 342,
+           368, 388, 395, 405, 446 and `concurrency.spec.ts` 84) then
+           run unchanged, byte for byte. The behaviour they test, top-up,
+           Load more and keyset paging, does not depend on the page size.
+         - **The real 48 is covered by this feature's rows,** including
+           at least one top-up of an emptied grid at 48 and a "Load 48
+           more". Confirm both exist; add whichever is missing, red first
+           at the old constant.
+         - The Library's page size follows the same pattern if any
+           existing Library row pins its old size.
+      2. **`topup.spec.ts:63`** ("drained by this person's own
+         decisions") clicks Approve on successive cards with no pause,
+         which US-61 now ignores by design. Add a wait of at least 450 ms
+         (or wait until the next card is ready) before each click. Its
+         assertions stay as they are. This is signed off here as forced
+         by US-61, not a loosening.
+      3. **§4e's count is the action's** (design §4e's new box). Take the
+         count with the write's own filters, including the
+         expected-status precondition, in one `HEAD` read when the
+         action is picked. Rows:
+         - Reject all matching, where some matching rows are already
+           rejected, names only the rest, and the result doesn't say
+           "had already changed" for them;
+         - Remove all matching names only rows in the slideshow.
+
+         Red first.
+      Then tick T4.2 and T4.4 with their records, and run T5.1 in full.
+
 ## Phase 5 — Phase A: verify, review, ship
 
 - [ ] T5.1 **Everything green:** `npm run lint`, `npm run build` (no
