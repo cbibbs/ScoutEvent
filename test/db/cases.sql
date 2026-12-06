@@ -595,6 +595,8 @@ select t.login('O');
 select t.eq($q$select count(*) from public.photos where event_id = t.id('E1')$q$, '4', 'owner still reads every column of their photos');
 select t.reset(); select t.visitor();
 select t.eq($q$select count(*) from public.photos where status = 'approved'$q$, '2', 'visitor still reads');
+select t.eq($q$select (public.submit_photo(t.id('E1'), t.id('E1')::text || '/scope.jpg')).status$q$, 'pending',
+  'visitor: submit_photo still works under the column scope, and the photo is pending');
 
 -- ======================================================================
 -- Feature 006: originals capture, database half (T1.1, T3.1, T3P.1-T3P.5, T3P.7)

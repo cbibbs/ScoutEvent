@@ -579,7 +579,7 @@ reviews, and their presence live is confirmed. Rounds so far:
   are stricter. But at least five red-phase cases would have failed
   against a correct migration, so the red phase proved less than the
   record said. Same rule: report, don't fix silently.
-- [ ] T2.13 **Harness follow-ups** (round 2, findings 2, 4 and 5).
+- [x] T2.13 **Harness follow-ups** (round 2, findings 2, 4 and 5).
   - **Pin the explicit grants.** Deleting migration lines 59-60 and 68
     still passes 65 of 65, because the stubbed defaults supply the same
     grants. Add a second pass with Supabase's default *table*
@@ -594,7 +594,26 @@ reviews, and their presence live is confirmed. Rounds so far:
   - The merged migration's header still says it widens and never
     narrows. It is frozen now, so it isn't edited; design §12 and this
     file carry the qualification.
-- [ ] T2.14 **Narrow `src/lib/supabase/types.ts`** (round 2, finding 6).
+
+  **T2.13 done 2026-12-06 (no migration written).**
+  - Grants: a re-apply test in `test/db/run.mjs` revokes all privileges
+    on the two approver tables from `anon` and `authenticated`, re-applies
+    the migration, and asserts exactly its grants, by `has_table_privilege`
+    for every role, table and privilege. **Seen red first** with
+    migration lines 59, 60 and 68 commented out (temporarily, restored):
+    only the new test fails, 115 passed 1 failed; the other 115 pass
+    without it, which is the finding.
+  - `cases.sql`: the T2.10 submit_photo case now calls `submit_photo` as
+    a visitor and expects `pending`. A strengthening that passes against
+    the code; seen red with the expected value flipped to `approved`.
+  - `README.md`: says the two cases re-grant `update (event_id)` on
+    purpose, and describes the new re-apply test.
+  - `test:db` is 116 (115 + the new test).
+  **T2.14 done 2026-12-06.** `photos.Update` is
+  `Partial<Pick<Photo, "status" | "in_slideshow">>`, and
+  `event_approver_links.Insert` is `never`. `tsc` finds no write that
+  stopped compiling; `build` and `lint` are in the final run.
+- [x] T2.14 **Narrow `src/lib/supabase/types.ts`** (round 2, finding 6).
   - `photos.Update` becomes
     `Partial<Pick<Photo, "status" | "in_slideshow">>`, so a write the
     database refuses no longer compiles. That makes design §4's "add

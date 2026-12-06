@@ -10,7 +10,12 @@ to a remote database and removes its cluster, including when a run fails.
   Supabase's default privileges on `public` are reproduced (`all` for `anon`,
   `authenticated`, `service_role` on new tables, functions and sequences), so
   the cases exercise the migration's own grants and revokes against the real
-  baseline. No per-test grant patching.
+  baseline. Two cases (T2.6, T2.7) re-grant `update (event_id)` on
+  `photos` inside their rolled-back transaction, on purpose, so that the row-level
+  `WITH CHECK` is what they test; the column grant itself is pinned by the T2.10
+  cases. No other per-test grant patching.
+- The Feature 009 tables' explicit grants are pinned by a re-apply test in
+  `run.mjs` (below), because the stubbed defaults would otherwise supply them.
 - `helpers.sql`, `fixtures.sql`: the `t` schema (`t.login`, `t.visitor`,
   `t.eq`, `t.throws`..., and for Feature 006 `t.open_originals`, `t.put`,
   `t.seed_object`, `t.reserve`, `t.submit_original`) and two events with photos of every status.
@@ -19,6 +24,9 @@ to a remote database and removes its cluster, including when a run fails.
 - `run.mjs`: the runner, plus tests that cannot run inside one rolled-back
   transaction:
   - one real two-session test for the place cap (Feature 009);
+  - one re-apply test for Feature 009's migration: it revokes every privilege
+    on the two approver tables from `anon` and `authenticated`, re-applies the
+    file, and asserts exactly the grants it states (not the defaults);
   - three re-apply tests for Feature 006's migration. Re-applying it keeps
     an originals budget an operator has opened, it refuses to apply,
     without flipping the flag back, while the `originals` bucket is

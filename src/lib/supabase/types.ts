@@ -87,12 +87,17 @@ export type Database = {
         Row: Photo;
         Insert: Partial<Omit<Photo, PhotoServerOnly>> &
           Pick<Photo, "event_id" | "storage_path" | "status">;
-        Update: Partial<Omit<Photo, PhotoServerOnly>>;
+        // What the database accepts from a client: the column grant is
+        // (status, in_slideshow) only (Feature 009 design §4). A write it
+        // refuses must not compile; to widen this, widen the grant first.
+        Update: Partial<Pick<Photo, "status" | "in_slideshow">>;
         Relationships: [];
       };
+      // Rows are made by rotate_approver_link(); there is no client insert
+      // path and no insert grant.
       event_approver_links: {
         Row: EventApproverLink;
-        Insert: Partial<EventApproverLink> & Pick<EventApproverLink, "event_id" | "token">;
+        Insert: never;
         Update: Partial<EventApproverLink>;
         Relationships: [];
       };

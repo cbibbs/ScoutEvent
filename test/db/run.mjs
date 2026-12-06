@@ -210,12 +210,46 @@ function bucketSettingsReset() {
     `after: ${after} (expected ${expected})`);
 }
 
+// --- T2.13: the approver tables' explicit grants are the migration's own ----------
+
+function approverGrantsPinned() {
+  const name = "T2.13 re-applying the approvers migration restores its explicit grants on a table with no default privileges";
+  const file = migrations.find((m) => m.includes("multiple_approvers"));
+  if (!file) return record(name, false, "no multiple_approvers migration found");
+  const sql = fs.readFileSync(path.join(migrationsDir, file), "utf8");
+  // Supabase's default table privileges stand in for the grants the file forgot
+  // (stubs.sql reproduces them), so take them away from these two tables and let
+  // the file alone put back what it states.
+  const strip = psql(`revoke all on public.event_approver_links, public.event_approvers from anon, authenticated;`);
+  if (strip.status !== 0) return record(name, false, strip.stderr);
+  const reapply = psql(sql);
+  const privs = psql(`
+    select string_agg(r || '.' || tbl || '.' || p || '=' || has_table_privilege(r, 'public.' || tbl, p)::text, ' ' order by r, tbl, p)
+    from unnest(array['anon', 'authenticated']) r,
+         unnest(array['event_approver_links', 'event_approvers']) tbl,
+         unnest(array['select', 'insert', 'update', 'delete']) p;`).stdout.trim();
+  const granted = new Set([
+    "anon.event_approver_links.select", "anon.event_approvers.select",
+    "authenticated.event_approver_links.select", "authenticated.event_approvers.select",
+    "authenticated.event_approver_links.update", "authenticated.event_approver_links.delete",
+  ]);
+  const expected = [];
+  for (const r of ["anon", "authenticated"])
+    for (const tbl of ["event_approver_links", "event_approvers"])
+      for (const p of ["delete", "insert", "select", "update"])
+        expected.push(`${r}.${tbl}.${p}=${granted.has(`${r}.${tbl}.${p}`)}`);
+  const want = expected.join(" ");
+  record(name, reapply.status === 0 && privs === want,
+    `re-apply exit ${reapply.status} ${reapply.stderr}\nafter: ${privs}\nwanted: ${want}`);
+}
+
 try {
   await concurrentClaims();
 } catch (e) {
   record("concurrency harness", false, String(e));
 }
 
+approverGrantsPinned();
 publicBucketRefused();
 bucketSettingsReset();
 
