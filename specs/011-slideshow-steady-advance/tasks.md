@@ -276,7 +276,7 @@ changes before T1.1.
            late. The pending sets cover that interval, so it is safe.
            §4b's "nothing is dispatched" holds only for a hung photos
            read.
-- [ ] T4.3 **Deploy, then the owner's five-minute check** (P3; design
+- [x] T4.3 **Deploy, then the owner's five-minute check** (P3; design
       §9c). Push to `main`; confirm a Production deployment reached a
       terminal state and the live site serves it (`PROJECT.md`, deploy
       order).
@@ -348,6 +348,17 @@ changes before T1.1.
       - **Next: a read-only live check** of `realtime.subscription` while
         the TV tab is open. Does the TV's subscription exist, under which
         role, and does it carry the owner's `sub`? Then decide.
+      **A6, second run 2026-12-06 16:21: PASS.** On the signed-in TV
+      (opened with "Open TV view"), a photo taken off the TV left within a
+      second or two.
+      - `realtime.subscription`, read live at 15:28, showed the TV's
+        photos and events subscriptions as `authenticated` with the
+        owner's `sub`.
+      - The first run's 30 s was a **signed-out** slideshow (an `anon`
+        pair started at 15:16:35). Such a screen learns of removals only
+        at its refresh, by design (§1c).
+      - **The owner's check is complete.** Every step, A1-A6, passed.
+      - Its two other notes go to T4.5.
 - [ ] T4.4 **Hand to the dry run** (Feature 008 §12c, D6): ask the
       coordinator to have the TV opened from the owner's signed-in
       browser (P2), and to note any jump when photos are approved and
@@ -394,7 +405,8 @@ changes before T1.1.
 - [ ] T4.5 **Two gaps from the organizer's A6 note (2026-12-06; planner
       role).** Decided; build with the A6 fix.
       1. **The interval is live.** "When I changed the time to 30 seconds,
-         I had to reload the TV display." `intervalSeconds` is a prop read
+         I had to reload the TV display." The second run confirmed it on
+         the signed-in TV too. `intervalSeconds` is a prop read
          once. Hold it in state, and set it from the `events` realtime
          UPDATE and from each refresh's event read. The advance effect
          already depends on it. Row: change the event's interval in the
@@ -410,8 +422,21 @@ changes before T1.1.
            by the person's own action, is inserted when it sorts within
            the held cards. Otherwise only the count changes, and Load more
            reaches it.
-         - Rows: a restore that sorts within the held range appears in
-           place, and one beyond it changes only the count. Nothing
+         - **Worse than first reported (A6 note, 16:21):** "when I remove
+           from the slide show and then add back, on the laptop it
+           doesn't show the image back in the slideshow. Even clicking
+           the load more doesn't restore it." Keyset Load more reads
+           after the last held card. A re-added photo that sorts before
+           it is never fetched, so it is lost from the section until a
+           reload. The in-range insert fixes exactly this.
+         - Rows, red first:
+           - remove a held slideshow photo, then add it back. It
+             reappears in place, without a reload;
+           - the same with the add-back arriving over realtime, i.e. from
+             another device;
+           - a restore that sorts beyond the held range changes only the
+             count, and **Load more then reaches it**;
+           - the Library's "Off the TV" view behaves the same in reverse. Nothing
            already shown moves under a finger: insert with the 400 ms
            landing rule for that card.
 
