@@ -414,6 +414,25 @@ change the spec before the code.
       row found no text; the `*` unit case failed. Item 6: see Feature 015
       T5.7, reopened: the wait is deterministic but the row still flakes.
 
+- [ ] T4.9 **Residuals from round 2** (none blocks; planner role,
+      2026-12-06). Build them with Feature 015 T5.7, in one push.
+      1. **A filter change during the action's count read cancels the
+         action.** After `countMatching` returns, if `filtersRef.current
+         !== f`, stop: no dialog, no write. Today the dialog names the old
+         filters accurately, but the control on screen shows the new
+         ones. Row: hold the `HEAD` count, click Reject, change a filter,
+         release. No dialog and no PATCH. Red first.
+      2. **The held-reads row proves the search clears at once.** Assert
+         with a short timeout, under 350 ms, or click Reject right after
+         typing and expect no dialog. It must go red with the
+         per-keystroke clearing deleted.
+      3. **Accepted, no change:** the offer uses "shown when you clicked
+         Select all shown". If more images load afterwards, the offer can
+         stay while not every loaded card is selected. That is safe:
+         "all matching" is a superset, only takes photos off the screen,
+         and its dialog names the fresh count. The note "N haven't
+         loaded" stays as it was at the click.
+
 ## Phase 5 — Phase A: verify, review, ship
 
 - [x] T5.1 **Everything green:** `npm run lint`, `npm run build` (no
@@ -429,16 +448,36 @@ change the spec before the code.
       642 passed (31 files); `npm run test:db` 116 passed, 0 failed;
       `npm run test:layout`, all five projects: **1031 passed, 459 skipped,
       0 failed** (1,490 rows).
-- [ ] T5.2 **Cold review** by the `reviewer` agent of Phase A's diff
+- [x] T5.2 **Cold review** by the `reviewer` agent of Phase A's diff
       against US-60 to US-64, US-66 and design §2-§6, §8-§10. Brief it
       with the spec and the diff, **not** the implementer's account
       (`CLAUDE.md`). Ask it to re-run the red rows against the parent
       commit. Record each round's findings and fixes here.
-- [ ] T5.3 **Deploy Phase A.** Push to `main`; confirm a Production
+      **Round 1, 2026-12-06 (`c703c3a..5b6ab38`): No-go.** A filter change
+      while all matching was selected put page-level "Add to slideshow" and
+      "Delete" under the pointer during the re-read. Fixed in T4.8, with
+      the other findings.
+      **Round 2 (`5b6ab38..a225dca`): Go.**
+      - The blocker was re-verified gone with list reads held, for all
+        four filters, the search, Load more, a realtime echo, and "Select
+        all shown" straight after a filter change.
+      - The held-reads, lazy-offer and help-text rows go red against
+        `5b6ab38`.
+      - Counts: lint clean; build with no `/fixtures` route; `npm test`
+        645; `test:db` 116; `test:layout` 1039 passed, 471 skipped, 0
+        failed.
+      - Residuals are in T4.9.
+
+- [x] T5.3 **Deploy Phase A.** Push to `main`; confirm a Production
       deployment reached a terminal state and the live site serves it
       (`PROJECT.md`, deploy order). There is no migration. No owner
       check: Phase A is verified by its rows. Record the live commit.
       Target: **2027-01-15**.
+      **Live 2026-12-06 as `a225dca`, ahead of the 01-15 target.** `main`
+      was fast-forwarded from `2c33e8e`, and the deployment reached
+      `success`. The site answers 200, and `/fixtures/manage` is a 404 in
+      production. No migration.
+
 - [ ] T5.4 **Hand to the dry run** (P12; Feature 008 §12c, D7). Message
       the coordinator: if Phase A is live, the owner rehearses day-3
       curation on the dry-run event during D7 (design §9d), and notes

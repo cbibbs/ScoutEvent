@@ -757,7 +757,7 @@ and the organizer's laptop is busy running the TV.
   - **A grid that refills itself** does so only when it is empty, so
     nothing already shown moves. The new cards ignore decisions for
     400 ms.
-  - *Added 2026-12-05 (Feature 013, specced, not built), for the desktop
+  - *Added 2026-12-05 (Feature 013; Phase A live 2026-12-06 as `a225dca`), for the desktop
     grids:* **a card that slides** because another left its grid, for
     any reason including the person's own decision, ignores clicks on
     its buttons and selection box for 400 ms; the time is taken in a
