@@ -240,6 +240,24 @@ existing row green.
       `markLoaded` also checking `img.complete` in a layout effect), not a
       wait.
 
+      **Decided 2026-12-06 (planner role).**
+      - **Cause.** The browser's in-memory "list of available images" may
+        drop entries at any time, e.g. under memory pressure. When the
+        list has dropped the preloaded image, the new `<img>` is not
+        `complete` at its ref callback, and "Loading photo…" shows until
+        its `load` event. This happens in a heavily loaded parallel run,
+        and could on a phone.
+      - **What the requirement asks is US-71's "show it without fetching
+        it again", which this row keeps asserting.** The image log shows
+        no second request, and the eleventh is `complete` when checked.
+      - **"No 'Loading…' flash" is stronger than the platform
+        guarantees,** so this row (the eleventh, after a list read) drops
+        that one assertion, with a comment citing this record.
+      - The row for the main path, the next photo after a decision, keeps
+        its no-"Loading…" assertion. It has not flaked.
+      - The 400 ms rule is unaffected: it starts at the shown image's own
+        load.
+      - Build it with Feature 013's next push.
 ## Handed on, not done here
 
 - **Two photos ahead**, if D4 shows reviewers outpacing one (design
