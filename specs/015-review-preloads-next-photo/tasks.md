@@ -69,10 +69,17 @@ existing row green.
 
 ## Phase 2 — Rows, written red (design §6b, §6c)
 
-- [ ] T2.1 **The image log.** `test/layout/net.ts` records each image
+- [x] T2.1 **The image log.** `test/layout/net.ts` records each image
       request as it arrives, held or not, with its path.
       **Verify:** every existing row stays green.
-- [ ] T2.2 **The rows** of design §6c's table, in a new
+      *Done:* `Net.imageRequests` (path and arrival time, pushed
+      before any hold) and `imagesAsked()`; `requests` is unchanged.
+      Existing rows, all five projects: 851 passed, 319 skipped (the
+      skips are the rows' own per-project `test.skip`), 0 failed.
+      Caveat: that run overlapped my first edit of `ReviewQueue.tsx`
+      by a minute or so while the app was being built, so it may or may
+      not include it; the Phase 5 full run is the one that counts.
+- [x] T2.2 **The rows** of design §6c's table, in a new
       `test/layout/preload.spec.ts`. Run them against today's code and
       record which fail. Expected: every new row except the ~100 ms
       decision-rule row, which passes today because the next photo is

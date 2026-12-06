@@ -122,6 +122,11 @@ export class Net {
   /** Violations a test has said it expects (the guard's own tests). */
   expected: string[] = [];
   requests: RecordedRequest[] = [];
+  /**
+   * Every image request, in the order it arrived, recorded before any hold
+   * (Feature 015 §6b). Kept apart from `requests`, which holds API calls only.
+   */
+  imageRequests: { path: string; at: number }[] = [];
   /** The realtime fake: silent until a test calls `realtime.answer()` (Feature 012 §7b). */
   realtime = new RealtimeFake();
   /** The anonymous sign-in and reviewer-link endpoints (Feature 009 Phases 3-5). */
@@ -143,6 +148,11 @@ export class Net {
 
   constructor(baseURL: string) {
     this.localHost = new URL(baseURL).host;
+  }
+
+  /** Paths of the image requests made so far, ending in e.g. `landscape-1.svg`. */
+  imagesAsked(): string[] {
+    return this.imageRequests.map((r) => r.path.replace(/^.*\//, ""));
   }
 
   patches(): RecordedRequest[] {
@@ -293,6 +303,7 @@ export class Net {
 
     const imageMatch = path.match(/^\/storage\/v1\/object\/public\/photos\/.*\/(portrait|landscape|wide)-(\d+)\.svg$/);
     if (imageMatch && method === "GET") {
+      this.imageRequests.push({ path, at: Date.now() });
       if (this.imageGate) await this.imageGate;
       if (this.failImagesOn) return route.fulfill({ status: 404, headers: CORS, body: "no" });
       return route.fulfill({
