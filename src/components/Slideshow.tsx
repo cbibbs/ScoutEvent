@@ -53,13 +53,14 @@ type PolledEventFields = Pick<
   | "moderation_enabled"
   | "uploads_paused"
   | "photo_limit"
+  | "slideshow_interval_seconds"
 >;
 type UploadWindow = Pick<Event, "upload_starts_at" | "upload_ends_at">;
 
 export function Slideshow({
   eventId,
   eventName,
-  intervalSeconds,
+  intervalSeconds: initialIntervalSeconds,
   initialPhotos,
   guestUploadUrl,
   initialUploadStartsAt,
@@ -120,6 +121,10 @@ export function Slideshow({
   const [uploadsPaused, setUploadsPaused] = useState(initialUploadsPaused);
   const [photoLimit, setPhotoLimit] = useState(initialPhotoLimit);
   const [photoCount, setPhotoCount] = useState(initialPhotoCount);
+  // The display time is live too (Feature 011 T4.5): an organizer who changes it
+  // mid-show is not asked to reload the TV. The advance effect depends on it, so a
+  // new value restarts that timer; the same value leaves it alone.
+  const [intervalSeconds, setIntervalSeconds] = useState(initialIntervalSeconds);
 
   // The upload window isn't fixed for the life of the page — an
   // organizer can shorten upload_ends_at mid-show from the event
@@ -198,6 +203,9 @@ export function Slideshow({
           setModerationEnabled(row.moderation_enabled);
           setUploadsPaused(row.uploads_paused);
           setPhotoLimit(row.photo_limit);
+          if (typeof row.slideshow_interval_seconds === "number") {
+            setIntervalSeconds(row.slideshow_interval_seconds);
+          }
         },
       )
       .subscribe();
@@ -253,7 +261,7 @@ export function Slideshow({
             supabase
               .from("events")
               .select(
-                "upload_starts_at, upload_ends_at, moderation_enabled, uploads_paused, photo_limit",
+                "upload_starts_at, upload_ends_at, moderation_enabled, uploads_paused, photo_limit, slideshow_interval_seconds",
               )
               .eq("id", eventId)
               .abortSignal(signal)
@@ -280,6 +288,9 @@ export function Slideshow({
           setModerationEnabled(freshEvent.moderation_enabled);
           setUploadsPaused(freshEvent.uploads_paused);
           setPhotoLimit(freshEvent.photo_limit);
+          if (typeof freshEvent.slideshow_interval_seconds === "number") {
+            setIntervalSeconds(freshEvent.slideshow_interval_seconds);
+          }
         }
         if (typeof freshCount === "number") setPhotoCount(freshCount);
       },

@@ -402,7 +402,7 @@ changes before T1.1.
       **Verify:** `npm test` green, the new cases seen failing first.
       Adds about a day (design §11).
 
-- [ ] T4.5 **Two gaps from the organizer's A6 note (2026-12-06; planner
+- [x] T4.5 **Two gaps from the organizer's A6 note (2026-12-06; planner
       role).** Decided; build with the A6 fix.
       1. **The interval is live.** "When I changed the time to 30 seconds,
          I had to reload the TV display." The second run confirmed it on
@@ -439,6 +439,57 @@ changes before T1.1.
            - the Library's "Off the TV" view behaves the same in reverse. Nothing
            already shown moves under a finger: insert with the 400 ms
            landing rule for that card.
+
+      **Done 2026-12-06** (not yet reviewed; seen in Playwright's
+      Chromium on the layout fixtures only, never on the live TV).
+      - **Item 1.** `Slideshow.tsx` holds the interval in state, set from
+        the `events` UPDATE and from each refresh's event read (which now
+        also selects `slideshow_interval_seconds`); an equal value leaves
+        the timer alone. The realtime fake's `pushChange` gains a `table`
+        argument (default `"photos"`, so no existing row changes).
+        Rows in `slideshow.spec.ts`: "a new display time pushed over the
+        events row is used from the next advance" and "... read by the
+        refresh ...". **Seen red** on the unchanged component: both
+        showed Guest 50 where Guest 20 was expected (the old 4 s timer
+        kept ticking). Green after.
+      - **Item 2.** `reconcileSection` takes the section's `order` and
+        inserts a joining row whose key lies between the first and last
+        held card (keys by `comparePlayingOrder`: instants, then id),
+        adding 1 to the count; beyond the range, or into an empty
+        section, it still changes nothing and the count refresh does the
+        rest. The Library passes its sort. `useLeftAt` also records a
+        shift when a card joins among the held ones (an append is not
+        one), so the inserted card, and every card in that grid, ignore
+        clicks for 400 ms; cards before the insertion do not move.
+        Feature 004 design §3 carries the amendment.
+        Units: `sections.test.ts`, 14 cases; **8 red** on the old
+        function (in place ascending and descending, id tie-break,
+        instants not text, twice = once, several rows, edges,
+        remove-then-add-back), 6 already green (beyond range, empty
+        section, replace, remove, non-matching), which guard what must
+        not change.
+        Layout rows, `rejoin.spec.ts`, desktop only: own remove then
+        add back; the add-back over realtime; the inserted card's
+        settle gate and no card before it moves; a restore beyond the
+        range changes only the count and Load more reaches it; the
+        Off-the-TV view in range, and beyond it with Load more. **Seen
+        red** with the old `sections.ts`: four failed, own remove then
+        add back, the add-back over realtime, the settle row and the
+        Off-the-TV in-range row, each with the photo missing from the
+        section (the expected list one longer). With the new
+        `sections.ts` but the old `PhotoManager.tsx`, two still failed:
+        the settle row (a third PATCH: the click went through) and the
+        Library row (it reconciled a newest-first list as ascending, so
+        the photo read as beyond the range and was not placed). The beyond-range rows pass on the old code, as they
+        should: they guard the part that does not change.
+      - **Left alone, noted.** A section emptied by taking off every
+        card holds no range, so a photo put back then only changes the
+        count, and the empty section shows no Load more (it renders only
+        with cards). The same applies to Needs review's empty grid by
+        its own top-up. Not in the spec's rule; for the planner.
+        Keys compare to the millisecond, then by id: two photos within
+        the same millisecond but different microseconds could be placed
+        by id where the server orders by the microsecond.
 
 ## Handed on, not done here
 

@@ -104,15 +104,15 @@ export class RealtimeFake {
     });
   }
 
-  /** Sends a `photos` change to every joined channel whose bindings match. */
-  pushChange(type: "INSERT" | "UPDATE" | "DELETE", record: Record<string, unknown>, old?: Record<string, unknown>): void {
+  /** Sends a `photos` change (or, with `table`, an `events` change) to every joined channel whose bindings match. */
+  pushChange(type: "INSERT" | "UPDATE" | "DELETE", record: Record<string, unknown>, old?: Record<string, unknown>, table: "photos" | "events" = "photos"): void {
     const shown = type === "DELETE" ? (old ?? record) : record;
     for (const c of this.channels) {
-      const ids = c.bindings.filter((b) => this.matches(b, type, shown)).map((b) => b.id);
+      const ids = c.bindings.filter((b) => this.matches(b, type, shown, table)).map((b) => b.id);
       if (ids.length === 0) continue;
       const data: Record<string, unknown> = {
         schema: "public",
-        table: "photos",
+        table,
         commit_timestamp: "2026-12-03T12:00:00.000Z",
         type,
         columns: [],
@@ -132,9 +132,9 @@ export class RealtimeFake {
     }
   }
 
-  private matches(b: Binding, type: string, row: Record<string, unknown>): boolean {
+  private matches(b: Binding, type: string, row: Record<string, unknown>, table: string): boolean {
     if (b.schema && b.schema !== "public") return false;
-    if (b.table && b.table !== "photos") return false;
+    if (b.table && b.table !== table) return false;
     if (b.event !== "*" && b.event !== type) return false;
     if (b.filter) {
       const m = b.filter.match(/^([a-z_]+)=eq\.(.*)$/);

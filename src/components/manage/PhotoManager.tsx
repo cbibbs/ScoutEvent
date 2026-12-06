@@ -128,22 +128,31 @@ function slideshowPage(supabase: Client, eventId: string, after: Cursor | null, 
 type Grid = "nr" | "tv" | "lib";
 
 /**
- * When a card last left a grid, recorded in a layout effect: it runs in the commit
- * that shows the shift, before the browser paints it, so no click can see the new
- * layout first (Feature 013 design §5, P6). "Left" is any id held at the previous
- * commit and not held now; an append ("Load more") is not. A change of `epoch`
- * counts too: the grid was replaced by a reload (P7).
+ * When the cards of a grid last shifted under a finger, recorded in a layout effect:
+ * it runs in the commit that shows the shift, before the browser paints it, so no
+ * click can see the new layout first (Feature 013 design §5, P6). A shift is a card
+ * that left (any id held at the previous commit and not held now), or one that joined
+ * among the cards held (Feature 011 T4.5): an append ("Load more") is neither. A
+ * change of `epoch` counts too: the grid was replaced by a reload (P7).
  */
 function useLeftAt(items: Photo[], epoch: number) {
   const leftAt = useRef<number | null>(null);
-  const prev = useRef<{ ids: Set<string>; epoch: number } | null>(null);
+  const prev = useRef<{ ids: string[]; epoch: number } | null>(null);
   useLayoutEffect(() => {
-    const now = new Set(items.map((p) => p.id));
+    const ids = items.map((p) => p.id);
+    const now = new Set(ids);
     const before = prev.current;
-    if (before && (before.epoch !== epoch || [...before.ids].some((id) => !now.has(id)))) {
+    if (
+      before &&
+      (before.epoch !== epoch ||
+        before.ids.some((id) => !now.has(id)) ||
+        // Nothing left, so every earlier card is still held: a new one is among them
+        // unless the earlier cards are the first of the new list, in the same order.
+        before.ids.some((id, i) => ids[i] !== id))
+    ) {
       leftAt.current = performance.now();
     }
-    prev.current = { ids: now, epoch };
+    prev.current = { ids, epoch };
   }, [items, epoch]);
   return leftAt;
 }
@@ -437,8 +446,11 @@ export function PhotoManager({
       setNeedsReview((prev) => reconcileSection(prev, rows, matchesNeedsReview));
       setSlideshow((prev) => reconcileSection(prev, rows, matchesSlideshow));
       setLibrary((prev) =>
-        reconcileSection(prev, rows, (p) =>
-          matchesLibrary(p, filtersRef.current),
+        reconcileSection(
+          prev,
+          rows,
+          (p) => matchesLibrary(p, filtersRef.current),
+          filtersRef.current.sort === "oldest" ? "asc" : "desc",
         ),
       );
       updateTiles((prev) => reconcileRows(prev, rows));

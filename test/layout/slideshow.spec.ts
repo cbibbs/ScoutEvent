@@ -266,3 +266,46 @@ test("a refresh that never answers is abandoned after 25 s, and the next one del
     await expect(onScreen(page)).not.toHaveAttribute("alt", guest(40));
   }
 });
+
+// Feature 011 T4.5, item 1: the display time is live. "When I changed the time to
+// 30 seconds, I had to reload the TV display."
+test("a new display time pushed over the events row is used from the next advance", async ({
+  page,
+  net,
+}) => {
+  await open(page, net, { live: true });
+  await page.clock.runFor(sec(5)); // the tick at 4
+  await expectShowing(page, 20);
+
+  const event = net.scenario.event as Record<string, unknown>;
+  event.slideshow_interval_seconds = 10;
+  net.realtime.pushChange("UPDATE", { ...event }, undefined, "events");
+  await page.waitForTimeout(300);
+  await page.clock.runFor(sec(8)); // t = 13: the old time would have ticked at 8 and 12
+  await expectShowing(page, 20);
+  await page.clock.runFor(sec(3)); // t = 16: 10 s after the change
+  await expectShowing(page, 30);
+  await page.clock.runFor(sec(8)); // t = 24
+  await expectShowing(page, 30);
+  await page.clock.runFor(sec(3)); // t = 27
+  await expectShowing(page, 40);
+});
+
+test("a new display time read by the refresh is used from the next advance", async ({
+  page,
+  net,
+}) => {
+  await open(page, net); // signed out: the refresh is the only way to learn of it
+  await page.clock.runFor(sec(29));
+  await noRefreshYet(page, net);
+  await expectShowing(page, 20);
+
+  (net.scenario.event as Record<string, unknown>).slideshow_interval_seconds = 10;
+  await page.clock.runFor(sec(2)); // t = 31: the refresh at 30
+  await refreshLanded(page, net, 1);
+  await expectShowing(page, 20);
+  await page.clock.runFor(sec(9)); // t = 40: the old time would have ticked at 32, 36, 40
+  await expectShowing(page, 20);
+  await page.clock.runFor(sec(2)); // t = 42: 10 s after the answer
+  await expectShowing(page, 30);
+});

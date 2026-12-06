@@ -281,6 +281,22 @@ this feature removes. Revised behavior:
 > The reloaded cards ignore clicks for 400 ms. The realtime echoes of
 > the action still arrive and are applied idempotently, as above.
 
+> **Amended by Feature 011 (T4.5), 2026-12-06, from the organizer's live
+> check (A6).** A photo that joins a section, live or by the person's own
+> action, is **inserted in place when its `(created_at, id)` lies within
+> the cards the section holds**, between its first and last card, in the
+> section's own order (`reconcileSection`'s `order`: ascending for Needs
+> review and the slideshow, the Library's sort for the Library). Such an
+> insertion cannot misrepresent where the loaded page ends. Beyond that
+> range, and into a section that holds no card, nothing is inserted and
+> only the count changes (by the count refresh, as above); "Load more"
+> reaches it. Without this, a photo taken off the TV and put back was
+> lost from the slideshow section, because keyset "Load more" reads after
+> the last card held. Applied twice it is the same as once: the second
+> pass finds the row held. The insertion shifts the cards after it, so it
+> starts the settle interval of Feature 013 §5 like a card leaving does:
+> every card in that grid ignores clicks for 400 ms.
+
 ## 4. "Review one at a time"
 
 A focused view at its own route, `/dashboard/[slug]/review`, entered
