@@ -157,6 +157,12 @@ test.describe("review fetches ahead: the next batch (US-71, P3)", () => {
     await page.keyboard.press("ArrowRight"); // the tenth
     await expect(review(page).image).toHaveAttribute("src", new RegExp(imageOf(9).replace(".", "\\.")));
     await expect.poll(() => net.imagesAsked()).toContain(imageOf(10));
+    // Requested is not loaded: under load the response can come late. The page's
+    // resource timing lists the eleventh image once it has finished loading.
+    await page.waitForFunction(
+      (name) => performance.getEntriesByType("resource").some((e) => e.name.endsWith(name) && (e as PerformanceResourceTiming).responseEnd > 0),
+      imageOf(10),
+    );
     await page.waitForTimeout(400);
     await page.keyboard.press("ArrowRight"); // the eleventh
     await expect(review(page).image).toHaveAttribute("src", new RegExp(imageOf(10).replace(".", "\\.")));

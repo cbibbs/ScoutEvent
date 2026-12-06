@@ -211,13 +211,18 @@ existing row green.
         limited to `as="image"`, since the framework adds its own script
         and font preload links.
 
-- [ ] T5.6 **A load-sensitive row** (cold review of the follow-up batch,
+- [x] T5.6 **A load-sensitive row** (cold review of the follow-up batch,
       2026-12-06). `preload.spec.ts` near line 153 waits 400 ms after
       the image is *requested*, not after it has *loaded*. It failed on
       phone-360 and landscape under parallel load. Wait for the load
       (e.g. the `<img>` is `complete`, or the load record is set), then
       400 ms. It passed 25 of 25 in isolation, so no red run is needed;
       record the change.
+
+      **Done 2026-12-06.** The row now waits until the page's resource
+      timing lists the eleventh image with a `responseEnd` (that is, it
+      has loaded), then the 400 ms. No red run, as specified; the file
+      passes on all five projects.
 ## Handed on, not done here
 
 - **Two photos ahead**, if D4 shows reviewers outpacing one (design
