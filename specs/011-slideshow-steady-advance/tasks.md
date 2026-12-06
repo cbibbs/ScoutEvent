@@ -691,6 +691,16 @@ changes before T1.1.
       Needs review). That edit to an existing assertion is not among
       the signed-off ones, so it was not made.
 
+      **Approved by the organizer 2026-12-06: two existing rows are
+      narrowed.** `test/layout/concurrency.spec.ts:37` and
+      `test/layout/realtime.spec.ts:15` approve Guest 0 and assert
+      `getByAltText("Guest 0")` has count 0 across the whole page. Under
+      item 1's rule the approved photo is now rightly inserted at the top
+      of the Slideshow section. Each row's claim is that the card **left
+      Needs review**, so its locator is scoped to the Needs review
+      section, and nothing else in either row changes. (The implementer's
+      first attempt at this edit was refused by the permission system; the
+      organizer approved it in conversation.)
 ## Handed on, not done here
 
 - **Feature 008 K5** (bounded refresh) inherits design §5c: a
