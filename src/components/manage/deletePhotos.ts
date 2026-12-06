@@ -16,6 +16,8 @@ const PROBE_CONCURRENCY = 8;
 // on probeObject) — and without a limit a 600-photo run is ~1200 doomed
 // round trips with the UI stuck on "Deleting…".
 const MAX_CONSECUTIVE_UNKNOWN = 5;
+// Remove-then-ask rounds the orphan sweep makes for one event in one run.
+const MAX_SWEEP_ROUNDS = 5;
 
 export type DeleteFailure = {
   id: string;
@@ -64,6 +66,11 @@ const REFUSED_DIAGNOSTIC =
   "[deletePhotos] Storage returned no error but did not delete a file that still " +
   "exists. The storage.objects SELECT policy for owners is probably missing: apply " +
   "supabase/migrations/20261005000000_storage_select_policy_for_delete.sql.";
+// The same refusal, for a photo whose full-size original this run has already
+// deleted: "Nothing was lost or changed" would be untrue of it.
+export const REASON_REFUSED_ORIGINAL_GONE =
+  "This photo was not deleted. Its full-size original was deleted, but Storage refused to " +
+  "delete the photo itself, so it is still here and still shown. Try deleting it again.";
 export const REASON_UNCONFIRMED =
   "Storage did not confirm the file was deleted and its state could not be checked, " +
   "so the photo was kept. Try again; if it keeps happening, Storage may be " +
@@ -111,10 +118,12 @@ type ProbeResult = "present" | "absent" | "unknown";
 //   * The circuit breaker below trips, and the organizer sees "could not be
 //     checked, try again" — which will be wrong, because retrying cannot help.
 // The replacement must be an *authenticated* existence check made as the
-// owner (e.g. a signed URL, or the SDK's authenticated exists/info call —
-// check the installed storage-js version), and it must still tell "no such
-// object" apart from "denied" and from a transport failure. The README's
-// "delete it again" advice for broken-image photos depends on this too.
+// owner, and it must still tell "no such object" apart from "denied" and from
+// a transport failure. `objectsPresent()` (src/lib/storage/objectsPresent.ts),
+// which calls the `owner_objects_present` function, already does that for the
+// `originals` bucket and is the shape to follow; a signed URL or the SDK's
+// exists/info call were considered and rejected (design §3c, Decision 3). The
+// README's "delete it again" advice for broken-image photos depends on this too.
 //
 // Asks the public endpoint — which never consults RLS — whether an object
 // really exists. This exists because `remove()` cannot tell "already gone"
@@ -301,6 +310,9 @@ export async function deletePhotos(
     // row, so it stays visible and a second Delete can finish it. The other
     // order would leave an original with no row to find it by.
     const chunk = allChunk.filter((p) => !kept.has(p.id));
+    // Photos whose original has just been deleted: if the display copy is then
+    // refused, the reason must say so.
+    const originalGone = new Set(withOriginals.filter((p) => !kept.has(p.id)).map((p) => p.id));
 
     // 3. Display copies. Unchanged from the display-only version.
     let sawRefusal = false;
@@ -348,7 +360,11 @@ export async function deletePhotos(
               confirmed.push(p); // already gone — finish the job on the row
             } else if (probe === "present") {
               sawRefusal = true;
-              failures.push({ id: p.id, reason: REASON_REFUSED, fileDeleted: false });
+              failures.push({
+                id: p.id,
+                reason: originalGone.has(p.id) ? REASON_REFUSED_ORIGINAL_GONE : REASON_REFUSED,
+                fileDeleted: false,
+              });
             } else {
               // "unknown", or never probed because the breaker tripped
               // mid-chunk. remove() was already called for these, so "not
@@ -480,37 +496,59 @@ async function sweepOrphans(
     // Nothing to remove or confirm: the common case, including every
     // deletion while the originals budget is closed.
     if (first.length === 0) continue;
-    summary.found += first.length;
-
-    for (let i = 0; i < first.length; i += CHUNK_SIZE) {
-      try {
-        const { error } = await supabase.storage
-          .from("originals")
-          .remove(first.slice(i, i + CHUNK_SIZE));
-        if (error) {
+    // The function returns at most 1,000 names an ask, so what the second ask
+    // returns can include names the first never reached. Remove, then ask again,
+    // until an answer holds nothing new, for at most MAX_SWEEP_ROUNDS rounds.
+    const seen = new Set(first);
+    const attempted = new Set<string>();
+    let pending = first;
+    let last: string[] = first;
+    let stopped = false;
+    for (let round = 1; round <= MAX_SWEEP_ROUNDS; round++) {
+      for (let i = 0; i < pending.length; i += CHUNK_SIZE) {
+        const chunk = pending.slice(i, i + CHUNK_SIZE);
+        try {
+          const { error } = await supabase.storage.from("originals").remove(chunk);
+          if (error) {
+            summary.errors++;
+            stopped = true;
+            console.warn("[deletePhotos] orphan sweep could not remove some originals.");
+            break; // it will not fix itself within this run; the next ask counts what is left
+          }
+        } catch {
           summary.errors++;
-          console.warn("[deletePhotos] orphan sweep could not remove some originals.");
-          break; // it will not fix itself within this run; the second ask counts what is left
+          stopped = true;
+          console.warn("[deletePhotos] orphan sweep could not reach Storage.");
+          break;
         }
-      } catch {
+      }
+      pending.forEach((n) => attempted.add(n));
+
+      const answer = await ask(eventId);
+      if (answer === null) {
         summary.errors++;
-        console.warn("[deletePhotos] orphan sweep could not reach Storage.");
+        last = [];
         break;
       }
+      last = answer;
+      const fresh = answer.filter((n) => !attempted.has(n));
+      answer.forEach((n) => seen.add(n));
+      if (stopped || fresh.length === 0) break;
+      pending = fresh;
     }
-
-    const second = await ask(eventId);
-    if (second === null) {
-      summary.errors++;
-      continue;
-    }
-    const before = new Set(first);
-    const still = second.filter((n) => before.has(n)).length;
-    summary.remaining += still;
-    if (still > 0) {
+    summary.found += seen.size;
+    const stuck = last.filter((n) => attempted.has(n)).length;
+    const unreached = last.length - stuck;
+    summary.remaining += last.length;
+    if (stuck > 0) {
       console.warn(
-        `[deletePhotos] ${still} orphaned original(s) could not be deleted. ` +
+        `[deletePhotos] ${stuck} orphaned original(s) could not be deleted. ` +
           "Check the owner DELETE policy on the `originals` bucket (20261201000000).",
+      );
+    }
+    if (unreached > 0) {
+      console.warn(
+        `[deletePhotos] ${unreached} more orphaned original(s) were left for the next deletion.`,
       );
     }
   }

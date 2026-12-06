@@ -1178,8 +1178,10 @@ select t.reset();
 select t.eq($q$select count(*) from public.photos where event_id = t.id('E1')$q$, '5', 'and the photo was accepted');
 
 -- case: T3P.25 owner_objects_present: the owner learns which of their names exist
-select t.seed_object('originals', t.id('E1')::text || '/oa', 10);
+-- ob before oa: the heap order is the reverse of the sorted order, so the
+-- "sorted" assertion below fails if the function's own order by goes.
 select t.seed_object('originals', t.id('E1')::text || '/ob', 10);
+select t.seed_object('originals', t.id('E1')::text || '/oa', 10);
 select t.seed_object('photos', t.id('E1')::text || '/ph.jpg', 10);
 select t.login('O');
 select t.eq(format($f$select array_to_string(public.owner_objects_present('originals', array[%L, %L, %L, %L, %L]), ',')$f$,
@@ -1198,6 +1200,8 @@ select t.seed_object('originals', t.id('E2')::text || '/ox', 10);
 select t.login('O');
 select t.throws_state(format($f$select public.owner_objects_present('originals', array[%L, %L])$f$, t.id('E1')::text || '/oa', t.id('E2')::text || '/ox'),
   '42501', 'a name in another owner''s event raises 42501, though the rest are the caller''s');
+select t.throws_state(format($f$select public.owner_objects_present('originals', array[%L, %L])$f$, t.id('E2')::text || '/ox', t.id('E1')::text || '/oa'),
+  '42501', 'a foreign name first raises 42501 too: every name is checked, not only the last');
 select t.throws_state($q$select public.owner_objects_present('originals', array['not-an-event/x'])$q$, '42501', 'a name whose folder is no event raises 42501');
 select t.throws_state($q$select public.owner_objects_present('originals', array['no-folder'])$q$, '42501', 'a name with no folder raises 42501');
 select t.reset(); select t.login('A', true);

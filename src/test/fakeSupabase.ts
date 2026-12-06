@@ -49,6 +49,8 @@ export function createFakeSupabase(results: FakeResult[] = []) {
           upload: (...a: unknown[]) => recorded(t, "upload", a),
           list: (...a: unknown[]) => recorded(t, "list", a),
           createSignedUrl: (...a: unknown[]) => recorded(t, "createSignedUrl", a),
+          // Pure, and not recorded: it is no request.
+          getPublicUrl: (path: string) => ({ data: { publicUrl: `http://storage.fixture.invalid/${bucket}/${path}` } }),
         };
       },
     },

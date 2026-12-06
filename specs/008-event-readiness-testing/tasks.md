@@ -643,6 +643,11 @@ in front of them.
         The R2 storage figure is read with the meters (Free). Deleting
         a photograph must take its original. The dashboard fallback
         exists for each store.
+        **Never put files into an event's `originals/{event}/` folder
+        by hand** (Feature 006 T3P.28). `orphan_originals` treats any
+        object there that no reservation names as an orphan, and the
+        next deletion in that event's sweep deletes it. That includes
+        nested paths and the dashboard's `.emptyFolderPlaceholder`.
       - **The course laptop.** Power plugged in, sleep and screen-saver
         off, the browser in full screen on the slideshow, and the
         owner signed in there the day before. The same laptop for the

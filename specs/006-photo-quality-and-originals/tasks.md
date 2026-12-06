@@ -580,7 +580,7 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
         owner SELECT policy on `photo_originals`.
       - **Its findings** become T3.11-T3.13 and the notes below. None
         blocks anything.
-- [ ] T3.11 **The orphan sweep stops at 1,000 names** (T3.9 finding 2;
+- [x] T3.11 **The orphan sweep stops at 1,000 names** (T3.9 finding 2;
       T3P.28's note).
       - **The failure:** with more than 1,000 orphans, the second ask's
         new names are neither removed nor counted, so
@@ -590,7 +590,17 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
         if names remain after the last round.
       - **Test first:** a case with new names in the second answer. A
         "count the whole second answer" mutation survives today.
-- [ ] T3.12 **A truthful message when the original is gone but the display
+      **Done 2026-12-06.** `sweepOrphans` loops remove-then-ask, at
+      most `MAX_SWEEP_ROUNDS` (5) rounds, while an answer holds a name
+      not yet attempted. `found` counts distinct names seen; `remaining`
+      is the last answer's length (names that survived removal plus any
+      still unreached after round 5). A failed remove or ask ends the
+      loop. Two count-only warnings: the policy one for names that
+      survived, and "N more ... left for the next deletion". Three
+      cases in `deletePhotos.test.ts`, **seen red first** against the
+      single-round code (second round never made; found 2 not 3;
+      remove count 1 not 5), green after.
+- [x] T3.12 **A truthful message when the original is gone but the display
       copy was refused** (T3.9 finding 4; decided 2026-12-01, planner
       role).
       - **The failure:** the photo is kept with `REASON_REFUSED`, which
@@ -602,10 +612,20 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
         still shown. Try deleting it again."* Today's text stays for
         photos that never had an original.
       - **Test first.**
-- [ ] T3.13 **Fix the stale comment above `probeObject`** in
+      **Done 2026-12-06.** `REASON_REFUSED_ORIGINAL_GONE` is exported,
+      with the decided text word for word, and used for a photo whose
+      original this run deleted (`originalGone`, per chunk). Three
+      cases, with `fetch` stubbed to answer "present": one with an
+      original, one without (today's text, pinned), one chunk with both.
+      **Seen red first** with the choice replaced by `REASON_REFUSED`:
+      the first and third fail. `fakeSupabase` gained a pure
+      `getPublicUrl` (not recorded as a query), which the probe needs.
+- [x] T3.13 **Fix the stale comment above `probeObject`** in
       `deletePhotos.ts` (T3.9 finding 1). It still recommends a signed
       URL or the SDK's exists/info call, which design §3c Decision 3
       rejected. Point it at `objectsPresent` / `owner_objects_present`.
+      **Done 2026-12-06.** The comment now points at `objectsPresent()` and
+      `owner_objects_present`. No test (a comment).
 > **Notes from T3.9, recorded and not acted on:**
 > - **(Finding 3)** The client cannot tell "no reservation" from "a
 >   reservation hidden by RLS". It is safe only because the owner SELECT
@@ -1273,11 +1293,24 @@ implementer's.
        group by v.n, v.expected
       union all
       select '02 owner of ' || p.oid::regprocedure::text,
-             pg_get_userbyid(p.proowner) || ' super=' || r.rolsuper || ' bypassrls=' || r.rolbypassrls,
-             'bypassrls=true or super=true'
+             pg_get_userbyid(p.proowner) || ' super=' || r.rolsuper || ' bypassrls=' || r.rolbypassrls
+               || ' secdef=' || p.prosecdef || ' config=' || coalesce(p.proconfig::text, '(none)'),
+             'bypassrls=true or super=true; secdef=true; config={"search_path=\\"\\""}'
         from pg_proc p join pg_roles r on r.oid = p.proowner
        where p.pronamespace = 'public'::regnamespace
          and p.proname in ('originals_upload_allowed', 'owner_objects_present', 'orphan_originals')
+      union all
+      select '02b authenticated may select ' || v.t,
+             has_table_privilege('authenticated', v.t, 'select')::text, 'true'
+        from (values ('storage.objects'), ('public.photo_originals')) v(t)
+      union all
+      select '02c select policies on ' || v.s || '.' || v.t || ' that apply to authenticated',
+             count(pol.polname)::text, '(record it; at least 1)'
+        from (values ('storage', 'objects'), ('public', 'photo_originals')) v(s, t)
+        left join pg_class c on c.relname = v.t and c.relnamespace = v.s::regnamespace
+        left join pg_policy pol on pol.polrelid = c.oid and pol.polcmd in ('r', '*')
+                               and (pol.polroles = '{0}' or pol.polroles @> array['authenticated'::regrole::oid])
+       group by v.s, v.t
       union all
       select '03 ' || v.who || ' may call ' || v.fn,
              has_function_privilege(v.who, v.fn, 'execute')::text, v.expected
@@ -1584,7 +1617,7 @@ applies.
       - **Test integrity:** the only change to an existing case is
         T3P.15's lifetime case, as signed off.
       - **T3P.23's block** parses on the harness, and its 17 rows match.
-- [ ] T3P.28 **Follow-ups from T3P.27** (none blocks anything).
+- [x] T3P.28 **Follow-ups from T3P.27** (none blocks anything).
       - **Strengthen two cases, against surviving mutations.**
         - Seed `ob` before `oa` in `owner_objects_present`'s "sorted"
           case (`cases.sql` ~1178); removing `order by` survives today.
@@ -1606,6 +1639,30 @@ applies.
       - **For T3.9:** with more than 1,000 orphans, the sweep's second
         call returns names beyond the first 1,000. Those are neither
         removed nor counted as remaining in that run.
+
+      **Done 2026-12-06 (no migration written).**
+      - **Two cases strengthened**, in `cases.sql`. `ob` is now seeded
+        before `oa`, and a mixed list with the foreign name first
+        raises 42501. **Seen red against the surviving mutations**
+        (migration edited temporarily, restored, `git status` clean):
+        dropping `order by o.name` fails the "sorted" case; checking
+        only the last name fails the new foreign-first assertion, and
+        with the assertion removed that mutation passes 116 of 116, so
+        it is the new line that catches it.
+      - **T3P.23's block, row 02,** now also reports `secdef` and
+        `proconfig`, with two new rows: `02b` the `authenticated`
+        select privilege on `storage.objects` and `photo_originals`, and
+        `02c` the count of select policies that apply to
+        `authenticated` on each. The edited block (row 09 removed, as
+        the harness has no `supabase_migrations`) was run on a scratch
+        harness cluster and returned every row, with `secdef=true` and
+        `config={"search_path=\"\""}` for all three functions. The
+        organizer's earlier run of the old block stands; re-running
+        needs this block.
+      - **The run-book line** is in Feature 008 T6.4's Originals entry.
+      - **Migration numbering** was already in `supabase/README.md`
+        ("Numbering after 2026-12-01"); nothing to add.
+      - **The T3.9 note** is T3.11, above.
 ## Phase 4 — Storage visibility (US-20)
 
 - [ ] T4.1 Per-event usage from `display_bytes` + `original_bytes`, shown

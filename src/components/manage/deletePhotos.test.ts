@@ -6,6 +6,8 @@ import {
   REASON_ORIGINAL_NOT_CHECKED,
   REASON_ORIGINAL_REFUSED,
   REASON_ORIGINAL_UNCONFIRMED,
+  REASON_REFUSED,
+  REASON_REFUSED_ORIGINAL_GONE,
   deletePhotos,
 } from "./deletePhotos";
 
@@ -197,6 +199,61 @@ describe("deletePhotos: originals", () => {
     expect(warn).toHaveBeenCalled();
   });
 
+  // T3.11: the function returns at most 1,000 names an ask, so a second answer can
+  // hold names the first never reached.
+  it("names in the second answer that the first lacked are removed in another round, and counted", async () => {
+    const [a, b, c, d] = [orig(91), orig(92), orig(93), orig(94)];
+    const { order, queries, result } = await run([photo(1)], [
+      { data: [] },
+      { data: names(`${EV}/p1.jpg`) },
+      { data: [{ id: "p1" }] },
+      { data: [a, b] }, // first ask
+      { data: names(a, b) }, // remove
+      { data: [c, d] }, // second ask: new names
+      { data: names(c, d) }, // remove again
+      { data: [] }, // third ask
+    ]);
+    expect(argsOf(queries, "storage:originals.remove", "remove")).toEqual([[[a, b]], [[c, d]]]);
+    expect(order.filter((l) => l === "rpc:orphan_originals")).toHaveLength(3);
+    expect(result.sweep).toMatchObject({ found: 4, remaining: 0, errors: 0 });
+  });
+
+  it("new names that survive the last round are counted as remaining, with a count-only warning, after at most 5 rounds", async () => {
+    const wave = (n: number) => [orig(100 + n * 2), orig(101 + n * 2)];
+    const script: FakeResult[] = [
+      { data: [] },
+      { data: names(`${EV}/p1.jpg`) },
+      { data: [{ id: "p1" }] },
+      { data: wave(0) }, // first ask
+    ];
+    for (let n = 0; n < 5; n++) {
+      script.push({ data: names(...wave(n)) }); // remove
+      script.push({ data: wave(n + 1) }); // the next ask: two more new names
+    }
+    // Nothing is scripted past this: a sixth round would find the fake's default answer.
+    const { order, result } = await run([photo(1)], script);
+    expect(order.filter((l) => l === "storage:originals.remove")).toHaveLength(5);
+    expect(order.filter((l) => l === "rpc:orphan_originals")).toHaveLength(6);
+    expect(result.sweep).toMatchObject({ found: 12, remaining: 2, errors: 0 });
+    expect(warn).toHaveBeenCalled();
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/00000000-0000-0000-0000-0000000001/);
+  });
+
+  it("a name that survives its own removal is still counted when later rounds find more", async () => {
+    const [a, b, c] = [orig(91), orig(92), orig(93)];
+    const { result } = await run([photo(1)], [
+      { data: [] },
+      { data: names(`${EV}/p1.jpg`) },
+      { data: [{ id: "p1" }] },
+      { data: [a, b] },
+      { data: names(a) }, // b is not deleted
+      { data: [b, c] }, // b survives; c is new
+      { data: names(c) },
+      { data: [b] },
+    ]);
+    expect(result.sweep).toMatchObject({ found: 3, remaining: 1, errors: 0 });
+  });
+
   it.each([
     ["PGRST202", { message: "no function", code: "PGRST202" }],
     ["42501", { message: "denied", code: "42501" }],
@@ -268,6 +325,51 @@ describe("deletePhotos: a kept photo is never touched later", () => {
       "storage:originals.remove",
       "rpc:owner_objects_present",
       "rpc:orphan_originals",
+    ]);
+  });
+});
+
+describe("deletePhotos: a display copy Storage refuses to delete (T3.12)", () => {
+  // The public endpoint still answers for the file: Storage said nothing and kept it.
+  const stillThere = () => vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true })));
+
+  it("when the full-size original is already gone, says so, and says the photo is still shown", async () => {
+    stillThere();
+    const { result } = await run([photo(1)], [
+      { data: [resv(1)] },
+      { data: names(orig(1)) }, // the original is deleted
+      { data: [] }, // the display copy: remove() reports nothing
+      { data: [] }, // sweep
+    ]);
+    expect(result.failures).toEqual([{ id: "p1", reason: REASON_REFUSED_ORIGINAL_GONE, fileDeleted: false }]);
+    expect(REASON_REFUSED_ORIGINAL_GONE).toBe(
+      "This photo was not deleted. Its full-size original was deleted, but Storage refused to " +
+        "delete the photo itself, so it is still here and still shown. Try deleting it again.",
+    );
+    expect(REASON_REFUSED_ORIGINAL_GONE).not.toContain("Nothing was lost");
+  });
+
+  it("a photo that never had an original keeps today's text", async () => {
+    stillThere();
+    const { result } = await run([photo(1)], [
+      { data: [] }, // no reservations
+      { data: [] }, // the display copy: remove() reports nothing
+      { data: [] }, // sweep
+    ]);
+    expect(result.failures).toEqual([{ id: "p1", reason: REASON_REFUSED, fileDeleted: false }]);
+  });
+
+  it("in one chunk, each photo gets the reason that is true of it", async () => {
+    stillThere();
+    const { result } = await run([photo(1), photo(2)], [
+      { data: [resv(1)] }, // only p1 has an original
+      { data: names(orig(1)) },
+      { data: [] },
+      { data: [] },
+    ]);
+    expect(result.failures).toEqual([
+      { id: "p1", reason: REASON_REFUSED_ORIGINAL_GONE, fileDeleted: false },
+      { id: "p2", reason: REASON_REFUSED, fileDeleted: false },
     ]);
   });
 });
