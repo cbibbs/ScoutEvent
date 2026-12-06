@@ -442,6 +442,20 @@ change the spec before the code.
       `test:layout` all five projects **1041 passed, 474 skipped, 0
       failed**.
 
+      **Round 3 (`9302bc7..7a2452c`): Go. Live 2026-12-06 as `7a2452c`**,
+      with Feature 015 T5.7. Both new rows bite when their code is undone.
+      Counts: `npm test` 645; `test:db` 116; `test:layout` 1041 passed,
+      474 skipped, 0 failed.
+- [ ] T4.10 **Residual from round 3** (low; carry it in Phase B's push).
+      **The cancel guard misses the name search.** A keystroke ends
+      "all matching" at once, but `filters` changes only at the 350 ms
+      commit. If the count read lands inside that window, the dialog
+      still asks about the old set. Its words are accurate, but the row
+      on screen has already cleared. Also stop when "all matching" has
+      ended since the click, e.g. compare the `allMatching` object
+      through a ref. Row: hold the count, click Reject, type in the
+      search, release within 100 ms. No dialog.
+
 ## Phase 5 — Phase A: verify, review, ship
 
 - [x] T5.1 **Everything green:** `npm run lint`, `npm run build` (no

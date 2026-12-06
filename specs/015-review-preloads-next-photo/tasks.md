@@ -265,6 +265,11 @@ existing row green.
       for exactly once (the row had no such check before). The main-path row
       is untouched. 75 of 75 on the five projects with `--repeat-each=15`;
       the full suite passes it.
+      **Live 2026-12-06 as `7a2452c`.** *Watch item, from the reviewer:*
+      if the eleventh-photo row ever fails on "fetched exactly once",
+      the browser refetched an evicted image. That would mean US-71 is
+      not met on that platform, which is a product question for the
+      planner, not a reason to loosen the row further.
 ## Handed on, not done here
 
 - **Two photos ahead**, if D4 shows reviewers outpacing one (design
