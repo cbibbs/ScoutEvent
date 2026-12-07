@@ -2140,6 +2140,103 @@ event-update counter. Leave all of them alone (design §4c).
       - `node --check` passes; lint clean; `npm test` **766 passed**
         (37 files; was 750). The script was **never run** and nothing
         touched the live project. No app code changed.
+      *Round 3, 2026-12-07, delta `03b811a..536a559`: **No-go** for
+      T9.4 step 4. It fails safe: no path prints a false PASS. But no
+      path can pass at all.*
+      - **The cause, a planning error (T9.2a item 1, carried into
+        T9.2b):**
+        - The script joins the public channel first, then calls
+          `supabase.channel(topic, { config: { private: true } })` on
+          the same client.
+        - realtime-js 2.116's `channel()` returns the channel already
+          open under that topic and ignores the options. So the
+          private join is never sent, and (a) always ends
+          `NO_ANSWER`.
+        - `removeChannel` then removes the public channel, so (c)
+          listens to nothing.
+      - **Evidence:** the reviewer's loopback probe. The stand-in server
+        received only the public join. The pure-verdict unit cases could
+        not see this, because they never exercise the wiring.
+      - **Also found:** an exception thrown from a library callback, or
+        a promise rejection nobody handles, exits 1 (FAIL's code).
+      - The verdict logic itself is sound, and its mutations went red.
+      - **The fixes are T9.2c.**
+- [ ] T9.2c **The negative-check script, round 3 (planner role,
+      2026-12-07).** `test/live/` and a new unit test only; no app code.
+      Supersedes T9.2b item 2's "the public channel stayed
+      `SUBSCRIBED`" as the test of a real refusal. Send the delta to
+      the same reviewer for a round 4. T9.4 step 4 waits for its Go.
+      1. **Two clients.**
+         - Make the public channel on one client (P), and run (a) on a
+           second client (A) made with its own `createClient`, so it
+           has its own socket.
+         - Order: P's public join, which must reach `SUBSCRIBED`; then
+           (a) on A; then A's channel removed and A disconnected; then
+           (c) and (b) on P.
+         - **Self-check:** if A's channel object is P's channel, or A
+           holds more than one channel, the result is INCONCLUSIVE.
+      2. **What counts as a refusal.** A `CHANNEL_ERROR` on (a) counts
+         only if all three hold:
+         - **(i)** A's socket is still connected *at that moment*.
+           Check `isConnected()`, or its 2.116 equivalent, inside the
+           subscribe callback itself, not after an `await`.
+         - **(ii)** No close or error of A's socket was seen during the
+           wait. Use whatever public hook realtime-js 2.116 offers, and
+           name it in the record. If none is public, (i) stands alone;
+           say so.
+         - **(iii)** P's public channel stayed `SUBSCRIBED` throughout
+           (network sanity).
+
+         Otherwise the result is INCONCLUSIVE. Print the reason either
+         way. Don't match the provider's wording.
+      3. **Process-level errors.** `uncaughtException` and
+         `unhandledRejection` both print `RESULT: INCONCLUSIVE (error:
+         …)` and exit 3, through `errorVerdict`.
+      4. **A wiring test against a loopback stand-in.** This is the test
+         the pure cases could not be.
+         - **Where:** `src/test/negativeWiring.test.ts`, so Vitest picks
+           it up. It runs the real script as a child process against a
+           minimal Realtime stand-in on `127.0.0.1`: a WebSocket on
+           `node:http`, as the reviewer's probe did. Add no dependency;
+           if one seems needed, stop and report.
+         - **What the stand-in records:** each join's topic, its
+           `private` flag and which socket it came on; every broadcast;
+           and every HTTP request, so a REST broadcast would show.
+         - **The cases,** each written red first. At `536a559`, at least
+           case 1 must fail.
+           1. Private refused, public admitted, nothing broadcast:
+              **PASS**, exit 0. The stand-in saw one private join and
+              one public join, on **different sockets**. It saw (b)'s
+              broadcast over the WebSocket, and no HTTP broadcast
+              request.
+           2. The private join admitted: **FAIL**, exit 1, and (b) not
+              sent.
+           3. A broadcast pushed on the public channel during (c):
+              **FAIL**, and (b) not sent.
+           4. A's socket closed by the stand-in while the private join
+              is pending: **INCONCLUSIVE**, exit 3, and (b) not sent.
+           5. The public join refused: **INCONCLUSIVE**; no private join
+              was made.
+           6. P's socket closed during (c): **INCONCLUSIVE**, (b) not
+              sent, and no HTTP broadcast request.
+         - **Loopback only.** To keep the test fast, `--listen` may go
+           below 30 (down to 1) only when `--url`'s host is `127.0.0.1`
+           or `localhost`. For any other host, `--url` must be `https:`
+           and the floor stays 30. Add unit cases for both.
+      5. **Ids:** `--event` equal to `--photo` is a usage error (exit 2),
+         a cheap guard against swapping them.
+      6. **The rule on running the script is amended:** it runs
+         automatically **only** against the loopback stand-in, in this
+         test. It is never run against anything else except by hand in
+         T9.4.
+
+      **Verify:**
+      - the new unit and wiring cases go red first, then green;
+      - with the two-client change reverted, case 1 goes red;
+      - with check (i) or (ii) removed, case 4 goes red;
+      - `node --check`, lint and `npm test` are green;
+      - the full `npm test` time stays reasonable (say how long the
+        wiring file takes).
 - [x] T9.3 **The negative-check script** for §7g step 4, added to the
       diff before T9.2: `test/live/tv-now-negative.mjs`.
       - It runs only by hand, with the site's public Supabase URL, its
