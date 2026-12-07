@@ -37,6 +37,7 @@ A product owner's few minutes on real devices are expensive. Make them count:
 - **Each step is one action and one observable expectation.** "Tap **Replace link** and confirm" pairs with "the phone's page now gives a 404". Never "check it works".
 - **Ask for numbers where they matter:** seconds until something appears or leaves, counts shown.
 - **Group steps into short sections,** 4-8 steps each. Give each a time estimate and a **Setup** line: which devices, signed in as whom, which test data.
+- **After any deploy, the Setup line starts with "reload every open tab".** An open tab keeps running the version it loaded, so a tab left open from before the deploy re-creates the old bug and the step fails for nothing. If a Fail looks like the bug that was just fixed, ask first whether the tab was reloaded.
 - **Mark optional steps,** and order them last.
 - **Warn before any step that deletes or changes shared data.** Point those steps at test data.
 

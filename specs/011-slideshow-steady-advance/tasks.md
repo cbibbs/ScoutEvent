@@ -737,6 +737,29 @@ changes before T1.1.
       5. Doc drift: Feature 004 §3 now has a corrected box. The note on
          selection boxes is in Feature 012 §2d, just before §2e.
 
+      6. **A row for the organizer's exact R2 flow** (re-check of
+         2026-12-07; see below). The event has 16 or fewer photos on the
+         TV, so the section holds them all.
+         - Take off TV on the top-left card, then in the Library set On
+           the TV to No and tap Put back on TV.
+         - The card is back top-left.
+         - **No Load more button is rendered at any point.**
+         - The heading's count is unchanged at the end.
+      **Re-checks, 2026-12-07 00:03-00:06** (checklist R1-R4):
+      - **R1, the live interval: PASS.**
+      - **R3, the emptied section refills: PASS.**
+      - **R4, wording:** the laptop looked right; skipped for want of a
+        phone.
+      - **R2, put back in place: FAIL**: "I had to click 'Load 16 more'
+        to get it back". With 16 or fewer on the TV (the organizer's
+        answer), the new code renders no Load more at all, so the Manage
+        tab most likely still ran the pre-`e499c73` bundle. It was
+        possibly open since before the deploy; the organizer wasn't sure.
+      - R2 is re-added as a fresh entry with "reload every tab first", and
+        the live-test-checklist skill now says the same for every
+        post-deploy check.
+      - If R2 fails again after a reload, it is a real fault: back to the
+        spec.
 ## Handed on, not done here
 
 - **Feature 008 K5** (bounded refresh) inherits design §5c: a
