@@ -25,10 +25,13 @@
 //   node test/live/tv-now-negative.mjs --url <https://xxxx.supabase.co> --key <anon key> \
 //        --event <event id> --photo <the id of a photo in the slideshow> [--listen 30]
 //
-// Exit code 0 when (a) was refused and (c) heard nothing; 1 otherwise, and 2 on bad usage.
+// Order: the public channel first (if it does not SUBSCRIBE, the provider was not reached:
+// INCONCLUSIVE), then (a), then (c), and (b) only once both have passed. Exit 0 only for PASS,
+// 1 for FAIL, 3 for INCONCLUSIVE, 2 on bad usage. The last line is RESULT: PASS|FAIL|INCONCLUSIVE.
 // What the owner sees on the phone for (b) is theirs to report: this script cannot see it.
 
 import { createClient } from "@supabase/supabase-js";
+import { negativeVerdict } from "./negativeVerdict.mjs";
 
 function args(argv) {
   const out = { listen: 30 };
@@ -41,67 +44,65 @@ function args(argv) {
   return out.url && out.key && out.event && out.photo && Number.isFinite(out.listen) ? out : null;
 }
 
-const a = args(process.argv.slice(2));
-if (!a) {
+const cli = args(process.argv.slice(2));
+if (!cli) {
   console.error(
     "usage: node test/live/tv-now-negative.mjs --url <supabase url> --key <anon key> --event <event id> --photo <photo id> [--listen 30]",
   );
   process.exit(2);
 }
 
-const topic = `tv-now:${a.event}`;
-const supabase = createClient(a.url, a.key, { auth: { persistSession: false, autoRefreshToken: false } });
+const topic = `tv-now:${cli.event}`;
+const supabase = createClient(cli.url, cli.key, { auth: { persistSession: false, autoRefreshToken: false } });
 
-/** Resolves with the first terminal status of a subscribe, or "TIMED_OUT" after `ms`. */
+/** Resolves { status, reason } at the first terminal status of a subscribe, or NO_ANSWER after `ms`. */
 function join(channel, ms) {
   return new Promise((resolve) => {
-    const t = setTimeout(() => resolve("NO_ANSWER"), ms);
-    channel.subscribe((status) => {
+    const t = setTimeout(() => resolve({ status: "NO_ANSWER", reason: "" }), ms);
+    channel.subscribe((status, err) => {
       if (status === "SUBSCRIBED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
         clearTimeout(t);
-        resolve(status);
+        resolve({ status, reason: err ? String(err.message ?? err) : "" });
       }
     });
   });
 }
 
-let failed = false;
+const finish = async (r) => {
+  console.log(r.line);
+  process.exit(r.code);
+};
 
-// (a) A private join, with no session: must be refused.
-const priv = supabase.channel(topic, { config: { private: true } });
-const privStatus = await join(priv, 15_000);
-const refused = privStatus !== "SUBSCRIBED";
-console.log(`(a) private join of ${topic}: ${privStatus} -> ${refused ? "REFUSED, as it must be" : "JOINED: THE NOW ROW IS UNSAFE"}`);
-if (!refused) failed = true;
-await supabase.removeChannel(priv);
-
-// (b) The same name as a public channel, and one report.
+// The public channel first: it proves the provider is reached at all.
 let heard = 0;
 const pub = supabase.channel(topic);
 pub.on("broadcast", { event: "showing" }, () => {
   heard += 1;
 });
-const pubStatus = await join(pub, 15_000);
-console.log(`(b) public join of ${topic}: ${pubStatus}`);
-if (pubStatus === "SUBSCRIBED") {
-  const sent = await pub.send({
-    type: "broadcast",
-    event: "showing",
-    payload: { v: 1, screen: "negative-check", ids: [a.photo] },
-  });
-  console.log(`(b) sent one report naming ${a.photo}: ${sent}. Watch the owner's phone: it must show nothing different.`);
-} else {
-  console.log("(b) not sent: the public join did not succeed, so there is nothing to watch for.");
-}
+const pubJoin = await join(pub, 15_000);
+console.log(`public join of ${topic}: ${pubJoin.status}`);
+if (pubJoin.status !== "SUBSCRIBED") await finish(negativeVerdict({ pub: pubJoin.status, a: null, c: null }));
 
-// (c) Listen on the public channel while the TV runs.
-if (pubStatus === "SUBSCRIBED" && a.listen > 0) {
-  console.log(`(c) listening on the public channel for ${a.listen} s while the TV runs...`);
-  await new Promise((r) => setTimeout(r, a.listen * 1000));
-  console.log(`(c) reports received on the public channel: ${heard} -> ${heard === 0 ? "none, as it must be" : "SOME: A PUBLIC CHANNEL REACHED THE TV'S REPORTS"}`);
-  if (heard > 0) failed = true;
+// (a) A private join, with no session: only CHANNEL_ERROR is a refusal.
+const priv = supabase.channel(topic, { config: { private: true } });
+const a = await join(priv, 15_000);
+console.log(`(a) private join: ${a.status}${a.reason ? ` (${a.reason})` : ""}`);
+await supabase.removeChannel(priv);
+
+// (c) Listen on the public channel for the whole window while the TV runs.
+let c = { listenedMs: 0, wantedMs: 0, heard: 0 };
+const wantedMs = cli.listen * 1000;
+console.log(`(c) listening on the public channel for ${wantedMs / 1000} s while the TV runs...`);
+const t0 = Date.now();
+await new Promise((r) => setTimeout(r, wantedMs));
+c = { listenedMs: Date.now() - t0, wantedMs, heard };
+console.log(`(c) listened ${c.listenedMs} ms; reports received: ${heard}`);
+
+const verdict = negativeVerdict({ pub: pubJoin.status, a, c });
+// (b) only once (a) and (c) have passed: one report, which the owner's phone must ignore.
+if (verdict.sendB) {
+  const sent = await pub.send({ type: "broadcast", event: "showing", payload: { v: 1, screen: "negative-check", ids: [cli.photo] } });
+  console.log(`(b) sent one report naming ${cli.photo}: ${sent}. Watch the owner's phone: it must show nothing different.`);
 }
 await supabase.removeChannel(pub);
-
-console.log(failed ? "RESULT: FAILED. The now row is unsafe; tell the planner (T9.4)." : "RESULT: (a) and (c) as required. (b) is the owner's to confirm on the phone.");
-process.exit(failed ? 1 : 0);
+await finish(verdict);

@@ -175,3 +175,19 @@ test("a new display time pushed over the events row: the screen advances at the 
   const heads = sent(net).map((s) => idsOf(s)[0]);
   expect([...new Set(heads)]).toEqual([id(10), id(20), id(30)]);
 });
+
+// Feature 012 T9.2a item 3 (US-57): a failure to start the reporter must not take the slideshow down.
+test("crypto.randomUUID throwing: the slideshow still shows and advances, and no tv-now join is made", async ({ page, net }) => {
+  await page.addInitScript(() => {
+    crypto.randomUUID = () => {
+      throw new Error("fixture: randomUUID unavailable");
+    };
+  });
+  await open(page, net, { report: true, channels: 2 });
+  await expectShowing(page, 10);
+  await page.clock.runFor(sec(5));
+  await expectShowing(page, 20);
+  await page.waitForTimeout(300);
+  expect(net.realtime.joins.filter((j) => j.topic === TOPIC)).toEqual([]);
+  expect(net.realtime.sent).toEqual([]);
+});

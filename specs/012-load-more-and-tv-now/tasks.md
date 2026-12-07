@@ -1963,7 +1963,7 @@ event-update counter. Leave all of them alone (design §4c).
       - **The counts** match T9.1.
       - **Flakes:** `nowrow` and `tv` passed 384 of 384.
       - **The findings** are T9.2a.
-- [ ] T9.2a **Round-1 findings (planner role, 2026-12-07).** Build them,
+- [x] T9.2a **Round-1 findings (planner role, 2026-12-07).** Build them,
       then send the delta to the same reviewer for a round 2. Push to
       `main` only after a Go.
       1. **The negative-check script must not pass without reaching the
@@ -2025,6 +2025,46 @@ event-update counter. Leave all of them alone (design §4c).
            no `tv-now` join is made. It must be red before the fix.
       4. **Spec only (done here):** T6.3's commit-order line is reworded,
          and T9.4 gains the reload order.
+      *Build record, 2026-12-07 (implementer), items 1-3. Item 4 was
+      spec only. Ticked: everything below was run.*
+      1. **Script verdict.** The decision is `negativeVerdict()` in
+         `test/live/negativeVerdict.mjs` (exit codes: PASS 0, FAIL 1,
+         INCONCLUSIVE 3; usage stays 2), unit-tested in
+         `src/test/negativeVerdict.test.ts`. Red first: **14 failed, 1
+         passed** against a throwing skeleton; then 15 of 15. The
+         script joins the public channel first, then (a) (only
+         `CHANNEL_ERROR` is a refusal, with the server's reason
+         printed), then (c) for its whole window (the time listened is
+         printed), and sends (b) only if both passed. Its last line is
+         `RESULT: PASS (a) (c); now check (b) on the phone`, or
+         `RESULT: FAIL ...` or `RESULT: INCONCLUSIVE ...`. Checked with
+         `node --check` only; **never run**, and it never touches the
+         live project.
+      2. **Rows** (`nowrow.spec.ts`), each red under its mutation, on
+         phone-390:
+         - (a) tap acts on the pointerdown photo: `down ? down.row :
+           s.row` to `s.row` goes red; with the `row.id !== id` guard
+           also removed it goes red too (it patches the wrong photo).
+           The guard removed on its own is **not** red: with the right
+           row it can never fire, so it is only pinned together with
+           the mutation.
+         - (b) refused join: the `CHANNEL_ERROR` dispatch removed goes
+           red.
+         - (c) back in view: the `shown` dispatch removed goes red.
+         - (d) by-id fetch only while visible: the fake records the
+           by-id reads, so it can count them. Removing the visibility
+           check goes red.
+         All four are green on the real code.
+      3. **randomUUID.** The row in `tv.spec.ts` (stubs
+         `crypto.randomUUID` to throw) was **red before the fix** (the
+         slideshow unmounted); the call is now in a `try` and the
+         reporter does nothing if it throws. Green. No other line of
+         `Slideshow.tsx` changed.
+      - **Counts, quiet machine:** lint clean; build clean, no
+        `/fixtures` route; `npm test` **750 passed** (37 files);
+        `test:db` **124 passed**; Playwright **1175 passed, 650
+        skipped, 0 failed** (the `guard.spec.ts` crosses are the
+        expected-fail rows).
 - [x] T9.3 **The negative-check script** for §7g step 4, added to the
       diff before T9.2: `test/live/tv-now-negative.mjs`.
       - It runs only by hand, with the site's public Supabase URL, its

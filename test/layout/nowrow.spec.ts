@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { test, expect, type Net } from "./net";
-import { boxOf, isPhoneProject, openManage } from "./helpers";
+import { boxOf, isPhoneProject, openManage, setVisibility } from "./helpers";
 import { FIXTURE_EVENT_ID, FIXTURE_TZ, fixturePhoto, fixtureUuid } from "../../src/test/layoutFixtures";
 
 // Feature 012 T7.4 (design §7e, "The now row"): the phone's "On the TV now" row, driven by
@@ -241,6 +241,51 @@ test.describe("the row", () => {
     report(net, "second", [1030, 1029, 1028]);
     await expect(labelOf(page)).toHaveText("On the TV now · 1 of 2 screens");
     expect(await shown(page)).toEqual([1055, 1056, 1057]);
+  });
+
+  // Feature 012 T9.2a item 2: what no earlier row pinned.
+  test("a tap acts on the photo that was under the finger when it came down, even after its slot changed", async ({ page, net }) => {
+    await open(page, net);
+    report(net, "s1", [1057, 1056, 1055]);
+    await expect.poll(() => shown(page)).toEqual([1055, 1056, 1057]);
+    await page.waitForTimeout(1_150);
+    const left = slotsOf(page).nth(0);
+    await left.hover();
+    await page.mouse.down();
+    report(net, "s1", [1050, 1057, 1056]); // 1050 (already known: no loading step) takes the left slot while the finger is down
+    await expect.poll(() => shown(page)).toEqual([1050, 1056, 1057]);
+    await page.mouse.up();
+    await expect.poll(() => net.patches().length).toBe(1);
+    expect(net.patches()[0].query).toContain(`id=eq.${fixtureUuid(1055)}`);
+    await page.waitForTimeout(300);
+    expect(net.patches()).toHaveLength(1);
+  });
+
+  test("a refused join shows 'The TV isn't reporting' at once, not after the 12 s wait", async ({ page, net }) => {
+    net.realtime.refuse(TOPIC);
+    await open(page, net, { waitJoin: false });
+    await expect(labelOf(page)).toHaveText("The TV isn't reporting. Use the list below.");
+    expect(net.realtime.joins.some((j) => j.topic === TOPIC && j.refused)).toBe(true);
+  });
+
+  test("coming back into view forgets the screens and waits for the TV again", async ({ page, net }) => {
+    await open(page, net);
+    report(net, "s1", [1057, 1056, 1055]);
+    await expect.poll(() => shown(page)).toEqual([1055, 1056, 1057]);
+    await setVisibility(page, "hidden");
+    await setVisibility(page, "visible");
+    await expect(labelOf(page)).toHaveText("Waiting for the TV…");
+    expect(await shown(page)).toEqual([null, null, null]);
+    expect(await nowSlot(page)).toBe(-1);
+  });
+
+  test("photos are fetched by id only while the page is visible", async ({ page, net }) => {
+    await open(page, net);
+    const byId = () => net.requests.filter((r) => r.method === "GET" && r.path === "/rest/v1/photos" && /id=in\./.test(r.query) && r.query.includes(fixtureUuid(1020))).length;
+    await setVisibility(page, "hidden");
+    report(net, "s1", [1020, 1019, 1018]); // none of them in the list
+    await page.waitForTimeout(800);
+    expect(byId()).toBe(0);
   });
 
   test("the slots and their tap targets are at least 44 x 44", async ({ page, net }) => {

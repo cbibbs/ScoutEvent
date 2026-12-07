@@ -392,7 +392,12 @@ export function Slideshow({
   // one `screen` id for this page load, and the current report at once on every (re)join.
   useEffect(() => {
     if (!report) return;
-    reportScreenRef.current = crypto.randomUUID();
+    // If an id cannot be made, the reporter does nothing and the slideshow runs on (US-57).
+    try {
+      reportScreenRef.current = crypto.randomUUID();
+    } catch {
+      return;
+    }
     let cancelled = false;
     let channel: ReturnType<typeof supabase.channel> | null = null;
     void (async () => {
