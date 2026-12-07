@@ -688,6 +688,11 @@ Only blocks Phase 3. Phases 1-2 can proceed in parallel.
       (`photo_originals.photo_id` primary key, `original_path` unique)
       does not depend on it, but T3.6's "confirmed gone" reasoning
       assumes one object per name.
+      *Resolved 2026-12-07 (T3P.30):* the export showed no plain unique
+      `(bucket_id, name)` index. Hosted Storage now has one per
+      **current** version, because objects can be versioned. Row 07 is
+      rewritten, and rows 05 and 10 now check that versioning is off for
+      both buckets. Run the corrected block before the budget opens.
 
       This is C7's "live" for 12-18. Capture itself, with the budget
       open, is first exercised by Feature 008 T6.9.
@@ -1285,6 +1290,18 @@ implementer's.
       (Feature 008 T6.9 step 1).** It replaces extending T3P.19's block,
       which has already run. The organizer runs it in the SQL editor;
       it is read-only.
+      **Corrected 2026-12-07 (T3P.30): rows 05, 07 and 10, and the stop
+      rules below.** Hosted Storage's schema now supports object
+      versioning (T3P.30), so:
+      - **row 05** reads both buckets and expects `DISABLED`;
+      - **row 07** matches the current-version unique index, since the
+        plain `(bucket_id, name)` index no longer exists;
+      - **row 10 (new)** counts noncurrent versions, delete markers and
+        versioned rows in each bucket, and expects none.
+
+      The organizer's run of 2026-12-02 was of the old block. **Run
+      this one before the budget opens**, and export the result as CSV
+      or JSON rather than a screenshot.
       ```sql
       select '01 functions named ' || v.n as item, count(p.oid)::text as result, v.expected
         from (values ('originals_upload_allowed', '1'), ('owner_objects_present', '1'),
@@ -1332,42 +1349,81 @@ implementer's.
                      'interval ''24 hours''') > 0)::text,
              'true'
       union all
-      select '05 originals bucket versioning_status',
+      select '05 bucket ' || b.id || ' versioning_status',
              coalesce(to_jsonb(b) ->> 'versioning_status', '(no such column)'),
-             '(no such column), or a value meaning off'
-        from storage.buckets b where b.id = 'originals'
+             'DISABLED'
+        from storage.buckets b where b.id in ('photos', 'originals')
       union all
       select '06 originals bucket columns',
              (select string_agg(k, ',' order by k) from jsonb_object_keys(to_jsonb(b)) k),
              '(record it)'
         from storage.buckets b where b.id = 'originals'
       union all
-      select '07 unique (bucket_id, name) index on storage.objects', count(*)::text, '1'
+      select '07 unique index on storage.objects (bucket_id, name) where archived_at is null',
+             count(*)::text, '1'
         from pg_indexes i
        where i.schemaname = 'storage' and i.tablename = 'objects'
-         and i.indexdef ilike 'create unique index % on storage.objects using btree (bucket_id, name)'
+         and i.indexdef ilike 'create unique index % on storage.objects using btree (bucket_id, name%) where (archived_at is null)'
       union all
       select '08 originals budget: rows, bytes', count(*) || ', ' || coalesce(sum(g.bytes)::text, 'none'), '1, 0'
         from public.originals_budget g
       union all
       select '09 migration 20261202000000 recorded', count(*)::text, '1'
         from supabase_migrations.schema_migrations m where m.version = '20261202000000'
+      union all
+      select '10 ' || v.b || ' objects: noncurrent, delete markers, versioned',
+             count(*) filter (where (to_jsonb(o) ->> 'archived_at') is not null) || ', '
+               || count(*) filter (where (to_jsonb(o) ->> 'is_delete_marker')::boolean) || ', '
+               || count(*) filter (where (to_jsonb(o) ->> 'is_versioned')::boolean),
+             '0, 0, 0'
+        from (values ('photos'), ('originals')) v(b)
+        left join storage.objects o on o.bucket_id = v.b
+       group by v.b
       order by 1;
       ```
       Every row with an expected value must match. **If a row differs,
       do not open the budget**, and tell the planner:
-      - **Row 05 shows a value, or row 06 lists any key mentioning
-        versions:** the bucket may keep a deleted original as an older
-        version. Then T3.6's "gone" would not mean gone (principle 2),
-        and deletion needs redesigning.
-      - **Row 07 is 0:** paste `select indexdef from pg_indexes where
-        schemaname = 'storage' and tablename = 'objects';`. "One object
-        per name" rests on that index.
+      - ~~Row 05 shows a value, or row 06 lists any key mentioning
+        versions~~ *(replaced 2026-12-07: on a healthy project row 05
+        reads `DISABLED` and row 06 lists `versioning_status`, so this
+        rule, read literally, stops every run)*.
+      - **Row 05 is not `DISABLED` for either bucket, or row 10 is not
+        `0, 0, 0`:** versioning is on, or has been. A delete then adds a
+        delete marker and keeps the bytes as a noncurrent version, so
+        T3.6's deletion would never confirm "gone" (T3P.30). **Do not
+        change the setting:** a bucket can never return to `DISABLED`.
+        Stop, and tell the planner.
+      - **Row 05 reads `(no such column)`:** Storage's schema is not the
+        one T3P.30 read. Stop, and tell the planner.
+      - **Row 07 is 0:** paste `select indexname, indexdef from
+        pg_indexes where schemaname = 'storage' and tablename =
+        'objects' order by 1;`. "One current object per name" rests on
+        that index.
       - **Rows 01-04:** the migration did not apply as written.
+      - Row 06 is a record only.
 
       The implementer runs the block against the local harness to check
       it parses (as for T3P.19), with row 09 removed there, and records
       that here. Tick when the organizer's run matches.
+      **Harness check of the corrected block, 2026-12-07 (planner
+      role):** a throwaway Postgres 16 cluster with `test/db/stubs.sql`,
+      every migration, `after_migrations.sql`, and a stub
+      `supabase_migrations.schema_migrations`, so row 09 ran too.
+      - **On the stub as it is today** (a plain unique `(bucket_id,
+        name)` index, no versioning columns), the block parses and runs.
+        Row 05 reads `(no such column)` and row 07 reads `0`, as they
+        should for a schema that is not the live one. The **old** row 07
+        reads `1` there, which is why the earlier harness check passed
+        while the live run returned 0.
+      - **On a live-shaped stub** (T3P.30's columns and indexes, from
+        supabase/storage migrations 0062, 0065-0067, 0071 and 0072), all
+        29 rows match. Row 05 is `DISABLED` for both buckets, row 07 is
+        `1`, and row 10 is `0, 0, 0` for both. The old row 07 reads `0`
+        there, reproducing the organizer's result.
+      - **With `originals` set to `ENABLED`,** and one original deleted
+        the way Storage does it (the row archived and a delete marker
+        written), row 05 reads `ENABLED` and row 10 `1, 1, 2`. Both
+        stop the run, as intended.
 - [x] T3P.19 **Live, read-only, after the migration has applied, and
       before the budget is opened** (Feature 008 T6.9 step 1, and T5.9).
       The organizer runs this in the SQL editor. It completes T1.2.
@@ -1710,7 +1766,7 @@ applies.
       tell the maintainer"). The client can't tell "deleted by an earlier
       run" from "never uploaded". At that point the maintainer advice is
       the right advice, so no change.
-- [ ] T3P.30 **`storage.objects` is versioned now (read live 2026-12-07,
+- [x] T3P.30 **`storage.objects` is versioned now (read live 2026-12-07,
       from Feature 012 T0.3's row 8). Planner work before Feature 008
       T6.9 opens the budget.**
       - **The live indexes** (organizer's export):
@@ -1751,6 +1807,178 @@ applies.
         3. Feature 008 T6.9 step 1 runs the corrected block. T3.10's
            question ("one object per name") is answered: **one current
            object per name**.
+
+      **Done 2026-12-07 (planner role). The planner's part is complete:
+      no migration.** The organizer's run of the corrected block is
+      T3P.23's tick. T3P.31 is the implementer's.
+
+      **How versioning works.** Sources:
+      - **Source:** `github.com/supabase/storage` at `2ef33f3` (main,
+        2026-12-04), cloned and read 2026-12-07. Hosted Storage may run
+        another version, so the live block is the check of record.
+      - **Documentation:** `supabase.com/docs/guides/storage/buckets/object-versioning`,
+        `…/management/delete-objects` and `…/buckets/lifecycle-policies`,
+        each "Updated Nov 25, 2026", read 2026-12-07. Versioning is
+        marked **"Public Alpha"**.
+
+      What they say:
+      - **The bucket setting** is `storage.buckets.versioning_status`,
+        `text not null default 'DISABLED'`, one of `DISABLED`, `ENABLED`
+        and `SUSPENDED` (`migrations/tenant/0062-object-versioning-core.sql`
+        lines 6-7 and 18-20). Added 2026-08-18, writable since 2026-10-09
+        (`0074`).
+      - **Off by default, for existing and new buckets.**
+        - The column's default fills every existing bucket (0062:6-7).
+        - The API creates a bucket `DISABLED` unless asked
+          (`src/storage/database/pg.ts:670`). A bucket made by SQL, as
+          `20261201000000` makes `originals`, takes the column default.
+        - Documentation: "`DISABLED`: Versioning has never been turned
+          on. This is the default."
+      - **One way only.** `DISABLED` can become `ENABLED`, and then
+        `ENABLED` and `SUSPENDED` swap freely. Nothing returns to
+        `DISABLED`, and `DISABLED` cannot become `SUSPENDED`. A trigger
+        enforces it (`0074-unlock-object-versioning.sql:3-26`), and the
+        documentation's status table agrees.
+      - **Who can turn it on:**
+        - the API's `createBucket` or `updateBucket` (service role). On
+          a multi-tenant host this is gated by a per-project feature
+          flag (`src/storage/versioning/guards.ts:11-31`). *Unverified:*
+          whether hosted projects have that flag on. The documentation
+          shows the SDK call with no flag. Also unverified: whether the
+          dashboard has a switch for it.
+        - a direct SQL `update` of the column. Only the transition
+          trigger guards it. The service-role trigger covers only the
+          lifecycle columns (`0068-bucket-lifecycle-configuration.sql:150-158`).
+      - **Object columns** (0062:40-43):
+        - `archived_at timestamptz`: null for the current version, a
+          time for a noncurrent one;
+        - `is_delete_marker boolean not null default false`;
+        - `is_versioned boolean not null default false`: true when
+          written while `ENABLED`;
+        - `version text` already existed and holds the version id.
+
+        The indexes are the ones in the organizer's export (0065-0067,
+        0071, 0077, 0078). `bucketid_objname` was dropped on 2026-09-11
+        (0072).
+      - **A delete with no version id**, which is what `remove()` sends:
+        - **`DISABLED`:** the current row is deleted (`DELETE … AND
+          archived_at IS NULL`), and its bytes are removed
+          (`pg.ts:1777-1830`; `src/storage/object.ts:405-500`).
+        - **`ENABLED`:** the current row is archived (`archived_at =
+          clock_timestamp()`), and a delete-marker row with no metadata
+          becomes the current version. No bytes are freed: "A delete
+          marker keeps every versioned row" (`object.ts:477`;
+          `pg.ts:1534-1540, 1567-1600, 1784-1800`).
+        - **`SUSPENDED`:** a marker replaces the one non-versioned row in
+          place, freeing only its bytes. Versioned rows are archived.
+
+        The documentation's table "Writes and deletes by status" says
+        the same.
+      - **Lifecycle rules** delete noncurrent versions only, and do
+        nothing while a bucket is `DISABLED` (documentation;
+        `pg.ts:3694`).
+      - **RLS** applies to every version (documentation, "Permissions").
+
+      **What the live project holds.** `originals` read `DISABLED` live on
+      2026-12-02 (T3.10's record, row 05). `photos` has not been read.
+      The corrected row 05 reads both, and row 10 shows whether either
+      bucket holds any noncurrent row or delete marker.
+
+      **Item 1: done.** T3P.23's block, rows 05, 07 and 10, and its stop
+      rules. The harness check is recorded under T3P.23.
+
+      **Item 2: decided. No migration. The two functions keep counting
+      every row with a given name, current or not.**
+      - **Why.** Under versioning, a noncurrent row or a delete marker
+        means the bytes still exist.
+        - Counting only current objects would make `owner_objects_present`
+          answer "absent" after a delete that only wrote a marker. T3.6
+          would then delete the photo row while its original persisted
+          as a noncurrent version. That is the unfindable but persisting
+          image that `PROJECT.md` ("Where the data lives") orders
+          deletion to avoid, and that principle 2 rules out.
+        - Counting every row fails safe. Deletion refuses to confirm
+          "gone", the photo stays, and the owner sees the failure.
+        - Likewise `orphan_originals` keeps listing such a name, so the
+          sweep's `remaining` stays above zero and warns rather than
+          falling silent.
+      - **With versioning off** (rows 05 and 10, before the budget
+        opens), every row is current. The two readings then give the
+        same answer, so there is nothing to change.
+      - **Observed on the harness** with `originals` set `ENABLED` and one
+        original deleted Storage's way: both functions return the
+        deleted name, twice, once per row. The client reads a set, so
+        the repeat is harmless.
+      - **Also observed, recorded, not changed:** the budget predicate
+        counts a delete marker, which has no `size`, at the bucket's
+        limit of 25 MiB. A versioned `originals` bucket would close the
+        budget after a few deletions. That fails closed.
+      - **Pinned by T3P.31**, so that nobody "tidies" the functions into
+        counting current objects only.
+
+      **Item 3.** Feature 008 T6.9 is amended: its preconditions name the
+      corrected block, and step 8 confirms the bucket empty by SQL. So
+      are T5.9 (rows 05 and 10 again before the budget is raised), T7.3
+      and T6.4's run book ("never turn on versioning"). Design §3b's
+      guard table and §3c are amended, and so is `PROJECT.md`, "Where
+      the data lives".
+- [ ] T3P.31 **The harness mirrors hosted Storage's versioning schema,
+      and two cases pin T3P.30's decision.** Not a gate for the budget:
+      the live block is. No migration.
+      1. **`test/db/stubs.sql`.**
+         - `storage.buckets` gains `versioning_status text not null
+           default 'DISABLED'`, with its `check` on the three values.
+         - `storage.objects` gains `version text`, `archived_at
+           timestamptz`, `is_delete_marker boolean not null default
+           false` and `is_versioned boolean not null default false`.
+         - `bucketid_objname` is replaced by Storage's own indexes:
+           - `idx_objects_current_version`, unique on `(bucket_id, name
+             collate "C") where archived_at is null`;
+           - `idx_objects_null_version`, unique on the same `where not
+             is_versioned`;
+           - `objects_bucket_id_name_version_key`, unique on `(bucket_id,
+             name collate "C", version) nulls not distinct`;
+           - `idx_objects_delete_markers`.
+         - The comment names supabase/storage's migrations and T3P.30,
+           and "one object per name" becomes "one current object per
+           name".
+
+         **Verify:** `npm run test:db` passes exactly as before (116 at
+         the time of writing).
+      2. **Two cases, appended to `cases.sql`.**
+         - "T3P.31 owner_objects_present reports a name whose rows are a
+           noncurrent version and a delete marker".
+           - Seed in E1's `originals` folder:
+             - `kept`: a noncurrent row (`archived_at` set,
+               `is_versioned` true) and a delete-marker row
+               (`is_delete_marker` and `is_versioned` true, no
+               metadata);
+             - `noncurrent-only`: one noncurrent row.
+           - As the owner, ask for `kept`, `noncurrent-only` and
+             `absent`. Expect `kept` and `noncurrent-only` in the
+             answer, and `absent` not.
+         - "T3P.31 orphan_originals lists a name whose only rows are a
+           noncurrent version and a delete marker". Seed `kept` as above,
+           with no reservation. As the owner, it is in the answer.
+
+         Both pass on today's functions. **Breakage:** in the working
+         tree, add `and o.archived_at is null and not
+         o.is_delete_marker` to both functions' reads of
+         `storage.objects`. Both cases must fail, and nothing else. Then
+         restore it, and `git diff -- supabase` must be empty.
+      3. **Review:** with the next merge that touches `test/db/`. Feature
+         012's Phase 6 also edits `stubs.sql`, so the two stub edits can
+         be reviewed together.
+
+      **Prototyped by the planner, 2026-12-07,** in a scratch copy of
+      `test/db/`, outside the repository:
+      - with the stub change, all 116 existing cases pass, and so do the
+        2 new ones (118);
+      - with the breakage, exactly the 2 new ones fail (116 pass, 2
+        fail).
+
+      Nothing was committed from it. Write the cases from this
+      description.
 
 ## Phase 4 — Storage visibility (US-20)
 

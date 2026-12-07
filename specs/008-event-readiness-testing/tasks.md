@@ -523,7 +523,11 @@ in front of them.
       `originals` bucket is empty after T6.9. After upgrading: confirm
       the plan shows Pro, the guest page and slideshow serve, and then
       **raise the originals budget to the course figure, ~12 GB** (2 ×
-      ~1,100 × up to 5 MB; design §15k). If the staff weekend turns out
+      ~1,100 × up to 5 MB; design §15k).
+      *Amended 2026-12-07 (Feature 006 T3P.30):* just before raising the
+      budget, re-run Feature 006 T3P.23's rows 05 and 10. Both buckets
+      must still read `DISABLED` and `0, 0, 0`. Two courses' originals
+      are about to arrive, and their deletion at retention relies on it. If the staff weekend turns out
       to be before 01-22 (Q8), the date does not move by itself. Put
       design §15i Q8's consequence to the organizer.
 - [ ] T5.10 **[Free] R2's billing terms, by 2026-12-11.** Feature 006
@@ -648,6 +652,10 @@ in front of them.
         object there that no reservation names as an orphan, and the
         next deletion in that event's sweep deletes it. That includes
         nested paths and the dashboard's `.emptyFolderPlaceholder`.
+        **Never turn on object versioning for the `photos` or
+        `originals` bucket** (Feature 006 T3P.30; added 2026-12-07).
+        With it on, deleting a photograph keeps its bytes, and it can
+        never be turned fully off again.
       - **The course laptop.** Power plugged in, sleep and screen-saver
         off, the browser in full screen on the slideshow, and the
         owner signed in there the day before. The same laptop for the
@@ -809,6 +817,12 @@ in front of them.
             bucket is empty. Anything still there has no photograph,
             by construction. Delete it in the dashboard, and record it
             as a finding with its time and size;
+            *amended 2026-12-07 (Feature 006 T3P.30):* also confirm by
+            SQL: `select count(*) from storage.objects where bucket_id
+            = 'originals';` returns **0**. That counts noncurrent
+            versions and delete markers too, which a listing hides by
+            default. Anything above 0 with an empty listing means
+            versioning has been turned on: stop, and tell the planner;
          5. delete the test event.
       Not covered, and still first met at the dry run: the venue
       network, many phones at once, and staff's own phones.
@@ -821,6 +835,13 @@ in front of them.
         - Feature 006's client half is live (its T3.10), including
           migration `20261202000000`;
         - Feature 006 T3P.23's block has passed;
+          *amended 2026-12-07 (Feature 006 T3P.30):* the **corrected**
+          block, whose rows 05 and 10 show that neither bucket is
+          versioned and row 07 matches today's index. The run of
+          2026-12-02 used the old block and does not count. With
+          versioning on, a deletion here would keep the original's
+          bytes, so this precondition is what makes step 6's "gone"
+          mean gone;
         - the owner's originals page (Feature 006 T3P.6) is live. It
           shows each original's size and format for step 3, and whether
           it arrived for step 4.
@@ -985,6 +1006,10 @@ gets set up. Design §15b and §12a-i.
          the budget, and each event's window closing.
       3. Only then confirm that the `originals` bucket is empty and
          storage is under the free ceiling.
+         *Amended 2026-12-07 (Feature 006 T3P.30):* "empty" by SQL as
+         well, as in T6.9 step 8.4: `select count(*) from
+         storage.objects where bucket_id = 'originals';` returns 0.
+         That count includes noncurrent versions and delete markers.
 
       Both windows close weeks before, so normally nothing can arrive.
       The wait is what makes "empty" final rather than momentary.

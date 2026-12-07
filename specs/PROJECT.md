@@ -193,6 +193,23 @@ so they come back to Supabase (Feature 006 §1a, amended 2026-11-30).
   **Never delete a `photo_originals` row by hand.** The sweep treats an
   object without one as an orphan, and deletes it.
 
+  **Never turn on object versioning for `photos` or `originals`.**
+  *Added 2026-12-07 (Feature 006 T3P.30).* Hosted Storage can now keep
+  versions per bucket (`storage.buckets.versioning_status`, default
+  `DISABLED`, public alpha).
+  - With it on, a `remove()` writes a delete marker and keeps the bytes
+    as a noncurrent version. That keeps an image a person deleted.
+  - Once on, it can be suspended but never turned back to `DISABLED`.
+  - The two functions above count every row with a name, noncurrent
+    versions and delete markers included. So with versioning on,
+    deletion fails safe and never reports "gone". **Keep them that
+    way.** Counting only current objects would report a kept image as
+    deleted.
+  - Feature 006 T3P.23's live block checks both buckets before the
+    originals budget opens. "One object per name" is now one
+    **current** object per name; Storage's unique index is per current
+    version.
+
 ## Access control
 
 RLS is the enforcement point, not client code. These rules have held

@@ -2583,3 +2583,24 @@ path's first production test into its second.
 >   event's display-copy sizes with T2.1's query. They are the first
 >   sample of fresh phone-camera photographs, which is what §2b's
 >   planning figure is standing in for.
+
+> **Amended 2026-12-07: Storage versioning (Feature 006 T3P.30).** What
+> it means for this pre-test, whichever days it runs (01-15 to 01-20 as
+> planned, or earlier once its preconditions hold):
+> - **The steps, the budget and the dates do not change.** Versioning is
+>   off by default for every bucket, and `originals` read `DISABLED` live
+>   on 2026-12-02. No migration is needed, so nothing new has to deploy
+>   before it.
+> - **One precondition is new:** Feature 006 T3P.23's **corrected**
+>   block passes before step 1. Its rows 05 and 10 show that neither
+>   bucket is versioned, and row 07 matches today's index. The old
+>   block's row 07 fails on a healthy project, and would have stopped
+>   step 1 for no reason.
+> - **Step 8's "empty" is also read by SQL** (a count of every
+>   `originals` row), because a bucket listing hides noncurrent versions
+>   and delete markers.
+> - **If rows 05 or 10 show versioning, the test does not run.**
+>   Deleting a test photograph would keep its original's bytes, and
+>   these are photographs of real people. It then goes to the planner.
+>   There is no quick fix: versioning can be suspended but never turned
+>   back off, so the remedy would be a new bucket and a migration.

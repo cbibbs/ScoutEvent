@@ -904,7 +904,7 @@ migration.
 | Guard | Before | Now |
 |---|---|---|
 | Only the submitter | a one-hour window (did not hold) | the name is returned only to the caller of the submission that created the photo |
-| Write once | `original_path is null` | one reservation per photo (primary key); one object per name (Storage's unique `(bucket_id, name)`; no UPDATE policy, so no overwrite) |
+| Write once | `original_path is null` | one reservation per photo (primary key); one object per name (Storage's unique `(bucket_id, name)`; no UPDATE policy, so no overwrite). *Corrected 2026-12-07 (T3P.30):* one **current** object per name. Storage's unique index is now `(bucket_id, name) where archived_at is null`, because objects can be versioned. With versioning off for the bucket, checked before the budget opens (T3P.23 rows 05 and 10), every row is current, so this holds as written |
 | Only a recent photo | `created_at` within an hour | the reservation is under an hour old when the upload is checked |
 | Own event's folder | a path regex | the name is chosen by the server inside the photo's event; the predicate also checks the folder is that event |
 | One photo per original (review finding 2) | none | `original_path` unique; `photo_id` primary key |
@@ -1361,6 +1361,23 @@ feature (§6) can replace the public probe with it. This feature does
 not: the public probe is verified, and works while the bucket is
 public.
 
+> **Versioning, 2026-12-07 (T3P.30).** Hosted Storage can now keep
+> object versions per bucket (`storage.buckets.versioning_status`,
+> default `DISABLED`). With it on, a `remove()` archives the object and
+> writes a delete marker, and keeps the bytes.
+> - **"No such object" means no row of any kind with that name**:
+>   current, noncurrent, or a delete marker. That is what both
+>   functions read today, and it must stay so. A noncurrent row is an
+>   original that still exists, so counting only current objects would
+>   let deletion report "gone" while the bytes persisted.
+> - **Both buckets must stay unversioned.** Versioned, deletion would
+>   fail safe and never complete, the sweep would keep finding the
+>   name, and the budget would count each delete marker at the bucket's
+>   limit. The setting cannot be turned back to `DISABLED`.
+> - **Checked:** T3P.23 rows 05 and 10 before the budget opens, and
+>   again before it is raised for the course (Feature 008 T5.9).
+>   **Pinned:** T3P.31's cases.
+
 ### The migration (T3P.25)
 
 A sketch for the implementer, not the file:
@@ -1691,6 +1708,7 @@ handled:
 | A direct upload is re-checked when it completes | The brakes stop honest uploads in flight. The 24-hour lifetime keeps slow batches inside it | Honest uploads in flight land after a delete or a pause. The sweep removes a deleted photo's one at the next deletion |
 | A signed upload URL lands after its photo is deleted | The sweep removes it at the next deletion, and the run book waits it out | T3P.20 was conservative. Nothing changes |
 | The signed-URL lifetime is 2 hours | The run book waits 2 hours | The run book waits the measured value |
+| *(Added 2026-12-07, T3P.30.)* A bucket is versioned | Deletion never confirms "gone", so the photo stays and the owner sees the failure; the sweep keeps finding the name; the budget closes early. Fails safe, but stop and redesign: the setting cannot be undone | The checked state (T3P.23 rows 05 and 10): every row is current, as designed |
 
 ### Testing
 
