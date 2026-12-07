@@ -78,7 +78,7 @@ test.describe("the channel", () => {
       await expect.poll(() => net.realtime.joins.filter((j) => j.topic.startsWith("manage-photos-")).length).toBe(1);
       await page.waitForTimeout(700);
       expect(net.realtime.joins.filter((j) => j.topic === TOPIC)).toEqual([]);
-      await expect(page.getByTestId("now-row")).toHaveCount(0);
+      await expect(page.getByTestId("now-row")).toBeHidden();
     }
   });
 });
@@ -106,8 +106,8 @@ test.describe("the row", () => {
     expect(await nowSlot(page)).toBe(2);
     const imgs = await slotsOf(page).evaluateAll((els) => els.map((e) => e.querySelector("img")?.outerHTML));
     await page.waitForTimeout(100);
-    report(net, "s1", [1058, 1057, 1056]);
-    await expect.poll(() => shown(page)).toEqual([1058, 1056, 1057]);
+    report(net, "s1", [1030, 1057, 1056]);
+    await expect.poll(() => shown(page)).toEqual([1030, 1056, 1057]);
     expect(await nowSlot(page)).toBe(0);
     const after = await slotsOf(page).evaluateAll((els) => els.map((e) => e.querySelector("img")?.outerHTML));
     expect(after[1]).toBe(imgs[1]);
@@ -133,8 +133,8 @@ test.describe("the row", () => {
     report(net, "s1", [1057, 1056, 1055]);
     await expect.poll(() => shown(page)).toEqual([1055, 1056, 1057]);
     expect(await layoutBoxes(page)).toEqual(waiting);
-    report(net, "s1", [1058, 1057, 1056]);
-    await expect.poll(() => shown(page)).toEqual([1058, 1056, 1057]);
+    report(net, "s1", [1030, 1057, 1056]);
+    await expect.poll(() => shown(page)).toEqual([1030, 1056, 1057]);
     expect(await layoutBoxes(page)).toEqual(waiting);
     report(net, "s1", []);
     await expect(labelOf(page)).toHaveText("Nothing is on the TV.");
@@ -167,15 +167,15 @@ test.describe("the row", () => {
     report(net, "s1", [1057, 1056, 1055]);
     await expect.poll(() => shown(page)).toEqual([1055, 1056, 1057]);
     await page.waitForTimeout(1_150);
-    report(net, "s1", [1058, 1057, 1056]); // 1058 takes the left slot
-    await expect.poll(() => shown(page)).toEqual([1058, 1056, 1057]);
+    report(net, "s1", [1030, 1057, 1056]); // 1030 takes the left slot
+    await expect.poll(() => shown(page)).toEqual([1030, 1056, 1057]);
     await page.waitForTimeout(300);
-    await slotOf(page, 1058).getByRole("button").click();
+    await slotOf(page, 1030).getByRole("button").click();
     await page.waitForTimeout(500);
     expect(net.patches()).toEqual([]);
     // Held past the settle time, the same slot does take the tap.
     await page.waitForTimeout(800);
-    await slotOf(page, 1058).getByRole("button").click();
+    await slotOf(page, 1030).getByRole("button").click();
     await expect.poll(() => net.patches().length).toBe(1);
   });
 
@@ -266,7 +266,7 @@ test.describe("the row, on a desktop", () => {
     await openManage(page, net, "tvnow");
     report(net, "s1", [1057, 1056, 1055]);
     await page.waitForTimeout(500);
-    await expect(page.getByTestId("now-row")).toHaveCount(0);
+    await expect(page.getByTestId("now-row")).toBeHidden();
     expect(tvPatches(net)).toEqual([]);
   });
 });

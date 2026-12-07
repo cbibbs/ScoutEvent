@@ -1595,7 +1595,7 @@ Merge B. Starts only after T0.2 and T0.3 cleared their stop conditions.
 
 ## Phase 7 — The phone: what's on the TV now (US-56; design §4d-§4g, §4j)
 
-- [ ] T7.1 **Skeletons and the whole test files.** These three modules
+- [x] T7.1 **Skeletons and the whole test files.** These three modules
       export §4j's interfaces and §4e's constants, with every body
       throwing "not implemented":
       - `src/lib/slideshow/nowShowing.ts`;
@@ -1611,11 +1611,11 @@ Merge B. Starts only after T0.2 and T0.3 cleared their stop conditions.
       design §4j (`Slot`, `NowAction` with `rows`, `gone` and
       `missing`, and `rowsWanted`). Its tests include §7d's 2026-12-07
       box: the fill order, rows and the latch.
-- [ ] T7.2 **Implement `nowShowing.ts` and `photosById.ts`.**
+- [x] T7.2 **Implement `nowShowing.ts` and `photosById.ts`.**
       `fetchPhotosByIds` reads this event's photos only, through the
       existing `photos` policy, and makes no request for no ids.
       **Verify:** their cases pass, and lint is clean.
-- [ ] T7.3 **Implement `nowOnTv.ts`** (§4d, §4e, §4g; P5-P8):
+- [x] T7.3 **Implement `nowOnTv.ts`** (§4d, §4e, §4g; P5-P8):
       - **the reducer:** `shown`, `report`, `tick` and `joinFailed`.
         Slots keep their photo, and a new one replaces the oldest. A
         tick that changes nothing returns the same object;
@@ -1631,7 +1631,7 @@ Merge B. Starts only after T0.2 and T0.3 cleared their stop conditions.
       - `rows`, `gone` and `missing` follow §4j's box. `off` is never
         cleared except by a new photo in the slot.
       - `rowsWanted` lists slot ids with no row that are not missing.
-- [ ] T7.4 **The now row's layout rows, written red** (§7e, "The now
+- [x] T7.4 **The now row's layout rows, written red** (§7e, "The now
       row"), in `test/layout/nowrow.spec.ts`.
       - They use `net.realtime.answer()` and
         `pushBroadcast("tv-now:<fixture event id>", "showing", …)`.
@@ -1643,7 +1643,7 @@ Merge B. Starts only after T0.2 and T0.3 cleared their stop conditions.
       *Amended 2026-12-07:* include design §7e's 2026-12-07 rows for the
       now row: the fill order, the latch after a put-back, and empty
       slots holding no image and no button.
-- [ ] T7.5 **`NowOnTv.tsx`: the channel, the state and the row** (§4d-§4f,
+- [x] T7.5 **`NowOnTv.tsx`: the channel, the state and the row** (§4d-§4f,
       §4j).
       *Superseded in part 2026-12-07* (design §4j's box). Where the two
       differ, this note wins:
@@ -1702,7 +1702,7 @@ Merge B. Starts only after T0.2 and T0.3 cleared their stop conditions.
       - not reporting after 12 s and after 25 s;
       - two screens;
       - 44 × 44 slots.
-- [ ] T7.6 **The tap** (§4g; P6).
+- [x] T7.6 **The tap** (§4g; P6).
       - On `pointerdown`, record the slot, its photo id, its `since`
         and the time.
       - On `click`, act on `tapTarget(...)`'s id. Only if that row is
@@ -1724,6 +1724,51 @@ Merge B. Starts only after T0.2 and T0.3 cleared their stop conditions.
       - a tap about 300 ms after a slot changed sends nothing.
 
       The whole `test:layout` suite is green.
+
+*Verification record, 2026-12-07 (implementer), Phase 7 (T7.1-T7.6).*
+- **T7.1.** The three skeletons throw "not implemented"; their test
+  files hold every §7d case (71 new cases, plus `nowShowing.test.ts`'s
+  and `nowOnTv.test.ts`'s constants cases). `npm test`: **69 failed,
+  666 passed**. Every failure reads "not implemented". The 666 are the
+  664 before plus the two constants cases. Committed red.
+- **T7.2.** `nowShowing.ts` and `photosById.ts`: their cases pass. Lint
+  clean.
+- **T7.3.** `nowOnTv.ts`: all 45 cases pass, including the `toBe`
+  identity checks. `npm test` **735 passed, 0 failed**. Lint clean.
+- **T7.4.** `test/layout/nowrow.spec.ts`, 13 rows (10 on the phone
+  projects, 1 channel row on all, 1 desktop row), written before any
+  UI. Against the code as it was: **36 failed** (every phone row, on
+  three phone projects), and the two desktop rows passed as baselines
+  (no join, no row), on both desktop projects. The new scenario
+  `tvnow` is `busy` with UUID ids on the TV's photos (see "Spec gaps"
+  below).
+- **T7.5-T7.6.** `useNowOnTv.ts`, `NowOnTv.tsx`, and the wiring in
+  `PhotoManager.tsx` (`patchNow` in `reconcileAfterPatch`, `refreshTv`,
+  `loadMoreSlideshow` and `topUpSlideshow`; `goneNow` in
+  `reconcileAfterDelete`; both in the callbacks' dependency arrays;
+  `data-testid="tv-list"` on the list's grid). T7.4's rows: **40
+  passed, 25 skipped** (the skips are the phone rows on the two desktop
+  projects, and the desktop rows on the phones). Mutation: with
+  `NOW_SETTLE_MS = 0` the "about 300 ms" row fails; restored. The whole
+  `test:layout` suite: **1154 passed, 606 skipped, 0 failed**, the
+  `guard.spec.ts` crosses being the expected-fail rows. Lint clean.
+- **Not seen in a browser by a person.** The rows drive a real
+  browser against fixtures; nobody has looked at the row on a phone.
+  That is T9.4's job.
+- **Spec gaps found, resolved without a design change:**
+  1. `parseReport` accepts UUIDs only (§4j), but every fixture photo's
+     id is `p01040` style. T7.4 says to use the existing scenarios.
+     Added the `tvnow` scenario (the `busy` scenario with UUID ids on
+     its TV photos) and `fixtureUuid()`, rather than loosen the parser
+     or renumber every fixture.
+  2. §7d wants "the same report twice returning the same state
+     object", but a heartbeat is the same report again and must move
+     the screen's last-heard time, or the screen would go stale at 25
+     s. The reducer returns the same object only for the same report at
+     the same `now`; a later repeat keeps every slot object and the
+     `slots` array unchanged (tested with `toBe`).
+  3. The reducer's, state's and action creators' names beyond §4j's box
+     (`nowReducer`, `initialNowState`) are the implementer's.
 
 ## Phase 8 — The TV: the reporter (US-57; design §4c, §4i)
 

@@ -73,6 +73,8 @@ import {
 } from "./sections";
 import { phoneOrder } from "./phoneOrder";
 import { LG_MIN_WIDTH, useMinWidth } from "./useMinWidth";
+import { NowOnTv } from "./NowOnTv";
+import { useNowOnTv } from "./useNowOnTv";
 import {
   canAct,
   canRefresh,
@@ -338,6 +340,14 @@ export function PhotoManager({
   // it happened at. `genRef` mirrors `gen` for the load's continuation, which
   // must read the generation current when the response lands.
   const desktop = useMinWidth(LG_MIN_WIDTH);
+  // The phone's "On the TV now" row (Feature 012 §4d-§4g): its channel, state and rows.
+  // `patch` and `gone` are stable, so the realtime channel below is not re-subscribed.
+  const { view: nowTvView, patch: patchNow, gone: goneNow } = useNowOnTv({
+    supabase,
+    eventId,
+    enabled: !desktop,
+    seed: [...tvRecent, ...initialSlideshow.items],
+  });
   const [lastLoad, setLastLoad] = useState<LoadOutcome>(null);
   const [gen, setGen] = useState(0);
   const genRef = useRef(0);
@@ -505,9 +515,10 @@ export function PhotoManager({
         ),
       );
       updateTiles((prev) => reconcileRows(prev, rows));
+      patchNow(rows);
       scheduleCountRefresh();
     },
-    [scheduleCountRefresh, updateTiles],
+    [scheduleCountRefresh, updateTiles, patchNow],
   );
 
   const reconcileAfterDelete = useCallback(
@@ -527,9 +538,10 @@ export function PhotoManager({
       setSlideshow((prev) => removeIdsFromSection(prev, ids));
       setLibrary((prev) => removeIdsFromSection(prev, ids));
       updateTiles((prev) => reconcileDeleted(prev, ids));
+      goneNow(ids);
       scheduleCountRefresh();
     },
-    [scheduleCountRefresh, updateTiles],
+    [scheduleCountRefresh, updateTiles, goneNow],
   );
 
   // Realtime: patch, remove or insert already-loaded rows live across all three
@@ -791,6 +803,7 @@ export function PhotoManager({
           items: mergeLoaded(prev.items, data),
           count: typeof count === "number" ? count : prev.count,
         }));
+        patchNow(data);
         setTvLast(null);
       }
     } catch {
@@ -798,7 +811,7 @@ export function PhotoManager({
     } finally {
       setTvTopEpoch((n) => n + 1);
     }
-  }, [eventId, supabase, refreshCounts]);
+  }, [eventId, supabase, refreshCounts, patchNow]);
 
   const topUpLibrary = useCallback(async () => {
     if (libInFlightRef.current) return;
@@ -897,6 +910,7 @@ export function PhotoManager({
     const { data } = await slideshowPage(supabase, eventId, last ? cursorOf(last) : null, false);
     if (data) {
       setSlideshow((prev) => ({ ...prev, items: mergeLoaded(prev.items, data) }));
+      patchNow(data);
     }
     setLoadingMore((prev) => {
       const next = new Set(prev);
@@ -997,6 +1011,7 @@ export function PhotoManager({
     if (r.ok) {
       tvReplacedAtRef.current = performance.now();
       updateTiles(() => replaceTiles(r.rows));
+      patchNow(r.rows);
       setTvLoadFailed(false);
     } else {
       setRefreshFailed(true);
@@ -1004,7 +1019,7 @@ export function PhotoManager({
     }
     refreshingRef.current = false;
     setRefreshing(false);
-  }, [eventId, supabase, updateTiles]);
+  }, [eventId, supabase, updateTiles, patchNow]);
 
   // The phone was unlocked or the browser brought back: catch up.
   useEffect(() => {
@@ -1477,6 +1492,7 @@ export function PhotoManager({
 
         {/* Phone */}
         <div className="lg:hidden">
+          <NowOnTv view={nowTvView} busyIds={busyIds} takeOff={(p) => void updateOne(p, "removeFromSlideshow")} publicUrlFor={publicUrlFor} />
           <p className="mb-3.5 text-[12.5px] text-ink-faint">
             In the order the TV plays them. Tap a photo to take it off the TV.
           </p>
@@ -1507,6 +1523,7 @@ export function PhotoManager({
           ) : (
             <>
               <div
+                data-testid="tv-list"
                 className={`grid grid-cols-3 gap-2 ${refreshing ? "opacity-60" : ""}`}
                 aria-busy={refreshing}
               >
