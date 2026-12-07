@@ -194,6 +194,33 @@ overturns one, change the spec before the code:
       order by 1;
       ```
 
+      **Query run by the organizer 2026-12-07 (30 rows; screenshot covered
+      the column rows from 09 down to row 7):**
+      - **Row 1:** `realtime.messages` columns 09 `binary_payload bytea`,
+        10 `skip_broadcast boolean not null default false`, 11
+        `expires_at timestamp`. Columns 01-08 are not yet read.
+      - **Row 2:** RLS on, relkind **p** (partitioned).
+      - **Row 3:** `anon`, `authenticated` and `service_role` have
+        INSERT, SELECT, UPDATE; `postgres` has all.
+      - **Row 4:** none, so there are no existing policies.
+      - **Row 5:** `realtime.topic()` exists. Its full text is not yet
+        read.
+      - **Row 6: `postgres` false**, `supabase_admin` true; the owner is
+        `supabase_realtime_admin`.
+      - **Row 7:** `postgres`.
+      - **Row 8:** not yet read.
+
+      **Row 6 meets §4b item 6's stop condition on its face.** Migrations
+      apply as `postgres`, which neither owns nor is a member of the
+      owner. Before stopping, though, the planner is checking Supabase's
+      `supautils` `policy_grants`. It lets the privileged role manage
+      policies on listed tables it doesn't own. Evidence: Feature 006's
+      migration created policies on `storage.objects`, owned by
+      `supabase_storage_admin`, as `postgres`, and they are live.
+      **Phase 6 stays stopped until that is confirmed.** A follow-up
+      read-only query and the full result (Export) were asked of the
+      organizer.
+
       **Dashboard read, 2026-12-05, organizer:** Realtime → Settings →
       **"Allow public access to channels" is on**, as §4b item 4
       expects. It stays on. The query above is still to run.
