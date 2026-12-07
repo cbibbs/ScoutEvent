@@ -26,6 +26,9 @@ export const LONG_NAME = "Bartholomew-Maximilian Featherstonehaugh-Cholmondeley 
 
 const BASE = Date.parse("2026-12-01T10:00:00.000Z");
 
+/** A UUID for photo `n`, for the scenarios whose photos a report names. */
+export const fixtureUuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
 /** `<shape>-<n>.svg`: the fake serves an SVG of that shape's size at this path. */
 export function fixturePhoto(
   n: number,
@@ -200,7 +203,10 @@ export type ManageScenarioName =
   // The TV list loaded empty although photos are on the TV, and the case
   // where its fetch failed (item 7).
   | "tvempty"
-  | "tvfail";
+  | "tvfail"
+  // `busy`, with UUID ids on the TV's photos, because the now row's reports carry
+  // UUIDs only (Feature 012 T7.4; `parseReport`).
+  | "tvnow";
 export const MANAGE_SCENARIOS: ManageScenarioName[] = [
   "busy",
   "curation",
@@ -210,6 +216,7 @@ export const MANAGE_SCENARIOS: ManageScenarioName[] = [
   "unknowncount",
   "tvempty",
   "tvfail",
+  "tvnow",
 ];
 
 export const FIXTURE_ORIGIN = "https://scoutevent.fixture.test";
@@ -380,11 +387,16 @@ export function manageScenario(name: string): ManageScenario {
     case "drained":
     case "unknowncount":
     case "tvempty":
-    case "tvfail": {
+    case "tvfail":
+    case "tvnow": {
       const pendingCount = name === "drained" ? 5 : 14;
       const pending = Array.from({ length: pendingCount }, (_, i) => fixturePhoto(i));
       const tv = Array.from({ length: 58 }, (_, i) =>
-        fixturePhoto(TV_BASE + i, { status: "approved", in_slideshow: true }),
+        fixturePhoto(TV_BASE + i, {
+          status: "approved",
+          in_slideshow: true,
+          ...(name === "tvnow" ? { id: fixtureUuid(TV_BASE + i) } : {}),
+        }),
       );
       const rest = Array.from({ length: 162 }, (_, i) =>
         fixturePhoto(LIB_BASE + i, {
@@ -399,7 +411,7 @@ export function manageScenario(name: string): ManageScenario {
         needsReview: {
           // Drained: other reviewers have decided every card this page loaded,
           // but the server count still says photos are waiting.
-          items: name === "busy" ? pending.slice(0, 8) : [],
+          items: name === "busy" || name === "tvnow" ? pending.slice(0, 8) : [],
           count: name === "unknowncount" ? 0 : pendingCount,
         },
         slideshow: { items: tv.slice(0, 16), count: tv.length },
