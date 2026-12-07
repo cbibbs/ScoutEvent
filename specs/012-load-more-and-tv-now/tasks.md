@@ -2446,6 +2446,11 @@ event-update counter. Leave all of them alone (design §4c).
       - **Step 5:** put the TV's browser on another tab for 30 seconds.
         The phone says the TV isn't reporting. Back on the TV's tab, the
         row returns within a few seconds.
+      - **The migration, confirmed by its effect, 2026-12-07** (the
+        organizer's CSV, checklist T1): `realtime.messages` has exactly
+        two policies, `tv-now: members receive` (SELECT,
+        `{authenticated}`) and `tv-now: the owner sends` (INSERT,
+        `{authenticated}`). Deployed with `bfd7042`.
       - **Who runs step 4's script, decided 2026-12-07:** the
         organizer chose "Claude runs it", from the build container,
         against the live site. This is a deliberate, one-off exception
