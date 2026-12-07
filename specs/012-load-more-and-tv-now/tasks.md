@@ -1932,7 +1932,7 @@ event-update counter. Leave all of them alone (design §4c).
          right test of it.
       5. **The negative-check script's step (c).** It is required by
          design §7g step 4 (c). T9.3 is amended to say so.
-- [ ] T9.2 **Cold review** of Merge B's diff against US-56, US-57 and
+- [x] T9.2 **Cold review** of Merge B's diff against US-56, US-57 and
       US-59's last two bullets, and design §4 and §7f-§7g, briefed as
       T5.2. Ask it specifically to check three things:
       - the policies against §4b;
@@ -2065,6 +2065,57 @@ event-update counter. Leave all of them alone (design §4c).
         `test:db` **124 passed**; Playwright **1175 passed, 650
         skipped, 0 failed** (the `guard.spec.ts` crosses are the
         expected-fail rows).
+      *Round 2, 2026-12-07, delta `2412bcd..bfd7042`: **Go.***
+      - All four new now-row rows and the new TV row went red under
+        their mutations. The `row.id !== id` guard is pinned as a second
+        line of defence, the only way it can matter.
+      - **`Slideshow.tsx`:** the only change is the `try`.
+      - **Flakes:** the five new rows passed 260 of 260, and `nowrow`
+        plus `tv` 488 of 488.
+      - **The counts** match T9.2a's record.
+      - **The script** still has narrow paths to a meaningless PASS.
+        They don't change what the push deploys; they are T9.2b, and
+        must be closed before T9.4 step 4.
+      - **Pushed** `bfd7042` to `main` on 2026-12-07. Design §9's box
+        allows this: the now row must not stay live past the dry run's
+        start without step 4 passing.
+- [ ] T9.2b **The negative-check script, round 2 (planner role,
+      2026-12-07).** `test/live/` only, so no app code changes. Put the
+      argument checks in the pure module beside `negativeVerdict()`, so
+      they can be unit-tested, and write every case red first. Send the
+      delta to the same reviewer for a round 3. T9.4 step 4 waits for
+      its Go.
+      1. **`--event` and `--photo` must be UUIDs;** anything else is a
+         usage error (exit 2).
+         - **Why:** the app's URLs show only the slug. Passing the slug
+           would join a topic no TV uses, and the result would be a
+           PASS that tested nothing.
+         - T9.4 gives the organizer one read-only query that returns
+           both ids.
+      2. **(a)'s `CHANNEL_ERROR` counts as a refusal only if the public
+         channel has stayed `SUBSCRIBED`** with no other status since it
+         joined.
+         - **Why:** realtime-js raises `CHANNEL_ERROR` itself when the
+           socket drops, and a drop errors every channel.
+         - Otherwise the result is INCONCLUSIVE. Print the reason either
+           way.
+         - Don't match the provider's wording, which can change.
+      3. **Record every status of the public channel from its join to
+         the end.**
+         - Any status other than `SUBSCRIBED` during (c) makes the
+           result INCONCLUSIVE.
+         - **(b) is sent only while the channel is still joined,** so
+           realtime-js can never fall back to REST. If it isn't joined,
+           send nothing and report INCONCLUSIVE.
+      4. **`--listen` below 30 is a usage error.** A shorter window
+         can't cover the TV's heartbeat (10-11 s) with any margin.
+      5. **Any thrown error** (a malformed `--url`, for example) is
+         caught. The script prints `RESULT: INCONCLUSIVE (error: …)` and
+         exits 3, never 1.
+
+      **Verify:** the unit cases for every new path go red first, then
+      green. `node --check` passes. The script is never run. The full
+      `npm test` and lint are green.
 - [x] T9.3 **The negative-check script** for §7g step 4, added to the
       diff before T9.2: `test/live/tv-now-negative.mjs`.
       - It runs only by hand, with the site's public Supabase URL, its
@@ -2114,7 +2165,13 @@ event-update counter. Leave all of them alone (design §4c).
       - **Step 5:** put the TV's browser on another tab for 30 seconds.
         The phone says the TV isn't reporting. Back on the TV's tab, the
         row returns within a few seconds.
-      - Step 4's script runs while the organizer watches the phone.
+      - Step 4's script runs while the organizer watches the phone. It
+        waits for T9.2b's round-3 Go. It takes the event's **id**, not
+        its slug, and a photo's id. One read-only query gives both:
+        `select e.id as event_id, p.id as photo_id from events e join
+        photos p on p.event_id = e.id where e.slug = '<slug>' and
+        p.status = 'approved' and p.in_slideshow order by p.created_at
+        desc limit 1;` *(T9.2b, 2026-12-07.)*
       - Recommended by Fri 12-18 (design §9's box).
 - [ ] T9.5 **Hand to the dry run** (Feature 008 §12c, D4 and D6; T6.8).
       Message the coordinator with three requests:
