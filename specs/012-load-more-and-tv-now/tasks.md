@@ -1190,6 +1190,20 @@ Phase 2.
         behaviour); red with `reconcileSection` skipping a row that sorts
         before the first held card (pre-T4.7 rule; my mutation also turned
         six other rejoin rows red).
+      **Planner, 2026-12-07, on item 1.** The 400 ms gate after Show comes
+      from `useLeftAt`'s shift record (a fresh arrival lands at index 0),
+      so the epoch bump in `showNewLibrary` is redundant for gating. It
+      stays as harmless reload bookkeeping. **The breakage to name is the
+      reviewer's original mutation H:** `cardReady` returning `true` for
+      the Library grid (`if (grid === "lib") return true;`). The row,
+      with its 300 ms wait, must go red under that. If it does, tick item
+      1 and T5R.1.
+      **New, item 7 (for Phase 9's verification): a pre-existing flaky
+      row.** "arrivals into an empty grid load by themselves (P1)" in
+      `topup.spec.ts` flakes at 4 workers with `--repeat-each=10`, and
+      it predates Phase 5R. Find the race and make the row deterministic
+      (wait on the state it depends on, not on time), without loosening
+      it. It must pass 20 of 20 at 4 workers.
 - [x] T5R.2 **This feature's T5.4b residuals.**
       1. **T5.4a's row checks where its click landed.** Record the
          press's target in a capturing listener and assert it was the
