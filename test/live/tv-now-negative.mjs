@@ -11,25 +11,31 @@
 // "On the TV now" row.
 //
 // It uses only what any visitor to the site has: the public Supabase URL, the public (anon)
-// key and an event id, all given on the command line. It does exactly this and nothing else:
-//   (a) joins `tv-now:<event id>` as a PRIVATE channel, on its own second client and socket. The join must be REFUSED: an
-//       anonymous caller has no place in the event.
-//   (b) joins the SAME NAME as a PUBLIC channel (a different channel to the provider, T0.2
-//       item 3) and sends ONE `showing` report naming the photo id you pass. The owner's phone
-//       must show nothing different: it must not mark that photo "Now" or add a screen.
-//   (c) keeps that public channel open for --listen seconds (default 30) and counts any report
-//       it receives. A public channel never sees the TV's private reports, so it must be 0.
+// key and the event's id, all given on the command line. It does exactly this and nothing else,
+// in this order:
+//   P  joins `tv-now:<event id>` as a PUBLIC channel (a different channel to the provider, T0.2
+//      item 3), on the first client. It must reach SUBSCRIBED, or the provider was not reached
+//      and the result is INCONCLUSIVE.
+//   (a) on a SECOND client A, with its own socket, joins the same name as a PRIVATE channel. The
+//      join must be REFUSED: an anonymous caller has no place in the event. (realtime-js hands
+//      back a channel already open under a topic on the same client, so a private join cannot
+//      share P's client.) A is then closed.
+//   (c) keeps P open for --listen seconds and counts any report it receives. A public channel
+//      never sees the TV's private reports, so it must be 0.
+//   (b) only if (a) and (c) passed and P is still joined, sends ONE `showing` report naming the
+//      photo id you pass. The owner's phone must show nothing different: it must not mark that
+//      photo "Now" or add a screen.
 // It reads no table, calls no function, makes no REST request and writes nothing but that one
 // broadcast.
 //
 // Usage (Node 22 or later, which has a WebSocket):
 //   node test/live/tv-now-negative.mjs --url <https://xxxx.supabase.co> --key <anon key> \
-//        --event <event id> --photo <the id of a photo in the slideshow> [--listen 30]
+//        --event <event UUID> --photo <photo UUID> [--listen 30]
 //
-// Order: the public channel first (on its own client) (if it does not SUBSCRIBE, the provider was not reached:
-// INCONCLUSIVE), then (a), then (c), and (b) only once both have passed. Exit 0 only for PASS,
-// 1 for FAIL, 3 for INCONCLUSIVE (any thrown error too), 2 on bad usage. --event and --photo
-// must be UUIDs (not the slug), and --listen at least 30. The last line is RESULT: PASS|FAIL|INCONCLUSIVE.
+// Exit 0 only for PASS, 1 for FAIL, 3 for INCONCLUSIVE (any thrown error too), 2 on bad usage.
+// --event and --photo must be UUIDs (not the slug) and differ. --listen is at least 30; it may go
+// down to 1 only when --url is 127.0.0.1 or localhost (the wiring test's stand-in), and any other
+// --url must be https. The last line is RESULT: PASS|FAIL|INCONCLUSIVE.
 // What the owner sees on the phone for (b) is theirs to report: this script cannot see it.
 
 import { createClient } from "@supabase/supabase-js";

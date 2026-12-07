@@ -2304,7 +2304,7 @@ event-update counter. Leave all of them alone (design §4c).
       - **Robustness:** the wiring file passed 40 of 40 runs.
       - **Counts:** lint clean, `npm test` 782 passed.
       - **Residuals** are T9.2d. None blocks.
-- [ ] T9.2d **Round-4 residuals (planner role, 2026-12-07).** Test and
+- [x] T9.2d **Round-4 residuals (planner role, 2026-12-07).** Test and
       comments only.
       1. **Pin the process-level handlers.** Add a seventh wiring case:
          the stand-in sends a frame that isn't JSON on the public
@@ -2318,6 +2318,21 @@ event-update counter. Leave all of them alone (design §4c).
       3. **Recorded, no code:** step 4 carries weight only after step 1
          has passed in the same sitting, with the TV running and the
          event's own id. T9.4's order already does this.
+
+      *Build record, 2026-12-07 (implementer).* Ticked: verified.
+      - **Item 1.** Case 7 in `negativeWiring.test.ts`: the stand-in
+        writes a non-JSON text frame on the public socket 300 ms after
+        the private join. **Red** with both `process.on` handlers
+        removed: 6 passed, 1 failed (the script died with Node's own
+        crash output, exit 1, not a RESULT line). **Green** with them
+        restored: 7 of 7.
+      - **Item 2.** The header now states the `--listen` floor (30, or
+        1 on `127.0.0.1` and `localhost` only, with https required
+        elsewhere), the real order (P's public join, (a) on a second
+        client A, then (c), then (b)) and why A is a second client.
+      - `node --check` passes; lint clean; `npm test` **783 passed**
+        (38 files). The script ran only against the stand-in. No app
+        code changed.
 - [x] T9.3 **The negative-check script** for §7g step 4, added to the
       diff before T9.2: `test/live/tv-now-negative.mjs`.
       - It runs only by hand, with the site's public Supabase URL, its

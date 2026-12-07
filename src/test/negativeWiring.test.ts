@@ -28,6 +28,8 @@ type Behaviour = {
   closePrivateSocket?: boolean;
   /** Destroy the public socket this long after the private join was answered. */
   closePublicAfterPrivateMs?: number;
+  /** Send a text frame that is not JSON on the public socket, this long after the private join. */
+  junkOnPublicAfterPrivateMs?: number;
 };
 
 type Standin = {
@@ -110,6 +112,9 @@ async function standin(behaviour: Behaviour): Promise<Standin> {
                   textFrame(JSON.stringify([null, null, `realtime:${TOPIC}`, "broadcast", { type: "broadcast", event: "showing", payload: { v: 1 } }])),
                 );
               }, behaviour.pushAfterPrivateMs);
+            }
+            if (behaviour.junkOnPublicAfterPrivateMs !== undefined) {
+              setTimeout(() => publicSocket?.write(textFrame("this is not json")), behaviour.junkOnPublicAfterPrivateMs);
             }
             if (behaviour.closePublicAfterPrivateMs !== undefined) {
               setTimeout(() => publicSocket?.destroy(), behaviour.closePublicAfterPrivateMs);
@@ -221,6 +226,14 @@ describe("tv-now-negative.mjs against a loopback stand-in (T9.2c)", () => {
   it("6. the public socket closed during (c): INCONCLUSIVE, (b) not sent, no REST broadcast", async () => {
     const { code, out, st } = await run({ closePublicAfterPrivateMs: 400 });
     expect(lastLine(out)).toMatch(/^RESULT: INCONCLUSIVE /);
+    expect(code).toBe(3);
+    expect(st.broadcasts).toEqual([]);
+    expect(restBroadcasts(st)).toEqual([]);
+  }, 30_000);
+
+  it("7. a frame that is not JSON on the public socket: INCONCLUSIVE (error: ...), exit 3, (b) not sent", async () => {
+    const { code, out, st } = await run({ junkOnPublicAfterPrivateMs: 300 });
+    expect(lastLine(out)).toMatch(/^RESULT: INCONCLUSIVE \(error: /);
     expect(code).toBe(3);
     expect(st.broadcasts).toEqual([]);
     expect(restBroadcasts(st)).toEqual([]);
