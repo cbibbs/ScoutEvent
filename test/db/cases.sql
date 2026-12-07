@@ -1332,3 +1332,83 @@ select t.login('O');
 select t.eq(format($f$select array_to_string(array(select distinct n from unnest(public.orphan_originals(%L)) n order by n), ',')$f$, t.id('E1')),
   t.id('E1')::text || '/kept',
   'with no reservation, kept is in the answer');
+
+-- case: T6.2 the owner of E1 sends and receives on tv-now:E1, and does neither on tv-now:E2
+select t.seed_members();
+insert into realtime.messages (topic, extension, event) values
+  ('tv-now:' || t.id('E1'), 'broadcast', 'showing');
+select t.login('O');
+select t.topic('tv-now:' || t.id('E1'));
+select t.eq($q$select count(*) from realtime.messages$q$, '1', 'the owner receives on E1');
+insert into realtime.messages (topic, extension, event) values ('tv-now:' || t.id('E1'), 'broadcast', 'showing');
+select t.topic('tv-now:' || t.id('E2'));
+select t.eq($q$select count(*) from realtime.messages$q$, '0', 'the owner receives nothing on E2');
+select t.throws($q$insert into realtime.messages (topic, extension, event) values ('tv-now:' || t.id('E2'), 'broadcast', 'showing')$q$,
+  'row-level security', 'the owner cannot send on E2');
+
+-- case: T6.2 a co-approver on E1 receives on tv-now:E1 and cannot send, and does neither on tv-now:E2
+select t.seed_members();
+insert into realtime.messages (topic, extension, event) values
+  ('tv-now:' || t.id('E1'), 'broadcast', 'showing');
+select t.login('A', true);
+select t.topic('tv-now:' || t.id('E1'));
+select t.eq($q$select count(*) from realtime.messages$q$, '1', 'the co-approver receives on E1');
+select t.throws($q$insert into realtime.messages (topic, extension, event) values ('tv-now:' || t.id('E1'), 'broadcast', 'showing')$q$,
+  'row-level security', 'the co-approver cannot send on E1');
+select t.topic('tv-now:' || t.id('E2'));
+select t.eq($q$select count(*) from realtime.messages$q$, '0', 'the co-approver receives nothing on E2');
+select t.throws($q$insert into realtime.messages (topic, extension, event) values ('tv-now:' || t.id('E2'), 'broadcast', 'showing')$q$,
+  'row-level security', 'the co-approver cannot send on E2');
+
+-- case: T6.2 an anonymous session holding no place, an account with none, and the anon role do neither
+select t.seed_members();
+insert into realtime.messages (topic, extension, event) values
+  ('tv-now:' || t.id('E1'), 'broadcast', 'showing');
+select t.topic('tv-now:' || t.id('E1'));
+select t.login('X', true);
+select t.eq($q$select count(*) from realtime.messages$q$, '0', 'a session with no place receives nothing');
+select t.throws($q$insert into realtime.messages (topic, extension, event) values ('tv-now:' || t.id('E1'), 'broadcast', 'showing')$q$,
+  'row-level security', 'a session with no place cannot send');
+select t.reset();
+select t.login('N');
+select t.eq($q$select count(*) from realtime.messages$q$, '0', 'an account with no place receives nothing');
+select t.throws($q$insert into realtime.messages (topic, extension, event) values ('tv-now:' || t.id('E1'), 'broadcast', 'showing')$q$,
+  'row-level security', 'an account with no place cannot send');
+select t.reset();
+select t.visitor();
+select t.eq($q$select count(*) from realtime.messages$q$, '0', 'anon receives nothing');
+select t.throws($q$insert into realtime.messages (topic, extension, event) values ('tv-now:' || t.id('E1'), 'broadcast', 'showing')$q$,
+  'row-level security', 'anon cannot send');
+
+-- case: T6.2 the owner cannot send a presence message, and no policy lets a presence message be read
+insert into realtime.messages (topic, extension, event) values
+  ('tv-now:' || t.id('E1'), 'presence', 'sync');
+select t.login('O');
+select t.topic('tv-now:' || t.id('E1'));
+select t.throws($q$insert into realtime.messages (topic, extension, event) values ('tv-now:' || t.id('E1'), 'presence', 'track')$q$,
+  'row-level security', 'the owner cannot send presence');
+select t.eq($q$select count(*) from realtime.messages$q$, '0', 'the owner is not shown presence messages');
+
+-- case: T6.2 malformed topics and a missing event are refused without an error of the policy's own
+insert into realtime.messages (topic, extension, event) values
+  ('tv-now:' || t.id('E1'), 'broadcast', 'showing');
+select t.login('O');
+do $do$
+declare x text;
+begin
+  foreach x in array array['tv-now:', 'tv-now:not-a-uuid', 'tv-now:' || t.id('E1') || 'x', 'other:' || t.id('E1'),
+                           'tv-now:00000000-0000-0000-0000-0000000000ff', ''] loop
+    perform t.topic(x);
+    perform t.eq($q$select count(*) from realtime.messages$q$, '0', 'nothing is received on "' || x || '"');
+    perform t.throws(format($q$insert into realtime.messages (topic, extension, event) values (%L, 'broadcast', 'showing')$q$, x),
+      'row-level security', 'nothing is sent on "' || x || '"');
+  end loop;
+end $do$;
+
+-- case: T6.2 both tv-now policies exist and are to authenticated only
+select t.eq($q$select count(*) from pg_policies where schemaname = 'realtime' and tablename = 'messages' and policyname like 'tv-now: %'$q$,
+  '2', 'two tv-now policies');
+select t.eq($q$select count(*) from pg_policies where schemaname = 'realtime' and tablename = 'messages' and policyname like 'tv-now: %' and roles = '{authenticated}'$q$,
+  '2', 'both are to authenticated');
+select t.eq($q$select string_agg(cmd, ',' order by cmd) from pg_policies where schemaname = 'realtime' and tablename = 'messages' and policyname like 'tv-now: %'$q$,
+  'INSERT,SELECT', 'one for select, one for insert');

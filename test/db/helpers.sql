@@ -186,3 +186,11 @@ begin
 end $$;
 
 grant execute on all functions in schema t to anon, authenticated;
+
+-- Feature 012 (design §7f): set the channel topic the way the provider does before
+-- it checks a policy on realtime.messages (`realtime.topic()` reads this setting).
+create or replace function t.topic(p_topic text) returns void language plpgsql as $$
+begin
+  perform set_config('realtime.topic', p_topic, true);
+end $$;
+grant execute on function t.topic(text) to anon, authenticated;

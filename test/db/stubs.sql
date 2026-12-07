@@ -96,3 +96,32 @@ grant usage on schema public, auth, storage, extensions
   to anon, authenticated, service_role;
 grant execute on all functions in schema auth to anon, authenticated, service_role;
 grant execute on all functions in schema storage to anon, authenticated, service_role;
+
+-- The provider's `realtime` schema, as far as Feature 012's policies on
+-- realtime.messages need it (design 012 §4b, §7f). A STUB, not Supabase: copied
+-- from the live project's catalogue as the organizer exported it (tasks.md T0.3,
+-- 2026-12-07: rows 1-3 and 5). The live table is partitioned (relkind p); this one
+-- need not be, because no case depends on partitions.
+create schema realtime;
+create table realtime.messages (
+  topic text not null,
+  extension text not null,
+  payload jsonb,
+  event text,
+  private boolean default false,
+  updated_at timestamp without time zone not null default timezone('utc'::text, clock_timestamp()),
+  inserted_at timestamp without time zone not null default timezone('utc'::text, clock_timestamp()),
+  id uuid not null default gen_random_uuid(),
+  binary_payload bytea,
+  skip_broadcast boolean not null default false,
+  expires_at timestamp without time zone
+);
+alter table realtime.messages enable row level security;
+-- The live grants: anon, authenticated and service_role insert, select and update;
+-- postgres (the migrating role) everything. Row-level security is what decides.
+grant insert, select, update on realtime.messages to anon, authenticated, service_role;
+create function realtime.topic() returns text language sql stable as $$
+  select nullif(current_setting('realtime.topic', true), '')::text;
+$$;
+grant usage on schema realtime to anon, authenticated, service_role;
+grant execute on function realtime.topic() to anon, authenticated, service_role;
