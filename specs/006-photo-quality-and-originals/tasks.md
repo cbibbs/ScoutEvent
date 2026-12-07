@@ -1710,6 +1710,48 @@ applies.
       tell the maintainer"). The client can't tell "deleted by an earlier
       run" from "never uploaded". At that point the maintainer advice is
       the right advice, so no change.
+- [ ] T3P.30 **`storage.objects` is versioned now (read live 2026-12-07,
+      from Feature 012 T0.3's row 8). Planner work before Feature 008
+      T6.9 opens the budget.**
+      - **The live indexes** (organizer's export):
+        - unique `idx_objects_current_version` on `(bucket_id, name
+          COLLATE "C") WHERE archived_at IS NULL`;
+        - unique `idx_objects_null_version` on the same `WHERE NOT
+          is_versioned`;
+        - unique `objects_bucket_id_name_version_key` on `(bucket_id, name
+          COLLATE "C", version) NULLS NOT DISTINCT`;
+        - unique `objects_archived_order_uq` on `(bucket_id, name, archived_at)
+          WHERE archived_at IS NOT NULL`;
+        - `idx_objects_delete_markers`, `objects_archived_due_idx`,
+          `idx_objects_bucket_id_name`, `idx_objects_bucket_id_name_lower`,
+          `name_prefix_search`, `objects_pkey`.
+      - **So there is no plain unique `(bucket_id, name)`.** Uniqueness
+        holds per *current* version only.
+      - **Consequences to decide:**
+        1. **The live block's row 07 would fail on a healthy project.**
+           Its pattern (`create unique index % … (bucket_id, name)`)
+           matches nothing now, and the block says "do not open the
+           budget". Rewrite row 07 to the current shape, and add a row
+           that proves our buckets (`photos`, `originals`) are **not
+           versioned**: no row with `archived_at` set, or with
+           `is_delete_marker` or `is_versioned` true. Also read the
+           bucket's own versioning setting. Its column name is
+           unverified; read the provider's storage source or
+           documentation.
+        2. **Delete semantics.** If a bucket were versioned, an owner's
+           delete might archive the object or add a delete marker. The
+           bytes would remain, and `owner_objects_present` (reading by
+           name) would still see a row. That fails safe ("not confirmed
+           gone") for T3.6, but quota would not be freed. Decide whether
+           `owner_objects_present` and `orphan_originals` should count
+           only current objects (`archived_at is null and not
+           is_delete_marker`). That needs a migration, numbered after
+           `20261202000000`, plus `test:db` cases with the versioning
+           columns in the stub.
+        3. Feature 008 T6.9 step 1 runs the corrected block. T3.10's
+           question ("one object per name") is answered: **one current
+           object per name**.
+
 ## Phase 4 — Storage visibility (US-20)
 
 - [ ] T4.1 Per-event usage from `display_bytes` + `original_bytes`, shown

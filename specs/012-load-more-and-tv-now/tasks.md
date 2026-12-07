@@ -144,7 +144,7 @@ overturns one, change the spec before the code:
         subscribing.
       - §7g step 4 gained (c): a public listener of the same name hears
         nothing.
-- [ ] T0.3 **Live, read-only: what the migration will meet** (design
+- [x] T0.3 **Live, read-only: what the migration will meet** (design
       §4b item 6, §7f).
       - The organizer runs the query below in the SQL editor. It reads
         catalogue rows and nothing else.
@@ -230,10 +230,30 @@ overturns one, change the spec before the code:
 
       So the migration may create §4b's policies on `realtime.messages`
       exactly as Feature 006 did on `storage.objects`. **§4b item 6
-      holds; record it there.** Still to read, from the same query's full
-      export: row 1 columns 01-08, row 5's full `realtime.topic()` text
-      (T6.1's stub copies both), and row 8 (Feature 006 T3.10's index
-      question).
+      holds; record it there.**
+
+      **Full export, 2026-12-07 (CSV, organizer). T6.1's stub copies rows
+      1-3 and 5 exactly as below:**
+      - **Row 1, `realtime.messages`:**
+        01 `topic text not null`; 02 `extension text not null`;
+        03 `payload jsonb`; 04 `event text`;
+        05 `private boolean default false`;
+        06 `updated_at timestamp without time zone not null default
+        timezone('utc'::text, clock_timestamp())`;
+        07 `inserted_at` (the same type and default);
+        08 `id uuid not null default gen_random_uuid()`;
+        09 `binary_payload bytea`;
+        10 `skip_broadcast boolean not null default false`;
+        11 `expires_at timestamp without time zone`.
+      - **Row 2:** RLS on, relkind `p`.
+      - **Row 3:** `anon`, `authenticated` and `service_role` have INSERT,
+        SELECT, UPDATE; `postgres` has all.
+      - **Row 4:** none.
+      - **Row 5:** `realtime.topic()` is `LANGUAGE sql STABLE`, body
+        `select nullif(current_setting('realtime.topic', true), '')::text;`.
+      - **Rows 6-7:** as above. Item 6 holds by `policy_grants`.
+      - **Row 8:** recorded under Feature 006 T3P.30, not this
+        feature's.
 
       **Dashboard read, 2026-12-05, organizer:** Realtime → Settings →
       **"Allow public access to channels" is on**, as §4b item 4
@@ -251,7 +271,7 @@ overturns one, change the spec before the code:
         the SQL editor: record them there too. If none is a unique
         index on `(bucket_id, name)`, that goes to the planner before
         the originals budget opens.
-- [ ] T0.4 **Record the Phase 0 outcome here** before Phase 3 (Merge A)
+- [x] T0.4 **Record the Phase 0 outcome here** before Phase 3 (Merge A)
       or Phase 6 (Merge B) starts. Say which defaults stand and which
       branches of T0.1 were applied. Say whether T0.2 and T0.3 cleared
       the stop conditions. Not code.
@@ -261,6 +281,14 @@ overturns one, change the spec before the code:
       as written. T0.2 and T0.3 gate Merge B only; this box is ticked
       once they are recorded.
 
+      **Merge B, 2026-12-07: cleared.**
+      - T0.2's stop condition is not met: items 1, 3 and 4 hold by
+        source.
+      - T0.3's item 6 holds by `supautils.policy_grants`. Row 4 shows no
+        existing policy, and row 5 is present.
+      - **Before Phase 7, the planner amends §4 and US-56 for the
+        organizer's list-order decision** (design §4, box of
+        2026-12-06).
 ## Phase 1 — The realtime fake (US-59; design §7b)
 
 - [x] T1.1 **Joins and Postgres Changes.**
