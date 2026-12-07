@@ -1391,7 +1391,7 @@ Phase 2.
       - **Full run after T5R.5:** lint and build clean (no `/fixtures`
         route); `npm test` 664; `test:db` 118; `test:layout` all five
         projects **1103 passed, 572 skipped, 0 failed** (was 1096 / 564:
-        +3 net desktop rows ×2 projects, +1 phone row ×3; +8 skipped).
+        +2 net desktop rows ×2 projects, +1 phone row ×3; +8 skipped).
 - [ ] T5R.4 **Verify, review, push.**
       - **Everything green:** lint, build (no `/fixtures` route),
         `npm test`, `npm run test:db` (unchanged), and `npm run
