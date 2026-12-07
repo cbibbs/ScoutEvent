@@ -8,7 +8,9 @@ to a remote database and removes its cluster, including when a run fails.
   `pgcrypto` in an `extensions` schema, and Storage's versioning schema: the
   `versioning_status` column, the version columns on `storage.objects` and its
   unique indexes per *current* version, as hosted Storage has them since T3P.30).
-  Not Supabase: T2.7 stays a live check.
+  Not Supabase: T2.7 stays a live check. `realtime.messages` and `realtime.topic()`
+  are stubbed as the live project's catalogue reads (Feature 012 T0.3, T6.1), so the
+  `tv-now` policies can be exercised; whether the provider enforces them is a live check (T9.4).
   Supabase's default privileges on `public` are reproduced (`all` for `anon`,
   `authenticated`, `service_role` on new tables, functions and sequences), so
   the cases exercise the migration's own grants and revokes against the real

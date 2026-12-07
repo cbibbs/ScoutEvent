@@ -1525,7 +1525,7 @@ Phase 2.
 
 Merge B. Starts only after T0.2 and T0.3 cleared their stop conditions.
 
-- [ ] T6.1 **The `realtime` stub.** `test/db/stubs.sql` gains a
+- [x] T6.1 **The `realtime` stub.** `test/db/stubs.sql` gains a
       `realtime` schema mirroring T0.3 exactly:
       - `realtime.messages` with row 1's columns and row 3's grants,
         and row-level security on;
@@ -1539,7 +1539,7 @@ Merge B. Starts only after T0.2 and T0.3 cleared their stop conditions.
       and `realtime.topic()` as `language sql stable`. The live table is
       partitioned (`relkind p`); the stub need not be. The current count
       is 116, or 118 if Feature 006 T3P.31 has landed first.
-- [ ] T6.2 **The cases, written red** (§7f), in `test/db/cases.sql` or a
+- [x] T6.2 **The cases, written red** (§7f), in `test/db/cases.sql` or a
       new file `run.mjs` picks up. Each case sets `realtime.topic` as
       the provider does. The cases:
       - the owner of A sends and receives on `tv-now:<A>`, and neither
@@ -1555,7 +1555,7 @@ Merge B. Starts only after T0.2 and T0.3 cleared their stop conditions.
       **Verify:** run before the migration exists, and record which
       fail. Expected: every "can" case fails, because there is no
       policy.
-- [ ] T6.3 **The migration** `supabase/migrations/<ts>_tv_now_showing.sql`:
+- [x] T6.3 **The migration** `supabase/migrations/<ts>_tv_now_showing.sql`:
       design §4b's two policies, each preceded by `drop policy if
       exists`. Push it in its own commit within Merge B.
       **Verify:** `npm run test:db` all green, including `run.mjs`'s
@@ -1572,6 +1572,26 @@ Merge B. Starts only after T0.2 and T0.3 cleared their stop conditions.
         decision), so nothing else is queued.
       - The migration's commit comes first in Merge B's push, so that
         T9.4 can confirm it by effect before the phone half is judged.
+
+      *Record, 2026-12-07 (implementer), T6.1-T6.3.*
+      - **T6.1.** `realtime.messages` (eleven columns, RLS on, the
+        grants of T0.3 row 3, not partitioned) and `realtime.topic()`
+        (`language sql stable`) are in `test/db/stubs.sql`, marked as a
+        stub. A helper `t.topic()` sets the setting. With the stub
+        alone, `npm run test:db` read **118 passed, 0 failed**, as
+        before.
+      - **T6.2.** Six cases (`T6.2 ...` in `cases.sql`), run before the
+        migration existed: **124 run, 3 failed**, the three "can" cases
+        (owner sends/receives on its own topic, co-approver receives,
+        and the policy-existence case). The "cannot" cases, the presence
+        case and the malformed-topic case passed already, because row
+        level security refuses everything when no policy exists; that
+        is expected, not a weak case. Committed red on its own.
+      - **T6.3.** `supabase/migrations/20261208000000_tv_now_showing.sql`
+        (latest before it: `20261202000000`; checked again just before
+        committing). `npm run test:db`: **124 passed, 0 failed**, with
+        every migration applied twice. In its own commit. Not pushed to
+        `main`, and not applied anywhere live.
 
 ## Phase 7 — The phone: what's on the TV now (US-56; design §4d-§4g, §4j)
 
