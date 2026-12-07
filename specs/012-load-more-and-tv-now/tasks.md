@@ -2333,6 +2333,32 @@ event-update counter. Leave all of them alone (design §4c).
       - `node --check` passes; lint clean; `npm test` **783 passed**
         (38 files). The script ran only against the stand-in. No app
         code changed.
+- [ ] T9.2e **The Production build fails on a test file's types
+      (planner role, 2026-12-07).**
+      - **What happened:** pushing `749ed7b` to `main` (round 4's Go)
+        failed on Vercel: deployment `8358556499`, `failure`. Production
+        kept serving `bfd7042`, and no migration was involved.
+      - **The cause:** `next build` type-checks every `**/*.ts` in
+        `tsconfig.json`, tests under `src/test/` included.
+        `src/test/negativeVerdict.test.ts:139` (`!r.ok && r.error`),
+        from `536a559` (T9.2b), fails TS2339. `parseArgs` in the `.mjs`
+        infers `ok: boolean`, so the union does not narrow. Vitest does
+        not type-check, so `npm test` stayed green.
+      - **A process gap:** from T9.2b onwards, the build and the reviews
+        skipped `npm run build` because "no app code changed". The
+        planner's briefs said so. **The rule from now on:** any change
+        under `src/` runs `npm run build`, tests included.
+      - **The fix:**
+        - make line 139 type-check without weakening the assertion;
+        - or give `parseArgs` a JSDoc return type with literal `ok`, so
+          the union narrows.
+
+        Then:
+        - run `npm run build` (no `/fixtures` route), lint and `npm
+          test`;
+        - run `npx tsc --noEmit -p .` if it is quicker to confirm;
+        - push to `main` only after a review, and confirm Production
+          reaches `success`.
 - [x] T9.3 **The negative-check script** for §7g step 4, added to the
       diff before T9.2: `test/live/tv-now-negative.mjs`.
       - It runs only by hand, with the site's public Supabase URL, its
