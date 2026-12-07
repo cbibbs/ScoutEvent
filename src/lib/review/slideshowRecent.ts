@@ -1,10 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Photo } from "@/lib/supabase/types";
 
-// The phone's "On the TV" list (Feature 010 design §4c): the photos in the
-// slideshow, newest uploaded first. Desktop keeps playing order (oldest
-// first); this is a separate, small window. `(created_at desc, id desc)`
-// because a burst of uploads shares a timestamp.
+// The phone's "On the TV" list (Feature 010 design §4c; Feature 012 §4k, P15):
+// the newest `limit` photos in the slideshow, in the order the TV plays them,
+// the oldest of them first. The window is read newest first, `(created_at desc,
+// id desc)` because a burst of uploads shares a timestamp, and the rows are
+// reversed.
 
 type Db = Pick<SupabaseClient<Database>, "from">;
 
@@ -24,5 +25,5 @@ export async function fetchSlideshowRecent(
     .limit(limit)
     .returns<Photo[]>();
   if (error || !data) return { ok: false };
-  return { ok: true, rows: data };
+  return { ok: true, rows: [...data].reverse() };
 }

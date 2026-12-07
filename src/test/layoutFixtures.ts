@@ -325,6 +325,10 @@ export function curationPhotos(): { pending: Photo[]; approved: Photo[]; rejecte
   return { pending, approved, rejected };
 }
 
+// The phone's list: the newest `n` TV photos, in playing order (Feature 012 §4k).
+const tvRecentOf = (tv: Photo[], n: number = SLIDESHOW_RECENT_COUNT) =>
+  [...tv].sort(newestFirst).slice(0, n).reverse();
+
 const byPlayingOrder = (a: Photo, b: Photo) =>
   a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id < b.id ? -1 : 1;
 
@@ -343,7 +347,7 @@ export function manageScenario(name: string): ManageScenario {
           items: [...nonPending].sort(newestFirst).slice(0, PAGE_OF_PHOTOS),
           count: nonPending.length,
         },
-        tvRecent: [...tv].sort(newestFirst).slice(0, SLIDESHOW_RECENT_COUNT),
+        tvRecent: tvRecentOf(tv),
         totalPhotoCount: db.length,
         needsReviewCountKnown: true,
         tvRecentOk: true,
@@ -362,7 +366,7 @@ export function manageScenario(name: string): ManageScenario {
         needsReview: { items: pending.slice(0, PAGE_OF_PHOTOS), count: pending.length },
         slideshow: { items: tv, count: tv.length },
         library: { items: [...tv].sort(newestFirst), count: tv.length },
-        tvRecent: [...tv].sort(newestFirst),
+        tvRecent: tvRecentOf(tv, Infinity),
         totalPhotoCount: db.length,
         needsReviewCountKnown: true,
         tvRecentOk: true,
@@ -403,7 +407,7 @@ export function manageScenario(name: string): ManageScenario {
         tvRecent:
           name === "tvempty" || name === "tvfail"
             ? []
-            : [...tv].sort(newestFirst).slice(0, SLIDESHOW_RECENT_COUNT),
+            : tvRecentOf(tv),
         totalPhotoCount: db.length,
         needsReviewCountKnown: name !== "unknowncount",
         tvRecentOk: name !== "tvfail",

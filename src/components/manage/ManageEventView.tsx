@@ -20,7 +20,7 @@ export type ManageEventViewProps = {
   needsReview: SectionState;
   slideshow: SectionState;
   library: SectionState;
-  /** The newest photos in the slideshow, newest first (phone "On the TV"). */
+  /** The newest photos in the slideshow, in playing order (phone "On the TV"). */
   tvRecent: Photo[];
   totalPhotoCount: number;
   /** False when the server's pending count failed and `needsReview.count` is a placeholder 0. */

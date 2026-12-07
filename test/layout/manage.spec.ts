@@ -105,11 +105,17 @@ test.describe("event page: On the TV on a phone (US-46)", () => {
     await expect(page.getByText("On the TV · 58").filter({ visible: true })).toBeVisible();
   });
 
-  test("the first tile is the newest photo on the TV", async ({ page, net }) => {
+  test("the tiles are the newest 18, in playing order, and the caption says so", async ({ page, net }) => {
     phoneOnly();
     await openManage(page, net, "busy");
-    // TV photos are numbered 1000-1057 by upload time: 1057 is the newest.
-    await expect(tile(page).first().locator("img")).toHaveAttribute("src", /-1057\.svg$/);
+    // TV photos are numbered 1000-1057 by upload time: the newest 18 are 1040-1057,
+    // oldest first, as the TV plays them (Feature 012 §4k, P15).
+    await expect(tile(page)).toHaveCount(18);
+    await expect(tile(page).first().locator("img")).toHaveAttribute("src", /-1040\.svg$/);
+    await expect(tile(page).last().locator("img")).toHaveAttribute("src", /-1057\.svg$/);
+    await expect(
+      page.getByText("In the order the TV plays them. Tap a photo to take it off the TV.").filter({ visible: true }),
+    ).toBeVisible();
   });
 
   test("tapping a tile marks it off and no other tile moves", async ({ page, net }) => {

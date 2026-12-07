@@ -57,8 +57,8 @@ export default async function ManageEventPage({
 
   // Three independently-paginated first pages, one per Manage Event
   // section (specs/004-photo-library-at-scale design.md §1), plus a
-  // total-photos count for the header stat line, plus the phone's newest-first
-  // "On the TV" window (Feature 010 §4c).
+  // total-photos count for the header stat line, plus the phone's "On the TV"
+  // window (the newest 18, in playing order) (Feature 010 §4c).
   const [needsReviewPage, needsReviewCount, slideshowRes, libraryRes, totalRes, tvRecentRes, approverPanel] = await Promise.all([
     // Same (created_at, id) order as "Load more", so rows sharing a
     // timestamp at the page boundary cannot be lost between the two.

@@ -1235,7 +1235,7 @@ Phase 2.
         themselves (P1)" (a `page.clock` row) failed once or thrice in
         ten, **also on the code before this task** (the T5R.1 commit):
         a pre-existing load flake, not touched.
-- [ ] T5R.3 **The list in playing order** (design §4k; US-56's list
+- [x] T5R.3 **The list in playing order** (design §4k; US-56's list
       criterion; Feature 010 US-46 as amended; P15).
       1. **Red first.**
          - Change the three `slideshowRecent.test.ts` assertions design
@@ -1259,6 +1259,16 @@ Phase 2.
       **Verify:** the new cases and row pass. Every other manage row
       passes unchanged: the tile rows pick tiles by position or role,
       never by photo.
+
+      *Record, 2026-12-07 (implementer).* Red first: `slideshowRecent`
+      the three signed-off assertions and the new window case, 4 failed
+      of 7 (`npx vitest run`); the manage row on `phone-390` and
+      `landscape` failed on `-1057.svg` where `-1040.svg` was expected.
+      Now `npm test` 664 pass; every other manage row passes unchanged
+      on the three phone projects, with no assertion edited. The
+      fixtures' `tvRecent` comes from one helper (`tvRecentOf`) for all
+      scenarios; `refreshTv` and `tvList.ts` needed no change, as the
+      refresh reads through `fetchSlideshowRecent`.
 - [ ] T5R.4 **Verify, review, push.**
       - **Everything green:** lint, build (no `/fixtures` route),
         `npm test`, `npm run test:db` (unchanged), and `npm run

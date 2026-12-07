@@ -16,21 +16,21 @@ const row = (id: string, created_at: string, over: Record<string, unknown> = {})
 });
 
 describe("fetchSlideshowRecent (Feature 010 T3.3)", () => {
-  it("returns the newest first", async () => {
+  it("returns them in playing order, the oldest of the window first", async () => {
     const m = createModelDb([
       row("a", "2026-11-30T10:00:01+00:00"),
       row("c", "2026-11-30T10:00:03+00:00"),
       row("b", "2026-11-30T10:00:02+00:00"),
     ]);
     const r = await fetchSlideshowRecent(asDb(m.db), "e1", 10);
-    expect(r.ok && r.rows.map((x) => x.id)).toEqual(["c", "b", "a"]);
+    expect(r.ok && r.rows.map((x) => x.id)).toEqual(["a", "b", "c"]);
   });
 
-  it("breaks ties on created_at by id, descending", async () => {
+  it("breaks ties on created_at by id, ascending", async () => {
     const t = "2026-11-30T10:00:00+00:00";
     const m = createModelDb([row("p1", t), row("p3", t), row("p2", t)]);
     const r = await fetchSlideshowRecent(asDb(m.db), "e1", 10);
-    expect(r.ok && r.rows.map((x) => x.id)).toEqual(["p3", "p2", "p1"]);
+    expect(r.ok && r.rows.map((x) => x.id)).toEqual(["p1", "p2", "p3"]);
   });
 
   it("includes only approved photos that are in the slideshow, of this event", async () => {
@@ -45,7 +45,7 @@ describe("fetchSlideshowRecent (Feature 010 T3.3)", () => {
     expect(r.ok && r.rows.map((x) => x.id)).toEqual(["live"]);
   });
 
-  it("returns at most `limit` rows, the newest ones", async () => {
+  it("returns at most `limit` rows, the newest ones, in playing order", async () => {
     const m = createModelDb(
       Array.from({ length: 30 }, (_, i) =>
         row(`id-${String(i).padStart(2, "0")}`, `2026-11-30T10:00:${String(i).padStart(2, "0")}+00:00`),
@@ -53,8 +53,20 @@ describe("fetchSlideshowRecent (Feature 010 T3.3)", () => {
     );
     const r = await fetchSlideshowRecent(asDb(m.db), "e1", 18);
     expect(r.ok && r.rows).toHaveLength(18);
-    expect(r.ok && r.rows[0].id).toBe("id-29");
-    expect(r.ok && r.rows[17].id).toBe("id-12");
+    expect(r.ok && r.rows[0].id).toBe("id-12");
+    expect(r.ok && r.rows[17].id).toBe("id-29");
+  });
+
+  it("the window is still the newest `limit`: 30 rows, limit 18, ids 12-29 ascending", async () => {
+    const m = createModelDb(
+      Array.from({ length: 30 }, (_, i) =>
+        row(`id-${String(i).padStart(2, "0")}`, `2026-11-30T10:00:${String(i).padStart(2, "0")}+00:00`),
+      ),
+    );
+    const r = await fetchSlideshowRecent(asDb(m.db), "e1", 18);
+    expect(r.ok && r.rows.map((x) => x.id)).toEqual(
+      Array.from({ length: 18 }, (_, i) => `id-${String(12 + i).padStart(2, "0")}`),
+    );
   });
 
   it("reports a failed read as not ok, never as an empty list", async () => {

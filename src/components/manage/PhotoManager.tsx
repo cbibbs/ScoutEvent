@@ -235,7 +235,7 @@ export function PhotoManager({
   needsReview: SectionState;
   slideshow: SectionState;
   library: SectionState;
-  /** The newest photos in the slideshow, newest first (phone "On the TV"). */
+  /** The newest photos in the slideshow, in playing order (phone "On the TV"). */
   tvRecent: Photo[];
   /** False when the server's "On the TV" fetch failed (it then passes []). */
   tvRecentOk?: boolean;
@@ -351,7 +351,7 @@ export function PhotoManager({
   const landingRef = useRef<{ ids: ReadonlySet<string>; at: number } | null>(null);
 
   // The phone's "On the TV" list (Feature 010 §4c). Its own state, in
-  // newest-first order, because a tile is never moved or removed under a
+  // playing order (Feature 012 §4k), because a tile is never moved or removed under a
   // finger: see tvList.ts.
   const [tiles, setTiles] = useState(() => initTiles(tvRecent));
   const [refreshing, setRefreshing] = useState(false);
@@ -1461,7 +1461,7 @@ export function PhotoManager({
         {/* Phone */}
         <div className="lg:hidden">
           <p className="mb-3.5 text-[12.5px] text-ink-faint">
-            Newest first. Tap a photo to take it off the TV.
+            In the order the TV plays them. Tap a photo to take it off the TV.
           </p>
           {/* Always present, one line high: a message appearing or changing
               here must never move the tiles below it (US-46). Truncated on
