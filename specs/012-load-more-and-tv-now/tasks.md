@@ -1079,7 +1079,7 @@ Each row is written first and seen failing against today's code.
         passed, 322 skipped, 0 failed (quiet machine).
       - **Live 2026-12-06 as `2c33e8e`.** `main` was fast-forwarded from
         `294b945`, and the deployment reached `success`. No migration.
-- [ ] T5.4b **Residuals from round 2** (none blocks; carry them in Merge
+- [x] T5.4b **Residuals from round 2** (none blocks; carry them in Merge
       B, which touches `PhotoManager.tsx`).
       1. **T5.4a's row asserts only that no PATCH went out.** A later
          layout shift could move the click off the card, and the row
@@ -1097,6 +1097,7 @@ Each row is written first and seen failing against today's code.
 
       *Carried into Phase 5R as T5R.2, 2026-12-07.* Item 2 is decided
       there: yes. Tick this box when T5R.2 is.
+      *Ticked 2026-12-07 with T5R.4: T5R.2 shipped in `d28a6a3`.*
 
 ## Phase 5R — Merge B, part 1: carried residuals and the list's order (ships on its own)
 
@@ -1392,7 +1393,7 @@ Phase 2.
         route); `npm test` 664; `test:db` 118; `test:layout` all five
         projects **1103 passed, 572 skipped, 0 failed** (was 1096 / 564:
         +2 net desktop rows ×2 projects, +1 phone row ×3; +8 skipped).
-- [ ] T5R.4 **Verify, review, push.**
+- [x] T5R.4 **Verify, review, push.**
       - **Everything green:** lint, build (no `/fixtures` route),
         `npm test`, `npm run test:db` (unchanged), and `npm run
         test:layout` on all five projects. Record the counts.
@@ -1427,6 +1428,77 @@ Phase 2.
       phones). Re-run after item 7's change to `topup.spec.ts`: the same
       counts, and lint, build, 664 and 118 unchanged. The `guard.spec.ts` rows that print a cross are the
       expected-fail ones.
+
+      *Record, 2026-12-07 (planner role).*
+      - **Cold review, round 1** (to `68e9b95`): Go, but with a
+        regression the spec introduced; fixed as T5R.5.
+      - **Round 2** (`68e9b95..d28a6a3`, against T5R.5): **Go.**
+        - All three round-1 findings are fixed. RV5, RV6 and RV7 pass at
+          the tip, and all three new rows fail with the round-1 bar rule
+          restored.
+        - The Refresh row goes red with `.reverse()` removed.
+        - `offTvView`'s two rows passed 80 of 80.
+        - Its residuals are T5R.6.
+        - The reviewer's own run, on a quiet machine: lint and build
+          clean (no `/fixtures` route); `npm test` 664; `test:db` 118;
+          Playwright 1103 passed, 572 skipped, 0 failed.
+      - **Pushed** `d28a6a3` to `main`. Production deployment
+        `8347541448` reached `success`. The live site returns 200, and
+        `/fixtures/manage` returns 404. No migration.
+      - **The organizer's look** is asked as step P1 of the live
+        checklist (P2 is R4 again, on a phone). Record the answer here.
+        *Outstanding, not a gate.*
+      - Feature 011 T4.8 and T5.4b are ticked.
+- [ ] T5R.6 **Round-2 residuals (planner role, 2026-12-07).** None
+      blocks. Build them as the **first commit of Merge B** (its own
+      commit, before Phase 6's migration), reviewed with Merge B.
+      1. **Pin the exhaustion for real.**
+         - **The fault:** the row "only fresh rows unheld…"
+           (`rejoin.spec.ts` ~261) checks for no Load more while the
+           empty read is still in flight, when the button reads
+           "Loading…". So it passed 7 of 20 runs with the exhaustion
+           removed.
+         - **The fix:** wait until the read has landed before checking;
+           for example, until the Library's bar shows no "Showing "
+           text.
+         - **The check:** with `setLibraryExhaustedGen` disabled it must
+           fail 20 of 20, on both desktop projects at 4 workers. With it
+           in place it must pass 20 of 20.
+      2. **Take the generation when the read starts, not when it lands.**
+         - **The rule:** record the exhaustion against the generation
+           current when the Load more was **sent**, as `topUpLibrary`'s
+           `atGen` does.
+         - **Why:** say a row joins past the last card after the server
+           has run the query, and that row's count read lands before the
+           slow response. Today the empty result is recorded against the
+           newer generation, and it hides a reachable row for up to 30 s.
+         - **The cost** runs the other way: at most one extra empty
+           click. That is the direction T5R.5 chose.
+         - **Row first, red on `d28a6a3`:** hold a Load more; let a
+           count read land meanwhile; release the read with no rows. Load
+           more is still offered afterwards.
+      3. **Pin the two clears**, one row each. Each must go red when its
+         clear is removed:
+         - a filter or sort change clears the exhaustion;
+         - Show clears it.
+
+         The reviewer reproduced both (its RV12 and RV13). The build
+         brief carries those rows as evidence of the behaviour; write the
+         repo's own rows in its usual style. Also have `reloadFirstPages` clear it,
+         for consistency (a nit).
+      4. **Recorded, no code: T5R.5 understated its cost.**
+         - **What happens:** the generation moves on **every** count
+           read, the 30 s poll included, not only when the count
+           changes. So while only fresh rows are unheld, Load more comes
+           back at each count read, at the latest every 30 s. Each time,
+           one click returns nothing, until Show.
+         - **Accepted:** it errs toward showing, as T5R.5 chose.
+         - **The rejected alternative:** recording the count's value
+           instead would keep the button hidden. But a removal and a join
+           landing in one read would then hide a reachable row until the
+           count next changed.
+         - **Wording:** T5R.5's "comes back when the count changes" now
+           reads "comes back at the next count read".
 
 ## Phase 6 — Who may send and who may receive (US-57; design §4b, §7f)
 

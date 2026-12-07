@@ -715,8 +715,10 @@ changes before T1.1.
       552 skipped, 0 failed. **Live 2026-12-06 as `e499c73`**, with T4.5,
       T4.6 and Feature 010 T5.7. `main` was fast-forwarded from
       `7a2452c`, and the deployment reached `success`. No migration.
-- [ ] T4.8 **Residuals from round 2** (none blocks; carry them in the next
+- [x] T4.8 **Residuals from round 2** (none blocks; carry them in the next
       push that touches these files).
+      *Ticked 2026-12-07: Feature 012 T5R.1 shipped in `d28a6a3` (its
+      T5R.4 has the review and deploy record).*
       *Carried 2026-12-07 into Feature 012's Phase 5R (its T5R.1),* the
       first part of Merge B, which ships on its own. Each item there has
       a named breakage. Item 5's spec drift is fixed in Feature 012
