@@ -5,6 +5,9 @@
 
 export const EXIT = { PASS: 0, FAIL: 1, INCONCLUSIVE: 3 };
 
+/** @typedef {{ verdict: "PASS" | "FAIL" | "INCONCLUSIVE", code: number, sendB: boolean, line: string }} Verdict */
+
+/** @returns {Verdict} */
 const result = (verdict, detail, sendB = false) => ({
   verdict,
   code: EXIT[verdict],
@@ -18,6 +21,7 @@ const joined = (list) => list.length > 0 && list.every((st) => st === "SUBSCRIBE
 /**
  * `pubA`: every status of the public channel from its join until (a) answered. `pub`: every
  * status from its join to now (through (c)). Both start with the join's own status.
+ * @returns {Verdict}
  * @param {{ pubA: string[], pub: string[],
  *           a: { status: string, reason?: string, connected?: boolean, closeSeen?: boolean, separate?: boolean } | null,
  *           c: { listenedMs: number, wantedMs: number, heard: number } | null }} i
@@ -52,7 +56,11 @@ export function negativeVerdict(i) {
   return result("PASS", "", true);
 }
 
-/** Any thrown error is INCONCLUSIVE, never a FAIL. */
+/**
+ * Any thrown error is INCONCLUSIVE, never a FAIL.
+ * @param {unknown} e
+ * @returns {Verdict}
+ */
 export function errorVerdict(e) {
   return result("INCONCLUSIVE", `(error: ${e instanceof Error ? e.message : String(e)})`);
 }
@@ -60,9 +68,16 @@ export function errorVerdict(e) {
 const LOOPBACK = new Set(["127.0.0.1", "localhost"]);
 
 /**
+ * @typedef {{ url: string, key: string, event: string, photo: string, listen: number }} Args
+ * @typedef {{ ok: true, value: Args } | { ok: false, error: string }} ParsedArgs
+ */
+
+/**
  * The command line, checked. `--event` and `--photo` must be UUIDs (a slug would join a topic no TV
  * uses) and differ (a guard against swapping them). `--url` must be https, except a loopback stand-in
  * (the wiring test), where `--listen` may go down to 1; anywhere else it is at least 30.
+ * @param {string[]} argv
+ * @returns {ParsedArgs}
  */
 export function parseArgs(argv) {
   const out = { listen: 30 };

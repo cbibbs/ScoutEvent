@@ -2359,6 +2359,28 @@ event-update counter. Leave all of them alone (design §4c).
         - run `npx tsc --noEmit -p .` if it is quicker to confirm;
         - push to `main` only after a review, and confirm Production
           reaches `success`.
+
+      *Build record, 2026-12-07 (implementer). Box left unticked: the
+      review and the Production push are the planner's.*
+      - **Before:** `npm run build` at `83592e0`: "Running
+        TypeScript ..." then `src/test/negativeVerdict.test.ts(139,23):
+        error TS2339: Property 'error' does not exist on type '{ ok:
+        boolean; error: any; } | { ok: boolean; value: ... }'`, "Failed
+        to type check". `npx tsc --noEmit` reports the same single
+        error.
+      - **The fix, the root cause:** JSDoc types in
+        `test/live/negativeVerdict.mjs`: `parseArgs` returns
+        `ParsedArgs` (`{ ok: true, value } | { ok: false, error }`),
+        and `negativeVerdict`, `errorVerdict` and the internal
+        `result` return `Verdict` (the same pattern, with `verdict`
+        a literal union). No assertion changed.
+      - **Checked for siblings:** `npx tsc --noEmit` is now clean over
+        the whole project, which covers all of `src/test/` and both
+        `test/live` modules the tests import.
+      - **After:** `npm run build`: compiled, "Finished TypeScript",
+        no `/fixtures` route. Lint clean; `node --check` passes;
+        `npm test` **783 passed** (38 files). No app code changed; the
+        script was not run.
 - [x] T9.3 **The negative-check script** for §7g step 4, added to the
       diff before T9.2: `test/live/tv-now-negative.mjs`.
       - It runs only by hand, with the site's public Supabase URL, its
