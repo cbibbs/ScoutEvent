@@ -653,6 +653,21 @@ remedy's own mistake is the safe one).
 >   footer keeps sending people to a computer, so "C25 may replace the
 >   second sentence" above does not happen.
 
+> **Amended 2026-12-07, by Feature 012 (design §4k, P15), from the
+> organizer's decision of 2026-12-06: the list is in playing order.**
+> - **The window is unchanged:** the newest 18 by `(created_at, id)`.
+>   `fetchSlideshowRecent` keeps its query and returns the rows
+>   reversed, so the oldest of the 18 comes first and the newest last.
+> - **The caption** is "In the order the TV plays them. Tap a photo to
+>   take it off the TV." The footer is unchanged.
+> - **Nothing else changes:** the tiles, their states, Refresh, the
+>   400 ms after a replace, and no inserts. A refresh now shifts tiles
+>   up rather than down.
+> - The rejected alternative above, "keeping playing order on phones
+>   (shows the oldest; the urgent photo is at the far end)", meant the
+>   whole loop. Within the newest 18 the urgent photo is at most one
+>   scroll away, which is the cost the organizer's decision accepts.
+
 ### 4d. The upload-status row (US-45)
 
 Position 4. Unchanged content. Below `lg`: the status and count on the
@@ -831,6 +846,15 @@ scenario.
 > photo shown about 90 s after approval), a mistaken approval reaches
 > the TV in about 90 s rather than somewhere in the next pass; the
 > newest-first list still finds it.
+
+> **Amended 2026-12-07 (Feature 012 §4k, P15).** The list is now in
+> playing order, at the organizer's decision of 2026-12-06. What
+> follows still holds, but for the **window**, not the order. It is why
+> the list is the **newest** 18 rather than the photos around the one
+> the TV is showing: the photo just approved is among the newest
+> uploads, so the newest 18 find it even before the TV reaches it.
+> Where it says "above it in a newest-first list", read "after it, in
+> the newest 18".
 
 **Why newest uploaded first finds the photo that just went up.** Every
 review path walks pending photos oldest first: the review screen and
@@ -1042,7 +1066,7 @@ and is recorded for the record.
 | P7 | One boundary, `lg` (1024px), for both screens; keyboard hints only at `lg` with a mouse or trackpad | `md` (768px) for the review screen | The full review bar needs ~950-1000px | Planner's call |
 | P8 | Library summary after the upload row, before the collapsed panels | At the very bottom; or collapsed | Short, read-only, and keeps Share and Settings at the bottom as asked | **Confirmed 2026-12-01** by the organizer ("yes to all") |
 | P9 | **No inline Approve/Reject on phones**: Needs review is a count and one big "Review N waiting" button, shown whenever anything is waiting | Keep two inline cards, with 96px thumbnails, 44px buttons, decided cards marked in place | Approving from a 56px crop is the least-informed decision in the app, and the next card slides under the thumb; review shows the whole photo with P5's rule | **Confirmed 2026-12-01** by the organizer: big button only |
-| P10 | On the TV: newest 18, newest first; whole tile takes it off in one tap; removed tiles stay in place marked "Off the TV" until Refresh; Refresh button plus a refresh when the page comes back into view; putting one back needs a computer | Keep playing order; or confirm each removal | The photo to pull is among the newest; nothing moves under a finger; the remedy stays one tap | **Confirmed 2026-12-01** by the organizer: one tap, no confirmation |
+| P10 | On the TV: newest 18, newest first; whole tile takes it off in one tap; removed tiles stay in place marked "Off the TV" until Refresh; Refresh button plus a refresh when the page comes back into view; putting one back needs a computer | Keep playing order; or confirm each removal | The photo to pull is among the newest; nothing moves under a finger; the remedy stays one tap | **Confirmed 2026-12-01** by the organizer: one tap, no confirmation. **Order overturned 2026-12-06** by the organizer: the newest 18 are listed in playing order (Feature 012 §4k, P15). The rest stands |
 | P11 | Remove the top "bigger screen" banner on phones; the library's own note stays | Keep it and remember the dismissal per device | It returns on every visit and sits above the button that should be first | **Confirmed 2026-12-01** by the organizer ("yes to all") |
 | P12 | Sign out asks for confirmation, at every width | Leave it; or hide it on phones | A stray tap costs the owner a sign-in email (two an hour, may fail silently) mid-session | **Confirmed 2026-12-01** by the organizer ("yes to all") |
 | P13 | End screen: "Review the N new photos" starts a fresh session in one tap; empty screen: "Check again" | Exit and reopen, as today | Saves two page loads per round on venue wifi; lets co-approvers stay on review | **Confirmed 2026-12-01** by the organizer ("yes to all") |

@@ -718,7 +718,9 @@ provider's documentation:
   is nothing to poll, and it is the one subscription without a polling
   fallback**. In place of the poll:
   - **The sender re-sends** on every (re)join, and every 10 s when
-    nothing changes.
+    nothing changes. *Added 2026-12-07 (Feature 012 P16):* it sends
+    only while its page is visible. A hidden TV is on no screen, so its
+    silence is the true answer, and it sends at once on return.
   - **The receiver treats silence as an answer.** When nothing arrives
     for a set time, or the join is refused, it says the TV isn't
     reporting and points to the stored list, which keeps its own

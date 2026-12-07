@@ -167,6 +167,12 @@ photo ever approved.
   by the TV itself, each taken off in one tap. The newest-first list
   below it is unchanged. Neither is playing order; the desktop layout's
   section still is.
+  **Amended by Feature 012 (US-56, design §4k), 2026-12-07,** from the
+  organizer's decision of 2026-12-06. The phone's list is now **in
+  playing order**: the newest 18 photos on the TV, oldest of them
+  first. "The same order the slideshow itself plays them" holds on
+  phones again, for the photos the phone lists. The now row fills in
+  playing order too.
 - THE SYSTEM SHALL let the organizer select photos in this section and
   remove them from the slideshow in bulk, using the same selection
   mechanism as US-13.

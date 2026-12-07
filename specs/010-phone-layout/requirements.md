@@ -270,6 +270,15 @@ below.)*
     - an empty list never says nothing is on the TV while the count
       says otherwise.
 
+  **Amended by Feature 012 (US-56; design §4k, P15), 2026-12-07, from
+  the organizer's decision of 2026-12-06 ("follow the TV's playing
+  order").** The first criterion now reads: THE SYSTEM SHALL list the
+  photos on the TV in the phone layout **in the order the TV plays
+  them**, and SHALL say so. The list is still the newest 18, so the
+  newest photo is now last. "This amends Feature 004 US-15" no longer
+  holds: the phone's list is in playing order too, but it shows only
+  the newest photos, where US-15's section shows them all.
+
 ### US-47: Co-approvers inherit the phone layout
 
 As an owner handing staff a reviewer link, I want their phones to show

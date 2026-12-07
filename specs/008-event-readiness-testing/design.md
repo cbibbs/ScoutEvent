@@ -1747,6 +1747,9 @@ still photographs of identifiable people (principle 2).
     live.
   - **Merge B missing.** Phones show the newest 18 on the TV, and an
     older photograph is pulled from the laptop, as today.
+    *Amended 2026-12-07 (Feature 012 §4k):* Merge B's first part (its
+    Phase 5R) ships on its own, so even without the rest, the list is in
+    playing order, as the organizer decided on 12-06.
   - **Neither is a safety loss.** Pulling a photograph works either
     way.
 
@@ -2098,9 +2101,9 @@ staff weekend's date (A12, Q8).*
 | 12-19 → 01-03 | Holidays (*A1*) |
 | Mon 2027-01-04 | Check the project is awake, and restore it if not, **before** the first push (§12a-i) |
 | from the originals store going live (target ≤ Fri 01-15) | **Free-plan originals pre-test with a small budget** (§15k, T6.9) |
-| Fri 2027-01-08 | **Capacity checkpoint** (§15g, decided 2026-12-01). If the build is behind, the cut order is put to the organizer, not applied: K6, then K5, then K4. **Added 2026-12-03 (Feature 012 §9):** plus one question. Is the "On the TV now" row (C25's Merge B) worth more than select-all (K4)? |
-| Mon 2027-01-11 | If Feature 011 (C26) is not merged by today, C25's TV reporter is built on today's slideshow and C26 rebases (Feature 012 §4i). *Added 2026-12-03* |
-| Fri 2027-01-15 | Feature 009 Phases 3-5, the originals store, Comfortable items live (target). **The design reviews' fixes live (C24, C25). The slideshow fix live (C26)**, built 01-04 to 01-15 and started by 01-08. Hand-out content fixed. *Amended 2026-12-03:* C26 should start on 01-04 rather than by 01-08, because C25's TV half follows it. C25's owner check runs in the same sitting as C26's (Feature 012 T9.4, Feature 011 T4.3) |
+| Fri 2027-01-08 | **Capacity checkpoint** (§15g, decided 2026-12-01). If the build is behind, the cut order is put to the organizer, not applied: K6, then K5, then K4. **Added 2026-12-03 (Feature 012 §9):** plus one question. Is the "On the TV now" row (C25's Merge B) worth more than select-all (K4)? *Withdrawn 2026-12-07 (Feature 012 §9's box):* K4's Phase A, K5 and K6 went live on 12-05/12-06, so the row displaces nothing, and the cut order has nothing left to cut in January |
+| Mon 2027-01-11 | If Feature 011 (C26) is not merged by today, C25's TV reporter is built on today's slideshow and C26 rebases (Feature 012 §4i). *Added 2026-12-03.* *Moot 2026-12-07: C26 went live on 12-05* |
+| Fri 2027-01-15 | Feature 009 Phases 3-5, the originals store, Comfortable items live (target). **The design reviews' fixes live (C24, C25). The slideshow fix live (C26)**, built 01-04 to 01-15 and started by 01-08. Hand-out content fixed. *Amended 2026-12-03:* C26 should start on 01-04 rather than by 01-08, because C25's TV half follows it. C25's owner check runs in the same sitting as C26's (Feature 012 T9.4, Feature 011 T4.3). *Amended 2026-12-07:* C26 was live on 12-05 and its check ran alone on 12-06. C25's Merge B, about 2 lane-days, is recommended live by 12-18, with its own ten-minute check (Feature 012 §9's box) |
 | Wed 2027-01-20 | **Build cutoff**: every S1 "Cannot run without" item verified live. Pre-test photographs deleted and the **budget closed** again. Run book and hand-out final |
 | Fri 2027-01-22 | **Pro upgrade** (decided date). Budget raised to the course figure. Owner's timed sign-in on the course laptop |
 | Sat-Sun 01-23/24 | **Dry run: the staff weekend** (*A12*, Q8 open). §12c. C24, C25 and C26 must be live before it. **If Q8 puts it earlier**: before 01-15, the C24/C25/C26 fixes move ahead of Phases 3-5 and the originals store; before 12-18, the reviews themselves do too, and the timing goes back to the organizer |
@@ -2365,6 +2368,9 @@ possible if the slip is visible by ~01-08.
 > - **The 12-03 question gains a number.** Is the "On the TV now" row
 >   (Merge B, 3.0 lane-days) worth more than K4? K4's smallest form,
 >   ~3.5 lane-days, is what keeps day-3 curation.
+>   *Withdrawn 2026-12-07 (Feature 012 §9's box):* K4's Phase A is live
+>   (12-06), so there is nothing to trade. Merge B is re-estimated at
+>   about 2 lane-days from Merge A's actual, about 1.5 against 4.0.
 > - **Actuals, for the checkpoint:** Feature 012 Merge A, estimated at
 >   4.0 lane-days, was specced and live on 2026-12-03.
 > - **K5 also has a date dependency:** it builds after Feature 011

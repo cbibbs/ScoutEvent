@@ -47,6 +47,11 @@ place, dated, in the spec it changes.
 
 ## 1. What the code does today (read 2026-12-03, at `d85e4f7`)
 
+> **Note 2026-12-07.** §1a, §1b and §1e describe the code Merge A
+> started from. §1c and §1d are out of date for Merge B: Feature 011
+> rebuilt the slideshow and Merge A built the realtime fake. §4l lists
+> what Merge B now builds on.
+
 ### 1a. The grid (`src/components/manage/PhotoManager.tsx`)
 
 - **The empty branch ignores the count.** The section's body
@@ -163,6 +168,14 @@ a grid that holds nothing, so it does not break Feature 004 §3's rule
 against inserting arrivals into a loaded page, which exists because an
 insertion misrepresents a page's bounds. A first page has no earlier
 bounds to misrepresent.
+
+> **Note 2026-12-07 (Feature 011 T4.8 item 5).** Feature 004 §3's rule
+> has since changed (its box "Corrected by Feature 011 (T4.7)"). A row
+> joining a section is now inserted when it sorts at or before the last
+> held card. New uploads still sort after the last card of an
+> oldest-first grid, so they are not inserted, and the argument above
+> stands. The top-up also now serves the Slideshow and Library sections
+> (Feature 011 T4.6).
 
 **An unknown count tries.** The first page answers the question the
 count could not.
@@ -403,7 +416,7 @@ can only be the person's.
 | A button-only "Load the next N" | Rejected by the organizer (decision 1) |
 | Top up below a threshold | Adds cards while the person works the last few; the decision was "when it empties" (§2a) |
 | Refetch the grid on every count change, as a live list | Cards move under the pointer whenever anyone decides anything |
-| Insert realtime arrivals into the grid | Feature 004 §3's rule; and arrivals are not ordered by when they arrive |
+| Insert realtime arrivals into the grid | Feature 004 §3's rule; and arrivals are not ordered by when they arrive. *(2026-12-07: that rule now inserts a row sorting within the held cards. Arrivals sort after them, so this row stands.)* |
 | Keep the old keyset position after emptying and read after it | Saves nothing, and a photo still waiting behind that position would be skipped |
 | Start the load from the reconcile callbacks | Emptiness is only known inside state updaters, which must stay pure, and it misses the first-load, failed-page and arrival cases |
 
@@ -420,13 +433,20 @@ load more. Try again." Today it shows nothing.
 > **Decided by the organizer 2026-12-06 (from the live check, step B4):
 > the phone's TV list follows the TV's playing order.** Today it shows
 > the newest 18 newest-first while the TV plays oldest-first, which the
-> organizer found counterintuitive.
-> - **For Merge B's planning, decide:**
->   - the window: the newest 18 in playing order, or the photos around
->     the one the TV reports as on now;
->   - how it joins the "On the TV now" row above it;
->   - that nothing moves under a finger (Feature 010 P10).
-> - The planner amends §4 and US-56 before Phase 7.
+> organizer found counterintuitive ("images are shown in reverse order
+> on my phone from what the slideshow is displaying", Feature 009
+> T3.8's record).
+> - ~~For Merge B's planning, decide: the window; how it joins the "On
+>   the TV now" row; that nothing moves under a finger.~~
+> - **Settled by the planner 2026-12-07 in §4k (P15):** the list is the
+>   **newest 18 on the TV, in playing order**, and the now row also
+>   fills in playing order. No question for the organizer.
+>   US-56 and Feature 010 US-46 are amended.
+>
+> **Reconciled 2026-12-07 against the code at `d045f6a`** (§4l). Since
+> this section was written, Features 011, 013 and 014 have shipped, and
+> so has Merge A. §4c, §4e, §4g, §4i, §4j, §7 and §9 are corrected in
+> place, each marked with that date.
 
 ### 4a. Transport: a private Broadcast channel per event
 
@@ -665,13 +685,41 @@ applied by its effect (`PROJECT.md`, "Migrations and deploy order").
   signed-in browser. A TV opened signed out does not report, and the
   phones say so (§4d), which also warns that its removals take up to
   30 seconds (Feature 011 §4b).
+  *Added 2026-12-07:* `page.tsx` already reads `fetchSlideshowAll` and
+  `event_photo_count` in one `Promise.all` (Feature 014 §3). The
+  `getUser()` call joins that `Promise.all`, so the owner check adds no
+  round trip to the page load.
 - **What it watches.** The reporter reads only the id of the photo on
   screen, and keeps the last three distinct ids itself (`pushShown`,
   §4j). It does not read the rotation's state, so it works the same on
   today's component and on Feature 011's (§4i).
+  *Corrected 2026-12-07:* Feature 011 is live, so there is one
+  component. The id is `rotation.currentId` in `Slideshow.tsx`
+  (`null` while the screen shows nothing). It changes on an advance,
+  on a cut when the photo on screen leaves, and when the first photo
+  arrives or the last one leaves. A refresh or a live change elsewhere
+  does not change it, which is Feature 011's whole point, so the report
+  changes exactly when the screen does.
+- **Only while visible. P16** *(added 2026-12-07)*. A TV page that is
+  hidden (a background tab, a minimised window) is not on any screen,
+  so it sends nothing, heartbeat included. When it becomes visible
+  again it sends at once. Phones then say "The TV isn't reporting"
+  after 25 seconds (§4d), which is true. This matches Feature 014's
+  refresh, which also pauses while the page is hidden (Feature 014 §4).
+  The rotation keeps advancing while hidden, as it does today; only the
+  report pauses.
 - **Never affects the slideshow.** All channel work sits in its own
   effects; every send is wrapped so a failure is ignored; the rotation,
   the poll, the event channel and the QR are untouched (US-57).
+  *Made exact 2026-12-07,* against today's `Slideshow.tsx`. Untouched:
+  the rotation reducer and its dispatches; the live interval
+  (`intervalSeconds` state) and the advance effect keyed on it; the
+  event-update counter (`eventStampRef`); the refresh runner and its
+  visibility listener (Feature 014); the `photos-<id>` and
+  `event-<id>` channels; and the QR. The reporter adds its own effects
+  and refs only. It must not add `rotation` to any existing effect's
+  dependencies, which is Feature 011 T5.1 row 6's breakage: that
+  restarts the interval on every live change.
 - **Nothing kept.** No row, no log. T0.2 item 5 confirms the provider
   does not store client broadcasts.
 
@@ -686,7 +734,8 @@ applied by its effect (`PROJECT.md`, "Migrations and deploy order").
   (`NOW_STALE_MS`), the phone says **"The TV isn't reporting. Use the
   list below."**, and clears the slots. A TV that has been closed, gone
   offline, slept, or been opened signed out all look the same, and in
-  each case the phone cannot know what is on the screen. *Alternative:*
+  each case the phone cannot know what is on the screen. *(2026-12-07:
+  so does a TV page that is hidden, P16, §4c.)* *Alternative:*
   keep the last photos, greyed, with "last reported a minute ago".
   Rejected as the default because a greyed photo still reads as "on
   the TV" at a glance, and is a tap target that may be wrong.
@@ -755,6 +804,29 @@ photos do not. Each slot records when its photo arrived (`since`), for
 It misses the photo someone pointed at whenever the TV has moved on
 before the phone is out, which at 5 seconds a photo is often.
 
+> **Corrected 2026-12-07: the row fills in playing order (P15, §4k).**
+> The sentence "fills it left to right: now, then just before, then
+> before that" contradicted §4f's sketch, which shows `[Before]
+> [Before] [NOW]`. It also put the row in the reverse of the TV's
+> order, which is what the organizer objected to in the list. The rule
+> is now:
+> - **From empty**, the report's ids go in **oldest first, from the
+>   left**: with three ids, `[before that] [just before] [NOW]`. With
+>   fewer, they fill from the left and the rest stay empty.
+> - **After that**, new ids take the free slots: empty ones, and those
+>   whose photo is no longer in the report. They go in oldest first,
+>   starting at the slot right of the newest photo kept, and wrapping.
+>   With a full row and one new photo, that is the oldest photo's slot.
+>   So as the TV advances, the "Now" badge moves **one slot to the
+>   right, wrapping to the left**, and every photo stays put. More than
+>   one new id at once happens only after a missed report.
+> - **A report that shares nothing with the slots** (another screen
+>   followed, or after `shown`) is a fill from empty.
+>
+> Read left to right, the row is the TV's order with one wrap in it.
+> That is the cost of P5 (nothing slides), and the organizer confirmed
+> P5.
+
 **Rows for the slots.** `PhotoManager` keeps a map of known photo rows,
 filled from the TV tiles and the desktop slideshow list, patched by its
 existing realtime handler and by every write's result. The now row asks
@@ -765,6 +837,39 @@ fetch does not return is shown as an empty slot marked "Not available",
 with no action. A row that is not approved and in the slideshow is
 shown as "Off the TV", with no action.
 
+> **Corrected 2026-12-07: an off slot stays off, and the rows live with
+> the slots (P17).**
+> - **The gap.** The paragraph above derives "Off the TV" from the row
+>   as it is now. Since Feature 011 T4.5-T4.7, putting a photo back is
+>   a first-class flow (the organizer's R2 check). A photo taken off
+>   from the row and put back within a few seconds would flip its slot
+>   from "Off the TV" back to "Take off TV" under a finger. Meanwhile
+>   the list below keeps its tile off until Refresh (`tvList.ts`). So
+>   US-56's "the same state in both" could not hold.
+> - **The rule.** A slot that has shown its photo as off the TV **stays
+>   off until a different photo takes that slot**, even if the photo is
+>   put back. That is `tvList.ts`'s rule for tiles, applied to slots.
+>   When the TV next reaches the photo, it arrives in a slot as a new
+>   photo with its current state. Taking a photo off from either the
+>   row or the list marks it off in both. Putting one back shows it on
+>   the TV again in the list after a Refresh, and in the row when it
+>   next arrives there, so the two can differ for up to three display
+>   times after a put-back and a Refresh. Both are safe: the slot's tap
+>   does nothing, and the tile's takes off a photo that is on the TV.
+> - **Where the rows live.** The latch needs to see every change to a
+>   slot's row, so the slots' rows move into the reducer (§4j), and
+>   `PhotoManager` no longer passes a `knownRows` map. It forwards every
+>   row that passes through `reconcileAfterPatch` (realtime and every
+>   write's result) and every id through `reconcileAfterDelete`, as it
+>   already does for the tiles. A hook keeps a cache of rows it has
+>   seen, seeded from the tiles and the desktop slideshow page, so a
+>   photo already on the page costs no read. It fetches the rest by id,
+>   only while the page is visible.
+> - **Deletions.** Filtered subscriptions probably receive none
+>   (`PROJECT.md`, Realtime). A photo deleted while in a slot shows as
+>   on the TV until a tap's guarded write reads it back as gone, which
+>   marks it off. The TV itself drops it at its next refresh (≤ 30 s).
+
 ### 4f. Layout (US-56): a fixed row above the list
 
 ```
@@ -774,11 +879,11 @@ shown as "Off the TV", with no action.
 │ On the TV now                            │  label line: one line, fixed height
 │ [ Before ] [ Before ] [  NOW   ]         │  three fixed square slots; the badge
 │ [take off] [take off] [take off]         │  moves, the photos do not
-│ Newest first. Tap a photo to take it     │  caption, as today
-│ off the TV.                              │
+│ In the order the TV plays them. Tap a    │  caption (2026-12-07, §4k)
+│ photo to take it off the TV.             │
 │ (Refreshing…)                            │  status line, fixed height, as today
-│ [tile] [tile] [tile]                     │  the newest 18, as today
-│ …                                        │
+│ [tile] [tile] [tile]                     │  the newest 18, in playing order
+│ …                                        │  (§4k): oldest of them first
 └──────────────────────────────────────────┘
 ```
 
@@ -801,6 +906,14 @@ shown as "Off the TV", with no action.
 - The list's footer is unchanged: "Showing the newest 18 of 58. To find
   an older one, open this page on a computer." Decision 2 rejected
   "Show more".
+- *Added 2026-12-07:* an empty slot (waiting, not reporting, nothing
+  on the TV) holds **no `<img>` and no button**. Existing rows find the
+  list's tiles with `img:visible` inside the section and with buttons
+  named "Take off the TV…", and the manage fixtures' realtime is
+  silent, so those rows keep finding tiles. If a state used by an
+  existing row does put an image in a slot, scoping that row's locator
+  to the list is signed off here: the claim each row tests is about the
+  list.
 
 ### 4g. The tap (US-56) — P6
 
@@ -835,6 +948,12 @@ photo the person did not mean.
   signed-in TV), reports the next photo, and the next one takes the
   oldest slot. The photo just pulled keeps its slot, marked "Off the
   TV", until it is the oldest.
+  *Added 2026-12-07 (P17, §4e):* it stays marked off even if someone
+  puts it back meanwhile. A slot never turns from off to live, so the
+  settle rule only ever has to judge a photo's arrival.
+  *Checked 2026-12-07:* Feature 011 T4.3 step A6 (second run, 12-06)
+  saw a photo taken off the signed-in TV leave it within a second or
+  two, so "at once" is observed, not only designed.
 
 *Alternative (P6):* a **snapshot**, captured with the list (page load,
 Refresh, coming back to the page) and never changing by itself. Nothing
@@ -896,6 +1015,20 @@ is built after it, as its own change, not inside it.**
   in hand.
 
 Feature 011 is amended in place to say so.
+
+> **Settled 2026-12-07: Feature 011 shipped first, so this section's
+> conditions are moot.**
+> - Feature 011 went live on 2026-12-05 (`3b7c43c`), and its T4.5-T4.7
+>   (the live interval, the event-update counter, in-range inserts on
+>   the manage page) on 2026-12-06 (`e499c73`). Feature 014's bounded
+>   refresh went live on 12-05 (`a9869f0`). The reporter is built on
+>   today's `Slideshow.tsx`; the 01-11 fallback no longer applies.
+> - The fixture page `src/app/fixtures/slideshow/page.fixture.tsx` and
+>   the fake's `rpc/event_photo_count` route exist (Feature 011 T5.1).
+>   This feature adds only the `?report=1` switch.
+> - **The sitting is this feature's own.** Feature 011 T4.3 ran alone
+>   on 12-06, every step passing. T9.4 is now about ten minutes of the
+>   organizer's time on its own (§7g).
 
 ### 4j. Interfaces
 
@@ -971,6 +1104,229 @@ id on screen changes, and a heartbeat timer sends when due (§4c).
 
 **The migration**: §4b's two policies, idempotent (`drop policy if
 exists` before each `create policy`).
+
+> **Corrected 2026-12-07** (§4e's two boxes, §4c's P16, §4k). Where this
+> box and the interfaces above differ, this box wins.
+>
+> **`nowOnTv.ts`**: the reducer also holds each slot's row and its off
+> latch.
+> ```ts
+> export type Slot = {
+>   id: string | null;   // the photo in this slot; null when empty
+>   since: number;       // when that photo arrived here (performance.now())
+>   row: Photo | null;   // its row, once known
+>   missing: boolean;    // asked for by id and not returned: "Not available"
+>   off: boolean;        // latched (P17): set when its row stops matching the
+>                        // slideshow or it is gone; cleared only when another
+>                        // photo takes the slot
+> };
+> export type NowAction =
+>   | { type: "shown"; now: number }
+>   | { type: "report"; payload: unknown; now: number } // parsed with parseReport
+>   | { type: "tick"; now: number }
+>   | { type: "joinFailed"; now: number }
+>   | { type: "rows"; rows: Photo[] }     // any row seen: realtime, a write, the cache, a fetch
+>   | { type: "gone"; ids: string[] }     // deleted, or a write read back as gone
+>   | { type: "missing"; ids: string[] }; // fetched by id and not returned
+> /** Slot ids that have no row yet and are not missing: what to look up or fetch. */
+> export function rowsWanted(state: NowState): string[];
+> ```
+> - `report` places ids by §4e's corrected rule: oldest first from the
+>   left when filling from empty; otherwise new ids into the free slots,
+>   starting right of the newest photo kept, so the badge moves right
+>   and wraps. A new id in a slot starts with `row: null`, `missing:
+>   false`, `off: false`.
+> - `rows`, `gone` and `missing` touch only slots holding those ids, and
+>   return the same state object when nothing changes. `rows` clears
+>   `missing` for a slot it fills, and never clears `off`.
+> - `nowView(state)` gives each slot one of `empty`, `loading`, `live`,
+>   `off` or `missing`, plus the "Now" slot's index and the count of
+>   other screens.
+>
+> **`src/components/manage/useNowOnTv.ts`** (new; replaces `knownRows`
+> and `ensureRows`):
+> ```ts
+> export function useNowOnTv(opts: {
+>   supabase: Client;
+>   eventId: string;
+>   enabled: boolean;   // the phone layout: !useMinWidth(LG_MIN_WIDTH)
+>   seed: Photo[];      // rows already on the page at mount: tvRecent and the
+>                       // slideshow section's first page; read once
+> }): {
+>   view: NowView;
+>   patch: (rows: Photo[]) => void;           // stable identity
+>   gone: (ids: Iterable<string>) => void;    // stable identity
+> };
+> ```
+> - It owns the private channel (`await supabase.realtime.setAuth()`
+>   before subscribing, T0.2), the reducer, the one-second tick and the
+>   `visibilitychange` → `shown` listener. It subscribes only while
+>   `enabled`.
+> - It keeps a cache of every row it has seen, in a ref. After each
+>   `report`, it dispatches `rows` with the cached rows for
+>   `rowsWanted`, then fetches the rest with `fetchPhotosByIds`, only
+>   while visible, and dispatches `rows` and `missing` from the answer.
+> - `patch` updates the cache and dispatches `rows`. `gone` drops the
+>   ids from the cache and dispatches `gone`.
+> - **`PhotoManager`** calls `now.patch(rows)` in `reconcileAfterPatch`
+>   (beside `updateTiles`), and on every slideshow read it applies
+>   (`refreshTv`, `loadMoreSlideshow`, `topUpSlideshow`). It calls
+>   `now.gone(ids)` in `reconcileAfterDelete`. Both callbacks' deps gain
+>   the stable `now.patch` and `now.gone`.
+>
+> **`NowOnTv.tsx`** props become:
+> ```ts
+> { view: NowView; busyIds: ReadonlySet<string>;
+>   takeOff: (photo: Photo) => void; publicUrlFor: (path: string) => string }
+> ```
+> The `pointerdown` record also carries that slot's **row**, so a click
+> can act on the recorded photo even after its slot has changed (§4g).
+> The write is skipped if the photo now sits in a slot marked off, or
+> its id is in `busyIds`. Otherwise the guarded write's expected status
+> refuses a photo someone else has already taken off.
+>
+> **`fetchSlideshowRecent`** (`src/lib/review/slideshowRecent.ts`): the
+> same query (`created_at desc, id desc`, `limit`), so the window is
+> exactly the newest `limit`. It **returns the rows reversed**, in
+> playing order (§4k).
+>
+> **`Slideshow.tsx`**: `report?: boolean`, default `false`. Its own
+> effects:
+> - the channel, keyed on `report`, `eventId` and `supabase`. `screen`
+>   comes from `crypto.randomUUID()` inside it. It holds "joined" in a
+>   ref, set from the subscribe callback's status;
+> - an effect keyed on `rotation.currentId` that updates the history
+>   (`pushShown`, in a ref) and sends;
+> - a one-second interval that sends when `heartbeatDue`;
+> - a `visibilitychange` listener that sends at once on return to
+>   visible.
+>
+> One `send` helper does nothing unless the channel is joined **and**
+> `document.visibilityState === "visible"`. It catches the promise's
+> rejection, and records the time it sent.
+
+### 4k. The list below the row: playing order (US-56; Feature 010 US-46) — P15
+
+*Added 2026-12-07, settling the organizer's decision of 2026-12-06 (the
+box at the top of §4).*
+
+**Decision.** The list shows the **newest 18 photos on the TV, in the
+order the TV plays them**, the oldest of the 18 first. They are the
+last 18 photos of every pass. With 18 or fewer on the TV, the list is
+the TV's whole loop in its order, which is what the organizer saw at
+B4. The window, its refresh and its tap rules are unchanged. Only the
+order changes.
+
+**Why this window, and not the photos around the one the TV reports:**
+
+| | The newest 18, in playing order (chosen) | The photos around the one on now, falling back when the TV isn't reporting |
+|---|---|---|
+| What it finds | A photo just approved. Review walks oldest first, so the photos approved last are the newest uploads (Feature 010 §6). A mistaken approval is found here **before** the TV reaches it, which can be 40 minutes away at 450 photos | Photos just shown and about to be shown. The one just shown is already in the row, for about 15-24 seconds |
+| Depends on the report | No. It is stored data with its own refresh. It still works when the TV isn't reporting, which is exactly when the row says "Use the list below" | Yes. Without a report it falls back to another window, so the list has two meanings, and "Use the list below" points at whichever is showing |
+| Nothing moves under a finger | It changes only on Refresh and on return to view, as today, with P11's 400 ms | Either it follows the TV every few seconds, which breaks Feature 010 P10, or it is a snapshot. A snapshot is out of date within about 90 seconds (18 × 5 s), and on page load it can appear only after the first report, up to 12 seconds late, or appear and then jump |
+| Cost | Reverse one array, change a caption | A second query shape (before and after a cursor, wrapping at the end of the loop), a fallback, and a list keyed on a live report |
+
+**The accepted cost, stated.** In playing order the newest photo is at
+the **bottom** of the list, six rows down, where newest-first put it at
+the top. On a 390 × 664 phone that is about one screen of scrolling to
+the photo approved last. Feature 010 §6 rejected playing order for this
+reason, but there it meant the whole loop, where the urgent photo is
+hundreds of tiles away. Within 18 it is one scroll, and it is the order
+the organizer asked for. If the dry run shows it costing time, the
+order is one line to reverse (T9.5 asks). *Not put to the organizer:*
+it follows directly from their decision, and is not a new tradeoff.
+
+**How the list joins the row.** One section, two parts, one live and
+one stored:
+- **The row** says what the TV is showing now, from the TV's report, in
+  three fixed slots. It reads in playing order, left to right, and its
+  "Now" badge moves right as the TV advances (§4e).
+- **The list** is the end of the TV's loop, in the same order, read from
+  the database. It changes only when the person refreshes it or comes
+  back to the page.
+- **A photo can be in both.** Taking it off from either marks it off in
+  both (§4e, P17).
+- **The caption sits between them and names the list:** "In the order
+  the TV plays them. Tap a photo to take it off the TV." The footer
+  still says how many are shown and where the rest are.
+- **No "Now" mark in the list.** The row is the one place that says what
+  is on the TV now. A badge moving through the list would be a second
+  live element in the part whose rule is that it changes only when
+  refreshed. It would also show only while the TV plays the newest 18,
+  about 4% of a 450-photo loop.
+
+**Nothing moves under a finger (Feature 010 P10; P11).**
+- The order changes once, when the new code loads. That is a page load,
+  not a change under a finger.
+- After that the list behaves as today:
+  - realtime never inserts or moves a tile;
+  - a tile taken off turns off in place;
+  - only Refresh and a return to view replace the list, and its tiles
+    then ignore taps for 400 ms (P11, `canAct`).
+- The one difference is the direction a refresh shifts tiles. New
+  photos now join at the bottom and the oldest leave the top, so tiles
+  move up instead of down. P11 covers either direction.
+- The row above is always one tile row high (§4f), so nothing it does
+  moves the list.
+
+**Data.** `fetchSlideshowRecent` keeps its query and returns its rows
+reversed (§4j). The server page, `refreshTv`, `tvList.ts` and the tiles
+are otherwise unchanged. The fixtures' `tvRecent` is built the same
+way.
+
+**Signed off here,** as design §5 did for Merge A. These existing
+assertions change with the order, and nothing else in them does:
+- `test/layout/manage.spec.ts`, "the first tile is the newest photo on
+  the TV" (asserts `-1057.svg`). It becomes "the tiles are the newest
+  18, in playing order": the first is `-1040.svg` and the last
+  `-1057.svg`.
+- `src/lib/review/slideshowRecent.test.ts`:
+  - "returns the newest first" expects `["a", "b", "c"]`;
+  - the tie-break case expects `["p1", "p2", "p3"]`;
+  - "returns at most `limit` rows, the newest ones" expects `rows[0]`
+    to be `id-12` and `rows[17]` to be `id-29`.
+
+  The query assertion (`order` descending, `limit`) is unchanged.
+
+**It ships first, on its own** (Phase 5R). It needs nothing from the
+channel. The organizer then sees the decision on their own phone weeks
+before the row lands, so the "newest at the bottom" cost is met early.
+
+### 4l. What changed since 2026-12-03, and what it does to Merge B
+
+*Added 2026-12-07, read against the code at `d045f6a`.*
+
+| Change | Where | What it does to Merge B |
+|---|---|---|
+| Feature 011: the photo on screen held by identity (live 12-05, `3b7c43c`) | `Slideshow.tsx`, `src/lib/slideshow/rotation.ts` | The reporter reads `rotation.currentId` (§4c). §4i's conditions are moot |
+| Feature 011 T4.5: the display time is live | `intervalSeconds` state, the advance effect keyed on it | Untouched. The heartbeat does not depend on it. At a 30 s display time the row's three slots cover about 90 s |
+| Feature 011 T4.7 item 2: the event-update counter | `eventStampRef` | Untouched |
+| Feature 014: ids-only refresh, `refreshRunner`, paused while hidden, abandoned at 25 s (live 12-05, `a9869f0`) | `Slideshow.tsx`, `src/lib/slideshow/refreshRunner.ts`, `membership.ts` | Untouched. Its pause while hidden is the reason the reporter pauses too (P16) |
+| Feature 014: the page load reads `fetchSlideshowAll` and the count in one `Promise.all` | `src/app/e/[slug]/slideshow/page.tsx` | `getUser()` joins it (§4c) |
+| Feature 011 T4.5-T4.7 on the manage page: in-range inserts, the emptied-section top-up, a leaving card leaves the selection, the settle for inserted cards (live 12-06, `e499c73`) | `sections.ts`, `PhotoManager.tsx` | The row's rows come from the same two callbacks, `reconcileAfterPatch` and `reconcileAfterDelete`, which also feed `now.patch` and `now.gone` (§4j). Putting a photo back is now a first-class flow, hence P17. None of the desktop grid rules apply to the phone's row or list |
+| Feature 013: select-all, `cardReady`, pages of 48 (Phase A live 12-06) | `PhotoManager.tsx`, `constants.ts` | Desktop grids only. Production's Needs review reads "Load 48 more"; the fixtures behind Merge A's rows keep 8 (`pageSize`). A bulk "Take off TV" arrives as many realtime rows, and each slot holding one turns off |
+| Feature 010 T5.7 and Feature 011 T4.6: "Take off TV", "Put back on TV", "On the TV", "Off the TV" | everywhere | The slots already use "Take off TV" and "Off the TV" (§4f). In code the action is still `removeFromSlideshow` |
+| Merge A's realtime fake, plus `pushChange(…, table)` (Feature 011 T4.5), `holdListReads(pattern)` (T4.7), `holdCountReads` (T3.3), the 1,000-row cap and the event lock (Features 013, 014), and the image log (Feature 015) | `test/layout/` | Merge B uses `answer`, `refuse`, `pushBroadcast`, the recorded joins (with `private`) and the sent broadcasts as built. Nothing new is needed in the fake. It does not check a join's `access_token`, so `setAuth()` before subscribing is checked by the cold reviewer (T9.2) |
+| The slideshow fixture and `rpc/event_photo_count` (Feature 011 T5.1) | `src/app/fixtures/slideshow/`, `test/layout/net.ts` | Exist. T8.1 adds only `?report=1`. The `hydrated` helper does not work there (no button), so its rows wait on the image, as Feature 011 T5.1's rows do |
+| Merge A's residuals: T5.4 items 1 and 3, T5.4a (live 12-06, `2c33e8e`); item 2 decided for the slideshow only (Feature 014 §5) | `PhotoManager.tsx` | Done. T5.4b's three are carried into Phase 5R |
+| Feature 011 T4.8 (six residuals from round 2) | `rejoin.spec.ts`, `PhotoManager.tsx` | Phase 5R |
+| T0.3's live reads, complete 12-07 | tasks T0.3 | T6.1 copies the export recorded there |
+| The latest migration is `20261202000000` | `supabase/migrations/` | The policies migration is numbered after it (T6.3) |
+
+**Contradictions found and fixed in this pass:**
+1. §4e's text filled the row now-first, left to right. §4f's sketch put
+   "Now" on the right. Settled for the sketch, in playing order (§4e).
+2. US-56 said a photo in the row and the list shows "the same state in
+   both". The list latches off and the row did not, so a put-back broke
+   it. Settled by P17.
+3. §4i and §7g placed the live check in Feature 011 T4.3's sitting.
+   That sitting ran alone on 12-06. T9.4 is now its own.
+4. Feature 008's 01-08 checkpoint asks whether the row is worth more
+   than select-all (K4). K4's Phase A is live, so nothing competes
+   (§9).
+5. Feature 010 P10 ("newest 18, newest first", confirmed 12-01) is
+   overturned in its order only, by the organizer's decision of 12-06.
+   The window stays.
 
 ## 5. Feature 010's follow-ups (US-58)
 
@@ -1115,6 +1471,25 @@ the test as an unrecognized request.
   event's rows; only the ids asked for; nothing asked, no query.
 - `tvList.test.ts`: `canAct` before and after 400 ms from a replace.
 
+> **Added 2026-12-07** (§4e's boxes, §4k):
+> - `nowOnTv.test.ts`, the fill order: a first report `[n, b1, b2]`
+>   fills `[b2, b1, n]`; `[n]` alone fills the left slot; then `[n2,
+>   n]` puts `n2` in the second slot, and the "Now" index moves right;
+>   with three full, the next new id takes the oldest's slot, so the
+>   index wraps from 2 to 0; two new ids at once (a missed report) take
+>   the free slots oldest first, starting right of the newest photo
+>   kept.
+> - `nowOnTv.test.ts`, rows and the latch: `rows` sets a slot's row and
+>   ignores ids in no slot (same object back); a row no longer approved
+>   and in the slideshow sets `off`; a later `rows` showing it back
+>   leaves `off` set; `gone` sets `off`; `missing` marks only slots
+>   without a row; a new photo in the slot clears `off`, `row` and
+>   `missing`; `rowsWanted` lists only slots without a row that are not
+>   missing.
+> - `slideshowRecent.test.ts`: the three assertions §4k signs off, and
+>   a new case that the window is still the newest `limit` (30 rows,
+>   limit 18: ids 12-29, ascending).
+
 ### 7e. Layout rows (`npm run test:layout`)
 
 New fixture scenarios: review `horizon` (15 waiting up to the horizon,
@@ -1170,6 +1545,22 @@ header variant; the slideshow fixture (Feature 011 T5.1) with a
 Timed rows use `page.clock` where it controls the timer in question,
 and otherwise real waits with the margins Feature 010's T5.2a rows use
 (about 60, 250 and 550 ms around a 400 ms rule).
+
+> **Added 2026-12-07.** Rows for §4e's corrections, §4k and P16. The
+> carried residuals' rows are in tasks Phase 5R.
+>
+> | Row | Projects | Requirement |
+> |---|---|---|
+> | **The list** | | |
+> | The tiles are the newest 18 in playing order: the first `-1040.svg`, the last `-1057.svg`; the caption reads "In the order the TV plays them." (replaces "the first tile is the newest photo", signed off in §4k) | phone, landscape | US-56 (P15) |
+> | **The now row** | | |
+> | A first report `[n, b1, b2]` shows `b2`, `b1`, `n` left to right, with "Now" on the right slot; the next report puts its new photo in the left slot and moves "Now" there; the other two slots' images are unchanged | phone | US-56 (P5, P15) |
+> | A photo taken off from a slot, then put back over realtime while it still holds the slot, stays "Off the TV" and does not take a tap; the same photo's tile in the list is off too | phone | US-56 (P17) |
+> | While waiting and not reporting, the section has no slot image and no slot button named "Take off the TV…" | phone | US-56 (§4f) |
+> | **The TV** (on Feature 011's fixture, `?report=1`) | | |
+> | Hidden (`visibilityState` overridden to `hidden` and the event dispatched): no report across 30 s of `page.clock`; visible again: one report at once | desktop-1280 | US-57 (P16) |
+> | An advance, a live removal of the photo on screen (a cut), and a refresh that changes nothing: a report on the first two, none on the third beyond the heartbeat | desktop-1280 | US-57 |
+> | A new display time pushed over the `events` row (Feature 011 T4.5) still advances at the new pace, and the reports follow the screen | desktop-1280 | US-57 (nothing changes what the TV shows) |
 
 ### 7f. Database cases (`npm run test:db`)
 
@@ -1229,6 +1620,25 @@ the planner.
 *Alternative (P14):* automated checks only, with the provider's
 behaviour first seen at the dry run, a week before the freeze.
 
+> **Amended 2026-12-07.**
+> - **Its own sitting**, about ten minutes. Feature 011 T4.3 ran alone
+>   on 12-06 (§4i's box). Reload every tab first, as the organizer's
+>   checklist now says after every deploy: Feature 011 T4.8's R2 first
+>   failed on a stale tab.
+> - **Step 1 adds:** the first report fills the row from the left with
+>   "Now" on the right, and as the TV advances, "Now" moves one slot to
+>   the right and wraps (§4e). The list below reads in the TV's order,
+>   newest at the bottom (§4k).
+> - **Step 5, new:** switch the TV's browser to another tab for 30
+>   seconds. The phone says the TV isn't reporting. Switch back; the
+>   row returns within a few seconds (P16).
+> - **Step 4 needs both people at once.** T9.3's script runs from a
+>   machine with no session while the organizer watches the phone.
+>   Whether the build container can reach the live project's realtime
+>   socket through its proxy is unverified. If it cannot, the script
+>   runs from any computer with Node where nobody is signed in to the
+>   app.
+
 ## 8. Provisional defaults
 
 "Confirm" rows change what people see, or ask for the organizer's
@@ -1255,6 +1665,9 @@ time. "Planner's call" rows are recorded and need no answer.
 | P12 | Feature 009 T1.13 (keyset for Slideshow and Library) deferred to K4 or after the course | Fold it in (about half a day) | A narrow failure, and K4 is about to change those queries (§6) | Planner's call |
 | P13 | The component tests use the Playwright fixture harness, not jsdom | jsdom under Vitest | No second harness; real layout, images, clock and realtime client (§7a) | Planner's call |
 | P14 | **One five-minute owner check after deploy**, with Feature 011's T4.3, including the negative check | Automated checks only. The provider's behaviour is first seen at the dry run, where §7g runs before staff use the row. Until then, about a week, the row is live with its safety resting on the documentation (§4b item 3) and the local cases (§7f) | The only check of the provider's enforcement, which the now row's safety rests on | **Confirmed 2026-12-03** |
+| P15 | *(Added 2026-12-07, carrying out the organizer's decision of 12-06.)* **The list is the newest 18 on the TV, in playing order**, and the row fills in playing order, "Now" moving right (§4k, §4e) | The photos around the one the TV reports, falling back to the newest 18 when it doesn't | Finds a mistaken approval before the TV reaches it; does not depend on the report; changes only on Refresh. Cost: the newest is at the bottom, one scroll down | Planner's call (the order is the organizer's) |
+| P16 | *(Added 2026-12-07.)* **A hidden TV page does not report**, and reports at once when visible again (§4c) | Report while hidden | A hidden page is on no screen; matches Feature 014's pause while hidden | Planner's call |
+| P17 | *(Added 2026-12-07.)* **A slot marked off stays off until another photo takes it**, even if the photo is put back (§4e) | Follow the row, so a put-back slot turns live again | A label never flips under a finger, as in the list (`tvList.ts`); the row and the list then agree on every take-off | Planner's call |
 
 **Put to the organizer in plain words:**
 
@@ -1366,6 +1779,52 @@ so that could not be met. It also contradicted P14's alternative. Under
 P14 as recommended, step 4 runs in the sitting straight after deploy.
 Under its alternative, it runs at the dry run, before staff use the row.
 
+> **Re-estimated 2026-12-07, from actuals.**
+>
+> **What the estimates were worth.** Merge A was estimated at 4.0
+> lane-days. It was specced, built, reviewed and live on 12-03, and its
+> follow-up batch (T5.4, T5.4a, including one No-go round) took about
+> half a day on 12-06: **about 1.5 in all**. Features 013 Phase A (5.5),
+> 014 (3.5) and 015 (2.25) each went from spec to live in one or two
+> days. So A2 runs about three to four times high on this project's
+> build work. What it does not overstate is review: every merge since
+> 12-03 has needed a fix round after its first cold review, at about a
+> quarter to half a day each.
+>
+> | Part | 12-03, under A2 | Realistic now |
+> |---|---|---|
+> | Phase 5R (new): Feature 011 T4.8, T5.4b, the list's order | — | 0.4 |
+> | Phase 5R's cold review, fix round and push | — | 0.3 |
+> | Phase 6: stub (copied from T0.3), cases, migration | 0.5 | 0.15 |
+> | Phase 7: modules, reducer with rows and latch, hook, component, rows | 1.25 | 0.5 |
+> | Phase 8: `?report=1`, rows, reporter with the visibility rule, owner check | 0.5 | 0.2 |
+> | T9.3's script | (in the above) | 0.1 |
+> | Merge B's cold review and fix round | 0.75 | 0.4 |
+> | **Merge B in all** | **3.0** | **about 2 lane-days (1.5-2.5)** |
+> | The organizer's time | five minutes | a glance at the list after 5R; about ten minutes for T9.4 |
+>
+> The top of the range is a second fix round, or a migration that has
+> to be pushed twice. What Merge B has that Merge A did not: a migration
+> with a deploy order, the provider's own enforcement (step 4 can fail
+> and revert the phone half), and a live sitting.
+>
+> **When.** Nothing else in the January build competes for a lane. K4's
+> Phase A, K5 and K6 are live (12-05/12-06), and C24 and C26 are live.
+> **Recommended: build it now.** Phase 5R by Fri 12-11; Phases 6-9 and
+> T9.4 before the holidays, by Fri 12-18. The deadline is unchanged:
+> live by Fri 2027-01-15, and before the staff weekend.
+>
+> **The 01-08 checkpoint's question about this row no longer stands.**
+> It asked whether the now row is worth more than select-all (K4) if
+> the build is behind. K4's Phase A is live, so the row displaces
+> nothing; K4's Phase B is in February, against the gap's own work
+> (Feature 008 §15g's 12-05 box). If Merge B is somehow not live by
+> 01-08, the only decision left is the dry run's fallback, which
+> already exists (P14's alternative: §7g's steps run at the dry run
+> before staff use the row). Cuts 1 and 2 below stay listed and are not
+> expected to be needed. Feature 008's calendar and §15g are amended to
+> say so.
+
 ## 10. Amendments this feature makes
 
 Each is made in place, dated 2026-12-03, as part of writing this
@@ -1397,6 +1856,23 @@ changes (principle 2) and no new cost (principle 4). **Feature 005
 §2**: the TV's single interval is untouched; the heartbeat only sends.
 **Feature 001 US-5**: what the TV shows is Feature 011's, unchanged
 here.
+
+**Made 2026-12-07** (the list's order, P15-P17, the reconciliation in
+§4l and the re-estimate), each dated in place:
+
+| Spec | What changes |
+|---|---|
+| `specs/004` requirements US-15 | The phone's list is the newest photos in playing order, not newest first |
+| `specs/008` design §12c, §15e, §15g | "Merge B missing" no longer means a newest-first list; the 01-08 question withdrawn; the 01-11 fallback and the shared sitting moot |
+| `specs/008` tasks, build items | C25's line: Merge B re-estimated |
+| `specs/009` design §5 table note | "On the TV (newest first…)" is now playing order |
+| `specs/010` requirements US-46 | First criterion: playing order, the newest 18 |
+| `specs/010` design §4c, §6, §8 (P10) | The same, with why the window still holds |
+| `specs/011` design §8b, §9c; tasks T4.8 | The 01-11 fallback moot; T9.4 its own sitting; T4.8 carried into Phase 5R |
+| `specs/PROJECT.md` | Realtime: the TV reports only while its page is visible |
+
+Deliberately **not** amended on 12-07: Feature 014, whose note that
+"whichever lands second rebases" is simply now true of Merge B.
 
 ## 11. Deliberately not designed here
 

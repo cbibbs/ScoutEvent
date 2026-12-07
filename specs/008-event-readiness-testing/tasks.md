@@ -1033,6 +1033,10 @@ verified by the organizer**, not when it is merged. IDs match §15f.
       **[both] Specced 2026-12-03; answers by 12-11; live 01-15; before
       the staff weekend whatever Q8 decides.** Two merges. Ticked when
       F012 T9.4 is done, not when Merge A alone ships.
+      *2026-12-07:* Merge A has been live since 12-03. Merge B is
+      re-planned (F012 §9's box): its Phase 5R ships first, on its own,
+      with the list in playing order. Phases 6-9 follow, about 2
+      lane-days in all, recommended live by 12-18.
 - [ ] C26 Slideshow steady advance (F011): the TV holds the photograph
       on screen instead of jumping when photographs are approved,
       removed or refreshed. **[both] Specced 2026-12-01; live 01-15

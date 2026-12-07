@@ -717,6 +717,10 @@ changes before T1.1.
       `7a2452c`, and the deployment reached `success`. No migration.
 - [ ] T4.8 **Residuals from round 2** (none blocks; carry them in the next
       push that touches these files).
+      *Carried 2026-12-07 into Feature 012's Phase 5R (its T5R.1),* the
+      first part of Merge B, which ships on its own. Each item there has
+      a named breakage. Item 5's spec drift is fixed in Feature 012
+      design §2a and §2g. Tick this box when T5R.1 is.
       1. **The Show row's 400 ms check can't fail**
          (`rejoin.spec.ts` ~193-196). It reads `net.patches()` in the same
          tick as the click. Wait about 300 ms first, as the older rows

@@ -868,7 +868,8 @@ produce a refusal for every row in it.
 > role sees, not where. Below `lg` the manage page follows Feature 010's
 > "review first" order for both roles: Needs Review and its review
 > button; On the TV (newest first, tap to take off, which is a
-> co-approver power); the upload-state row (with Stop/Resume for the
+> co-approver power; *in playing order since Feature 012,
+> 2026-12-07*); the upload-state row (with Stop/Resume for the
 > owner, **read-only** for a co-approver, in the same place); the
 > Library summary; then, collapsed, "Share with guests" (both roles, as
 > this table says), the approver link panel (owner only, §9) and

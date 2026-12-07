@@ -21,6 +21,20 @@ ships as two merges, each with its own cold review:
     instead (design §4i).
   - Most likely built 01-04 to 01-15.
 
+  **Re-planned 2026-12-07** (design §4i's and §9's boxes):
+  - **Phase 5R comes first and ships on its own**: Feature 011 T4.8,
+    this feature's T5.4b, and the list in playing order (design §4k).
+    It has its own cold review and push, as the T5.4 follow-up batch
+    did. It needs nothing from the channel.
+  - **Then Phases 6-9, in order, as one merge.** T0.2-T0.4 are done.
+    Feature 011 has been live since 12-05, so Phase 8 waits for nothing,
+    and the 01-11 fallback no longer applies.
+  - **Recommended dates:** Phase 5R live by Fri 12-11; Phases 6-9 and
+    T9.4 by Fri 12-18. The deadline is unchanged: Fri 2027-01-15, and
+    before the staff weekend.
+  - **About 2 lane-days for all of it** (design §9's box), against 3.0
+    under A2.
+
 **How verification works here** (design §7):
 
 - **Test-first throughout.** Pure modules get Vitest unit tests
@@ -52,6 +66,21 @@ ships as two merges, each with its own cold review:
 `events` PATCH without an `id` filter is a 400. Keep every existing row
 green. `Slideshow.tsx` is Feature 011's until its T2.2 (design §4i).
 
+*Updated 2026-12-07 (design §4l).* Since then:
+- `PhotoManager.tsx` has gained Feature 011 T4.5-T4.7 (in-range inserts,
+  the Slideshow and Library top-ups, leaving cards leave the
+  selection) and Feature 013 (select-all, `cardReady`, pages of 48).
+- `Slideshow.tsx` is Feature 011's rotation, with Feature 014's refresh
+  runner, the live interval and the event-update counter. Leave them
+  all as they are (design §4c's "Never affects the slideshow").
+- The fake also has the 1,000-row cap and the `photos` event lock (a
+  `photos` PATCH with neither an `id` nor an `event_id` filter is a
+  400), the image log, `holdListReads(pattern)` and `pushChange(…,
+  table)`. Keep all of them.
+- The Feature 012 rows that use the `busy`, `drained`, `unknowncount`,
+  `tvempty` and `tvfail` scenarios run at a page of 8 (`pageSize`), so
+  they read "Load 8 more". Production reads "Load 48 more".
+
 **Provisional defaults.** Tasks that implement one name it (P1-P14,
 design §8). Other specs cite them as "Feature 012 Pn". If T0.1
 overturns one, change the spec before the code:
@@ -59,6 +88,9 @@ overturns one, change the spec before the code:
 - P1 and P4 block Merge A: settle them before T3.1.
 - P5, P6 and P7 block Phase 7: settle them before T7.1.
 - P14 decides what T9.4 is.
+- *Added 2026-12-07:* P15 (the list in playing order), P16 (a hidden
+  TV does not report) and P17 (an off slot stays off) are the
+  planner's calls, recorded in design §8. None needs an answer.
 
 ## Phase 0 — Before code
 
@@ -289,6 +321,10 @@ overturns one, change the spec before the code:
       - **Before Phase 7, the planner amends §4 and US-56 for the
         organizer's list-order decision** (design §4, box of
         2026-12-06).
+        *Done 2026-12-07* (planner role): design §4k and §4l, the
+        corrections in §4c-§4j and §7, US-56 and US-57, and the
+        amendments listed in design §10. No question for the
+        organizer.
 ## Phase 1 — The realtime fake (US-59; design §7b)
 
 - [x] T1.1 **Joins and Postgres Changes.**
@@ -1058,6 +1094,150 @@ Each row is written first and seen failing against today's code.
          worse than before T5.4.
       3. **A stale comment** at `PhotoManager.tsx` ~155-157 ("only
          then"): the continuation now writes `landedRef` first.
+
+      *Carried into Phase 5R as T5R.2, 2026-12-07.* Item 2 is decided
+      there: yes. Tick this box when T5R.2 is.
+
+## Phase 5R — Merge B, part 1: carried residuals and the list's order (ships on its own)
+
+*Added 2026-12-07 (design §4k, §4l, §9's box).* Built first, reviewed
+and pushed on its own, as the T5.4 follow-up batch was. It needs nothing
+from the private channel, and the Library fixes and the list's order
+should not wait on Phases 6-9's migration or live check. It touches
+`PhotoManager.tsx` first, so the now row is then built on top of it
+rather than beside it. Numbered 5R so that Phases 6-9, which other specs
+cite, keep their numbers.
+
+Test-first throughout. A row for behaviour that already exists is seen
+failing against its named breakage, then the code is restored, as in
+Phase 2.
+
+- [ ] T5R.1 **Feature 011 T4.8's residuals** (its tasks.md T4.8, items
+      1-6).
+      1. **The Show row's 400 ms check can't fail** (`rejoin.spec.ts`,
+         the "1 new · Show" row, ~193-196). Wait about 300 ms after the
+         click before reading `net.patches()`, as the older rows do.
+         **Breakage:** Show's reload no longer starts the Library's
+         settle (`showNewLibrary` without `setLibraryEpoch`, round 2's
+         mutation H). The row must go red with it and green without.
+      2. **A fresh arrival offers no Load more that cannot reach it.**
+         While the Library's `fresh` is non-empty:
+         - the bar's "of N" leaves the fresh rows out;
+         - **Load 48 more** shows only when something lies past the last
+           card (`items.length + fresh.length < count`).
+
+         **Row, red first:** a newest-first Library that holds every
+         older photo, then one fresh arrival over realtime. No Load more
+         button is rendered, and "1 new · Show" brings the photo in.
+      3. *Accepted, nothing to build:* a deleted fresh arrival may leave
+         a stale "N new" line, because filtered subscriptions probably
+         receive no deletions. Show clears it.
+      4. **Show drops ticks it no longer holds.** `showNewLibrary` keeps
+         in the raw Library selection only ids its reload holds, as
+         Feature 011 T4.7 item 3 does for a leaving card. **Row, red
+         first,** on `curation` (more than one page):
+         1. Load more.
+         2. Tick a card on the second page.
+         3. Push one fresh arrival, then press Show.
+         4. Load more again until that card is back.
+
+         Expect it unticked, with no bulk bar.
+      5. *Done in this spec pass:* design §2a's note and §2g's row now
+         cite Feature 004 §3's corrected box. Feature 012 §2d's note on
+         selection boxes is in place.
+      6. **The organizer's R2 flow, as a row.** Scenario `bigqueue`: six
+         on the TV, so the Slideshow section holds them all.
+         1. Take off TV on the top-left card.
+         2. In the Library, set "On the TV" to No.
+         3. Tap Put back on TV on that photo.
+
+         Expect:
+         - the card is back top-left;
+         - **no Load more button is rendered at any point** (asserted
+           after each step);
+         - the heading's count at the end equals the count at the
+           start.
+
+         **Breakage:** `reconcileSection` treating a row that sorts
+         before the first held card as beyond the range (the pre-T4.7
+         rule). The row must fail with it.
+
+      **Verify:** `rejoin.spec.ts` and `topup-sections.spec.ts` green on
+      both desktop projects, and the whole suite green. Record each
+      breakage and its failure.
+- [ ] T5R.2 **This feature's T5.4b residuals.**
+      1. **T5.4a's row checks where its click landed.** Record the
+         press's target in a capturing listener and assert it was the
+         landed card's Approve. **Seen failing:** aim the press 200 px
+         below the button, then restore.
+      2. **Close the rare race completely** (planner's call: yes).
+         - The continuation writes `landedRef` for **every** landing,
+           whether into an empty grid or appended.
+         - The release effect clears it when the page was appended to a
+           held grid, that is, when some held card is not from this
+           landing.
+
+         **Row, red first:** an appended card (Load 8 more onto `busy`)
+         takes Approve about 100 ms after it lands. It is red with the
+         first half alone, because the gate then covers appended cards
+         too, and green once the release effect clears it. The
+         same-tick race itself cannot be forced in the harness (T5.4's
+         record), so no row targets it. P3's rows and T5.4a's row stay
+         green.
+      3. **The stale comment** above `landingRef` (`PhotoManager.tsx`
+         ~348-351, "and only then does `landedRef` hold them"). The
+         continuation writes it first.
+
+      **Verify:** `topup.spec.ts` green ten times in a row (as T3.4),
+      and the whole suite green.
+- [ ] T5R.3 **The list in playing order** (design §4k; US-56's list
+      criterion; Feature 010 US-46 as amended; P15).
+      1. **Red first.**
+         - Change the three `slideshowRecent.test.ts` assertions design
+           §4k signs off, and add the window case (design §7d's box).
+         - Change the `manage.spec.ts` row as §4k signs off, and add the
+           caption: "In the order the TV plays them."
+         - Run them against today's code. All of them fail.
+      2. `fetchSlideshowRecent` keeps its query and returns the rows
+         reversed.
+      3. `src/test/layoutFixtures.ts`: every scenario's `tvRecent` is
+         the newest 18 (or all, for `bigqueue`) in playing order.
+      4. The caption reads "In the order the TV plays them. Tap a photo
+         to take it off the TV." The footer is unchanged.
+      5. Comments that say "newest first" about this list say playing
+         order:
+         - `slideshowRecent.ts`'s header;
+         - `PhotoManager.tsx`, the `tvRecent` prop's doc and the comment
+           above `tiles`;
+         - the server page's comment at its `Promise.all`.
+
+      **Verify:** the new cases and row pass. Every other manage row
+      passes unchanged: the tile rows pick tiles by position or role,
+      never by photo.
+- [ ] T5R.4 **Verify, review, push.**
+      - **Everything green:** lint, build (no `/fixtures` route),
+        `npm test`, `npm run test:db` (unchanged), and `npm run
+        test:layout` on all five projects. Record the counts.
+      - **Cold review** by the `reviewer` agent of the diff, against:
+        - Feature 011 T4.8;
+        - this feature's T5.4b;
+        - design §4k;
+        - US-56's list criterion.
+
+        Brief it with those and the diff, never an account of the build
+        (`CLAUDE.md`). Ask it to re-run each named breakage. Record each
+        round here.
+      - **Push** to `main`. Confirm a Production deployment reached
+        `success`, and that the live site serves it. There is no
+        migration.
+      - **Ask the organizer** to reload the event page on their phone,
+        then look at the On the TV list. It reads in the TV's order,
+        with the newest at the bottom. Record what they say. This is
+        not a gate. If they want the newest at the top after all, that
+        goes back to the planner (design §4k).
+      - Then tick Feature 011 T4.8 and this feature's T5.4b, saying so
+        in each.
+
 ## Phase 6 — Who may send and who may receive (US-57; design §4b, §7f)
 
 Merge B. Starts only after T0.2 and T0.3 cleared their stop conditions.
@@ -1071,6 +1251,11 @@ Merge B. Starts only after T0.2 and T0.3 cleared their stop conditions.
       It says it is a stub, as the rest of the file does.
       **Verify:** `npm run test:db` passes exactly as before (115 or
       the current count). Record it.
+      *Updated 2026-12-07:* T0.3's export is complete. Copy rows 1-3 and
+      5 exactly as recorded there: eleven columns, RLS on, the grants,
+      and `realtime.topic()` as `language sql stable`. The live table is
+      partitioned (`relkind p`); the stub need not be. The current count
+      is 116, or 118 if Feature 006 T3P.31 has landed first.
 - [ ] T6.2 **The cases, written red** (§7f), in `test/db/cases.sql` or a
       new file `run.mjs` picks up. Each case sets `realtime.topic` as
       the provider does. The cases:
@@ -1092,6 +1277,18 @@ Merge B. Starts only after T0.2 and T0.3 cleared their stop conditions.
       exists`. Push it in its own commit within Merge B.
       **Verify:** `npm run test:db` all green, including `run.mjs`'s
       second application of every migration.
+      *Numbering, 2026-12-07* (`supabase/README.md`, "Numbering after
+      2026-12-01"):
+      - `<ts>` must sort after `20261202000000`, today's latest. Use the
+        build date, e.g. `20261208000000`.
+      - Look in `supabase/migrations/` again just before pushing. If
+        another migration has landed meanwhile, renumber this one after
+        it. The CLI refuses a migration older than one already applied,
+        and what the GitHub integration does then is unverified.
+      - Feature 006 T3P.31 adds no migration (Feature 006 T3P.30's
+        decision), so nothing else is queued.
+      - The migration's commit comes first in Merge B's push, so that
+        T9.4 can confirm it by effect before the phone half is judged.
 
 ## Phase 7 — The phone: what's on the TV now (US-56; design §4d-§4g, §4j)
 
@@ -1107,6 +1304,10 @@ Merge B. Starts only after T0.2 and T0.3 cleared their stop conditions.
       are no photographs.
       **Verify:** every new case fails on "not implemented", and every
       existing test passes. Record both counts.
+      *Amended 2026-12-07:* `nowOnTv.ts` exports the box at the end of
+      design §4j (`Slot`, `NowAction` with `rows`, `gone` and
+      `missing`, and `rowsWanted`). Its tests include §7d's 2026-12-07
+      box: the fill order, rows and the latch.
 - [ ] T7.2 **Implement `nowShowing.ts` and `photosById.ts`.**
       `fetchPhotosByIds` reads this event's photos only, through the
       existing `photos` policy, and makes no request for no ids.
@@ -1120,6 +1321,13 @@ Merge B. Starts only after T0.2 and T0.3 cleared their stop conditions.
 
       **Verify:** every `nowOnTv` case passes, including the identity
       checks (`toBe`, not `toEqual`).
+      *Amended 2026-12-07 (design §4e's boxes, P15, P17):*
+      - `report` fills from empty oldest first, from the left. New ids
+        take the free slots oldest first, starting right of the newest
+        photo kept and wrapping, so "Now" moves right and wraps.
+      - `rows`, `gone` and `missing` follow §4j's box. `off` is never
+        cleared except by a new photo in the slot.
+      - `rowsWanted` lists slot ids with no row that are not missing.
 - [ ] T7.4 **The now row's layout rows, written red** (§7e, "The now
       row"), in `test/layout/nowrow.spec.ts`.
       - They use `net.realtime.answer()` and
@@ -1129,8 +1337,32 @@ Merge B. Starts only after T0.2 and T0.3 cleared their stop conditions.
 
       Run them against today's code and record which fail. Expected:
       all of them.
+      *Amended 2026-12-07:* include design §7e's 2026-12-07 rows for the
+      now row: the fill order, the latch after a put-back, and empty
+      slots holding no image and no button.
 - [ ] T7.5 **`NowOnTv.tsx`: the channel, the state and the row** (§4d-§4f,
       §4j).
+      *Superseded in part 2026-12-07* (design §4j's box). Where the two
+      differ, this note wins:
+      - **No `knownRows` and no `ensureRows`.** A new hook,
+        `src/components/manage/useNowOnTv.ts`, owns:
+        - the private channel, with `await supabase.realtime.setAuth()`
+          before subscribing;
+        - the reducer, the one-second tick and the visibility listener;
+        - the row cache and the fetch by id, only while visible.
+      - **`PhotoManager`** calls `useNowOnTv({ supabase, eventId,
+        enabled: !desktop, seed })`. `desktop` is today's
+        `useMinWidth(LG_MIN_WIDTH)` (`64rem`, T3.8), not `1024`. `seed`
+        is `tvRecent` plus the slideshow section's first page. It then:
+        - calls `now.patch(rows)` in `reconcileAfterPatch`, beside
+          `updateTiles`, and after `refreshTv`, `loadMoreSlideshow` and
+          `topUpSlideshow` apply their rows;
+        - calls `now.gone(ids)` in `reconcileAfterDelete`;
+        - adds both to those callbacks' dependency arrays. They are
+          stable, so the realtime channel is not re-subscribed.
+      - **`NowOnTv`** takes `view`, `busyIds`, `takeOff` and
+        `publicUrlFor`. `takeOff` is `(p) => void updateOne(p,
+        "removeFromSlideshow")`.
       - **`PhotoManager`'s side.**
         - It keeps a `knownRows` map in state. The map is filled from
           the TV tiles and the desktop slideshow list, and patched by
@@ -1173,6 +1405,11 @@ Merge B. Starts only after T0.2 and T0.3 cleared their stop conditions.
       - On `click`, act on `tapTarget(...)`'s id. Only if that row is
         still approved and in the slideshow, and not busy, call
         `takeOff` (the existing guarded `removeFromSlideshow`).
+        *Amended 2026-12-07:* the `pointerdown` record also holds the
+        slot's row, so the click can act on the recorded photo after its
+        slot has changed. Skip the write if that photo sits in a slot
+        marked off, or its id is busy. The guarded write's expected
+        status refuses one someone else has taken off.
       - A keyboard activation uses the slot and the click time.
       - The slot shows busy while its write is in flight, then "Off the
         TV", or live again with the existing notice if the write
@@ -1189,6 +1426,10 @@ Merge B. Starts only after T0.2 and T0.3 cleared their stop conditions.
 
 Starts after Feature 011's T2.2, or on Mon 2027-01-11 on today's
 component if Feature 011 is not merged by then (§4i).
+*Updated 2026-12-07:* Feature 011 has been live since 12-05, so this
+phase waits for nothing. It builds on today's `Slideshow.tsx`: the
+rotation, Feature 014's refresh runner, the live interval and the
+event-update counter. Leave all of them alone (design §4c).
 
 - [ ] T8.1 **The slideshow fixture, and the fake's count route.**
       - If Feature 011's T5.1 has not created
@@ -1201,11 +1442,21 @@ component if Feature 011 is not merged by then (§4i).
       **Verify:** the fixture renders the first photo at desktop-1280.
       A normal build lists no `/fixtures` route. Every existing row
       stays green.
+      *Updated 2026-12-07:* the fixture page and the route both exist
+      (Feature 011 T5.1). This task is the `?report=1` switch only,
+      which passes `report` straight to `Slideshow`. **Verify:** Feature
+      011's six rows in `slideshow.spec.ts` and Feature 014's in
+      `slideshow-refresh.spec.ts` stay green.
 - [ ] T8.2 **The TV's rows, written red** (§7e, "The TV"), in
       `test/layout/tv.spec.ts`, driven by `page.clock`. Run them against
       today's code and record which fail. Expected: every row with
       `report` on. The `report`-off and join-refused rows pass already,
       as baselines.
+      *Amended 2026-12-07:* add design §7e's 2026-12-07 TV rows: hidden
+      then visible (P16); an advance, a cut and a refresh that changes
+      nothing; a new display time pushed over the `events` row. Pause
+      the clock once the image is up and the channels are joined, as
+      Feature 011 T5.1's rows do; `hydrated` does not work on this page.
 - [ ] T8.3 **The reporter in `Slideshow.tsx`** (§4c, §4j).
       - **The prop.** `report: boolean`, false by default.
       - **The channel.** When `report` is true, one effect opens
@@ -1228,12 +1479,28 @@ component if Feature 011 is not merged by then (§4i).
         unchanged, and no `send` runs outside the `SUBSCRIBED` check.
 
       Record each.
+      *Amended 2026-12-07* (design §4c, §4j's box):
+      - **The id on screen** is `rotation.currentId`.
+      - **One `send` helper** does nothing unless the channel is joined
+        **and** the page is visible (P16). A `visibilitychange` listener
+        of the reporter's own sends at once on return to visible.
+      - **`await supabase.realtime.setAuth()`** runs before
+        `subscribe()`.
+      - **No existing effect changes**, including its dependency array.
+        Adding `rotation` to the advance effect is Feature 011 T5.1 row
+        6's breakage. The refresh runner's own visibility listener
+        stays as it is.
+      - **Verify also:** Feature 011's and Feature 014's slideshow rows
+        stay green.
 - [ ] T8.4 **The slideshow page's owner check** (§4c; P9).
       - `src/app/e/[slug]/slideshow/page.tsx` calls `getUser()` and
         passes `report={user?.id === event.organizer_id}`.
       - An error counts as false.
       - A guest's request, which has no session, makes no extra network
         call.
+      - *Added 2026-12-07:* the call joins the page's existing
+        `Promise.all` with `fetchSlideshowAll` and `event_photo_count`
+        (Feature 014 §3), so it adds no round trip.
 
       **Verify:** lint and build. The fixture cannot reach this, because
       it reads a real session on the server. The cold reviewer checks it
@@ -1252,6 +1519,13 @@ component if Feature 011 is not merged by then (§4i).
 
       The step-4 script (T9.3) is part of the diff. Record each round
       here.
+      *Added 2026-12-07.* Also ask it to check:
+      - that `setAuth()` runs before `subscribe()` on the phone and on
+        the TV, which the fake cannot see;
+      - P16, that a hidden TV sends nothing;
+      - P17, that a slot never turns from off to live;
+      - that no existing `Slideshow.tsx` effect, dependency array or
+        channel changed.
 - [ ] T9.3 **The negative-check script** for §7g step 4, added to the
       diff before T9.2: `test/live/tv-now-negative.mjs`.
       - It runs only by hand, with the site's public Supabase URL, its
@@ -1284,6 +1558,18 @@ component if Feature 011 is not merged by then (§4i).
 
       Then tick Feature 008's C25.
       Target: live by **2027-01-15**, before the staff weekend.
+      *Amended 2026-12-07* (design §7g's box):
+      - **Its own sitting, about ten minutes.** Feature 011's T4.3 ran
+        alone on 12-06, so "in the same sitting" no longer applies.
+      - **Reload every tab first**, the TV's and the phone's.
+      - Steps 1-4 as above, plus step 1's additions: the row fills from
+        the left with "Now" on the right, then "Now" moves right and
+        wraps; the list reads in the TV's order.
+      - **Step 5:** put the TV's browser on another tab for 30 seconds.
+        The phone says the TV isn't reporting. Back on the TV's tab, the
+        row returns within a few seconds.
+      - Step 4's script runs while the organizer watches the phone.
+      - Recommended by Fri 12-18 (design §9's box).
 - [ ] T9.5 **Hand to the dry run** (Feature 008 §12c, D4 and D6; T6.8).
       Message the coordinator with three requests:
       - open the TV with "Open TV view" from the owner's signed-in
@@ -1296,6 +1582,14 @@ component if Feature 011 is not merged by then (§4i).
 
       If T0.1 declined P14, the message also says that §7g's steps 1-4
       run there before staff use the row. A message, not code.
+      *Added 2026-12-07:* two more requests:
+      - keep the TV's tab the one showing in its window, never a
+        background tab or minimised, because a hidden TV does not
+        report (P16);
+      - have approvers say whether finding a newly approved photo at
+        the **bottom** of the list cost them time (design §4k). If it
+        did, the order is one line to reverse, and that goes to the
+        planner.
 
 ## Records
 
@@ -1330,6 +1624,22 @@ component if Feature 011 is not merged by then (§4i).
         2 million messages, not an unverified Pro figure;
       - requirements US-56's waiting criterion covers a return to view,
         and its cross-reference is §4d.
+- [x] **Amendments and corrections, 2026-12-07** (planner role; spec
+      only, no code). The organizer's list-order decision, and Merge B
+      reconciled with everything shipped since 12-03:
+      - **In this feature:**
+        - requirements: decision 3; US-56 (row fill order, the list's
+          order, the off latch); US-57 (a hidden TV);
+        - design: §4k (new: the list, P15) and §4l (new: what changed);
+          corrections in §1, §2a, §2g, §4c, §4d, §4e, §4f, §4g, §4i,
+          §4j, §7d, §7e, §7g, §8 (P15-P17), §9 (re-estimate) and §10;
+        - tasks: the schedule, the shared files, Phase 5R (new), T5.4b,
+          and Phases 6-9.
+      - **Elsewhere**, each dated in place (design §10's 12-07 table):
+        Feature 004 US-15; Feature 008 design §12c, §15e and §15g, and
+        tasks C25; Feature 009 design §5's note; Feature 010 US-46,
+        design §4c, §6 and §8; Feature 011 design §8b and §9c, and tasks
+        T4.8; `PROJECT.md`, Realtime.
 
 ## Handed on, not done here
 
@@ -1345,3 +1655,6 @@ component if Feature 011 is not merged by then (§4i).
   lane-weeks over (Feature 008 §15g, amended). It is for the 01-08
   checkpoint, with this feature's question: if the build is behind, is
   the now row worth more than select-all (K4)?
+  *Withdrawn 2026-12-07* (design §9's box). Merge A took about 1.5
+  lane-days against 4.0, and Merge B is re-estimated at about 2. K4's
+  Phase A, K5 and K6 are live, so the row displaces nothing in January.

@@ -588,6 +588,12 @@ and the QR are untouched.
 > single interval (Feature 005 §2) and the channels are untouched. If
 > this feature is not merged by Mon 2027-01-11, Feature 012 builds the
 > reporter on today's component and this feature rebases onto it.
+>
+> *Settled 2026-12-07 (Feature 012 §4i's box):* this feature went live
+> first (12-05), so the 01-11 fallback is moot. The reporter reads
+> `rotation.currentId`, and it also sends nothing while the page is
+> hidden (Feature 012 P16). It leaves T4.5's live interval and T4.7's
+> event-update counter as they are.
 
 **React Compiler rules** (`PROJECT.md`, framework specifics): the
 reducer is pure (no `Date.now()`, no randomness); every dispatch is in
@@ -703,6 +709,9 @@ for the organizer's time.
 > above cannot happen. T4.3 now shares a sitting with **Feature 012's
 > T9.4** instead. That check also needs the signed-in TV and the
 > owner's phone, so it adds about five minutes, not another sitting.
+>
+> *Corrected 2026-12-07:* T4.3 ran alone on 2026-12-06 and passed (A1-A6).
+> Feature 012's T9.4 is its own sitting of about ten minutes.
 
 ### 9d. What is not verified before the staff weekend
 

@@ -52,6 +52,15 @@ These were given as answers, and this feature treats them as decided.
    "Show more" older photos on the phone (finding one among ~1,100 on a
    phone is slow), and keeping the newest 18 only.
 
+*Added 2026-12-07:*
+
+3. **The phone's TV list: "follow the TV's playing order."** Decided on
+   2026-12-06, at the co-approver live check (Feature 009 T3.8, B4):
+   "images are shown in reverse order on my phone from what the
+   slideshow is displaying". The list shows the photos in the order the
+   TV plays them. The planner settled the window and how the list fits
+   the now row (design §4k, P15), with no further question.
+
 Earlier decisions this feature carries out: **Feature 009, 2026-11-30**,
 that its tasks T1.3, T1.6, T1.7 and T1.9 close through automated tests
 written with this change; and **Feature 010's confirmed defaults**,
@@ -168,6 +177,15 @@ tap without hunting for it.
 - THE SYSTEM SHALL keep each photo in the same place in the now row for
   as long as the row shows it, and SHALL replace the oldest of the
   three when a new one arrives. *(P5)*
+- THE SYSTEM SHALL fill the now row in the order the TV plays the
+  photos, from the left. WHEN the TV moves on, THE SYSTEM SHALL move the
+  mark showing the photo on the TV now one place to the right, wrapping
+  to the left. *(P5, P15; added 2026-12-07, decision 3)*
+- THE SYSTEM SHALL list the photos below the now row in the order the
+  TV plays them, and SHALL say so. The list SHALL be the newest photos
+  on the TV, the last ones in each pass. *(P15; added 2026-12-07,
+  decision 3. This amends Feature 010 US-46's first criterion, "newest
+  first".)*
 - THE SYSTEM SHALL act on a tap on the now row only for the photo that
   was under the finger when it came down, and only if that photo had
   been in that place for the settle time (design §4g). A tap that does
@@ -180,6 +198,13 @@ tap without hunting for it.
   as off the TV in place and SHALL NOT offer to take it off. WHEN the
   same photo is also in the list below, THE SYSTEM SHALL show the same
   state in both.
+  *Corrected 2026-12-07 (P17):* the last sentence now reads: WHEN the
+  same photo is also in the list below and either marks it off the TV,
+  THE SYSTEM SHALL mark it off in both. WHEN the row has marked a photo
+  off the TV, THE SYSTEM SHALL keep it marked off in that place, even
+  if it is put back, until another photo takes the place. A photo put
+  back shows as on the TV again in the list when the list is refreshed,
+  and in the row when the TV next shows it.
 - WHILE the phone has not yet heard from the TV since the page opened,
   or since it last came back into view, THE SYSTEM SHALL say it is
   waiting for the TV. IF it hears nothing
@@ -208,6 +233,10 @@ it to describe the TV in the room and nothing else.
 - WHILE the slideshow runs anywhere else, signed out, in a guest's
   browser or in a co-approver's, THE SYSTEM SHALL NOT report, and SHALL
   NOT attempt to. *(P9)*
+- WHILE the slideshow's page is hidden, for example in a background tab
+  or a minimised window, THE SYSTEM SHALL NOT report. WHEN it becomes
+  visible again, THE SYSTEM SHALL report at once. *(P16; added
+  2026-12-07)*
 - THE SYSTEM SHALL accept a report only from the event owner's signed-in
   session, and SHALL deliver it only to the event's members. A person
   holding only the public parts of the app, or signed in to another
@@ -274,7 +303,8 @@ Feature 009's four untested paths close this way.
 
 - **"Show more" on the phone's On the TV list.** Rejected by the
   organizer's decision 2. The list stays the newest 18, and its note
-  still says where the rest are (Feature 010 US-46).
+  still says where the rest are (Feature 010 US-46). *(Since
+  2026-12-07, in playing order: decision 3.)*
 - **A Needs review list on phones.** Feature 010 P9, confirmed: phones
   review on the review screen. Nothing to page there.
 - **Moving the Slideshow and Library sections' "Load more" to the same
