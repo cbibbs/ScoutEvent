@@ -1305,6 +1305,61 @@ Phase 2.
       fixtures' `tvRecent` comes from one helper (`tvRecentOf`) for all
       scenarios; `refreshTv` and `tvList.ts` needed no change, as the
       refresh reads through `fetchSlideshowRecent`.
+- [ ] T5R.5 **Cold review of Phase 5R, round 1 (2026-12-07): Go, but
+      finding 1 is a regression the spec introduced. Fix before merging**
+      (planner role).
+      1. **Replace T5R.1 item 2's bar rule.**
+         - **The fault:** `items.length + fresh.length < count` assumes
+           `count` includes fresh rows, but a fresh arrival is never added
+           to `count`, which catches up only when the debounced count read
+           lands. So on **every** fresh arrival, a real Load more is hidden
+           (or "of 280" reads "of 279") for about 800 ms. If a fresh
+           arrival is deleted elsewhere, which filtered subscriptions
+           probably don't report, it stays hidden until Show.
+         - **The rule now:**
+           - the bar uses the server's `count` alone, with no fresh
+             subtraction;
+           - "1 new · Show" explains the difference;
+           - **a Load more that returns no rows records the section as
+             exhausted at the current count generation**, and the bar
+             hides Load more until the generation changes. This is the
+             same "empty outcome by generation" idea as §2b.
+         - **The cost:** in the rare case where only fresh rows are unheld,
+           one Load more click returns nothing and the button then hides.
+           That is better than ever hiding rows that really exist.
+         - Rows, red first:
+           - the reviewer's RV5/RV6: a fresh arrival with an older photo
+             still past the last card. Load more stays visible, and "of N"
+             never drops, before or after the count read;
+           - RV7: a fresh arrival deleted elsewhere, with one older photo
+             past the last card. Load more stays;
+           - only fresh rows unheld: Load more is clicked once, returns
+             nothing, then hides, and comes back when the count changes.
+         - Update item 2's existing row to the new rule; that is signed
+           off here.
+      2. **A flaky helper.** `offTvView` (`rejoin.spec.ts` ~102-109) waits
+         for 48 cards, which the unfiltered view already has, so `before`
+         can be read from the wrong list. Wait for the filtered count text
+         (e.g. "Showing 1–48 of 133") before reading. It must pass 40 of
+         40 at 4 workers.
+      3. **Pin production's list order, not the fixture's.**
+         `manage.spec.ts:108` stays green with `.reverse()` removed from
+         `slideshowRecent.ts`, because `layoutFixtures.ts` builds
+         `tvRecent` itself. Add a row that presses **Refresh**, so the
+         order comes from the real `fetchSlideshowRecent` path, and
+         asserts playing order. It must go red with `.reverse()` removed.
+      4. **Nits:**
+         - `layoutFixtures.ts:222`'s `tvRecent` comment;
+         - `tvList.test.ts:32`'s "(newest first)" title;
+         - `cases.sql:1069`'s regex naming `bucketid_objname`.
+      5. **Informational, recorded:** a page appended within 400 ms of a
+         top-up overwrites and clears `landedRef`, and the top-up's cards
+         stay gated by `useLeftAt`'s none-to-some record. Keep that clause.
+         Item 7's deflake relies on effect declaration order (the poll
+         before the Library read); keep that order and say so in a
+         comment.
+      Then re-run the full suite on a quiet machine, and re-run item 2's
+      flaky helper 40 of 40.
 - [ ] T5R.4 **Verify, review, push.**
       - **Everything green:** lint, build (no `/fixtures` route),
         `npm test`, `npm run test:db` (unchanged), and `npm run
