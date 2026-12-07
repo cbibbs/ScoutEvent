@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { EXIT, negativeVerdict } from "../../test/live/negativeVerdict.mjs";
+import { EXIT, errorVerdict, negativeVerdict, parseArgs } from "../../test/live/negativeVerdict.mjs";
 
 // Feature 012 T9.2a item 1: the negative-check script may pass only when it has reached the provider.
-const ok = { pub: "SUBSCRIBED", a: { status: "CHANNEL_ERROR", reason: "no access" }, c: { listenedMs: 30_000, wantedMs: 30_000, heard: 0 } };
+const ok = { pubA: ["SUBSCRIBED"], pub: ["SUBSCRIBED"], a: { status: "CHANNEL_ERROR", reason: "no access" }, c: { listenedMs: 30_000, wantedMs: 30_000, heard: 0 } };
 type In = Parameters<typeof negativeVerdict>[0];
 const v = (over: Partial<In>) => negativeVerdict({ ...ok, ...over } as In);
 
@@ -23,7 +23,7 @@ describe("negativeVerdict", () => {
 
   for (const status of ["TIMED_OUT", "CLOSED", "CHANNEL_ERROR", "NO_ANSWER"]) {
     it(`a public join that ends ${status} is inconclusive, and nothing else runs`, () => {
-      const r = v({ pub: status, a: null, c: null });
+      const r = v({ pubA: [status], pub: [status], a: null, c: null });
       expect(r.verdict).toBe("INCONCLUSIVE");
       expect(r.code).toBe(EXIT.INCONCLUSIVE);
       expect(r.line).toMatch(/^RESULT: INCONCLUSIVE /);
@@ -70,5 +70,84 @@ describe("negativeVerdict", () => {
   it("a FAIL outranks an inconclusive part", () => {
     expect(v({ a: { status: "SUBSCRIBED", reason: "" }, c: null }).verdict).toBe("FAIL");
     expect(v({ a: { status: "TIMED_OUT", reason: "" }, c: { listenedMs: 30_000, wantedMs: 30_000, heard: 2 } }).verdict).toBe("FAIL");
+  });
+});
+
+describe("(a) counts as a refusal only while the public channel stayed SUBSCRIBED", () => {
+  for (const seen of [["SUBSCRIBED", "CHANNEL_ERROR"], ["SUBSCRIBED", "CLOSED"], ["SUBSCRIBED", "TIMED_OUT"]]) {
+    it(`a public channel that went ${seen[1]} before (a) answered: inconclusive`, () => {
+      const r = v({ pubA: seen, pub: seen });
+      expect(r.verdict).toBe("INCONCLUSIVE");
+      expect(r.sendB).toBe(false);
+    });
+  }
+  it("an empty record is not a joined channel", () => {
+    expect(v({ pubA: [], pub: [] }).verdict).toBe("INCONCLUSIVE");
+  });
+});
+
+describe("every public-channel status is recorded through (c), and (b) needs it joined", () => {
+  it("a status other than SUBSCRIBED during (c) is inconclusive", () => {
+    for (const s of ["CHANNEL_ERROR", "CLOSED", "TIMED_OUT"]) {
+      const r = v({ pub: ["SUBSCRIBED", s] });
+      expect(r.verdict).toBe("INCONCLUSIVE");
+      expect(r.sendB).toBe(false);
+    }
+  });
+  it("a rejoin (SUBSCRIBED again) after a drop is still inconclusive", () => {
+    expect(v({ pub: ["SUBSCRIBED", "CLOSED", "SUBSCRIBED"] }).verdict).toBe("INCONCLUSIVE");
+  });
+  it("repeated SUBSCRIBED alone is fine", () => {
+    expect(v({ pubA: ["SUBSCRIBED", "SUBSCRIBED"], pub: ["SUBSCRIBED", "SUBSCRIBED", "SUBSCRIBED"] }).verdict).toBe("PASS");
+  });
+  it("a FAIL still outranks a dropped channel", () => {
+    expect(v({ pub: ["SUBSCRIBED", "CLOSED"], c: { listenedMs: 30_000, wantedMs: 30_000, heard: 1 } }).verdict).toBe("FAIL");
+  });
+});
+
+const UUID = "00000000-0000-4000-8000-0000000000e1";
+const base = ["--url", "https://x.supabase.co", "--key", "k", "--event", UUID, "--photo", UUID];
+describe("parseArgs", () => {
+  it("accepts UUIDs and defaults --listen to 30", () => {
+    const r = parseArgs(base);
+    expect(r).toMatchObject({ ok: true, value: { url: "https://x.supabase.co", key: "k", event: UUID, photo: UUID, listen: 30 } });
+  });
+  it("accepts a longer window", () => {
+    expect(parseArgs([...base, "--listen", "45"])).toMatchObject({ ok: true, value: { listen: 45 } });
+  });
+  it("refuses a slug or any non-UUID --event or --photo", () => {
+    for (const bad of ["wood-badge-2027", "", "123", `${UUID}x`]) {
+      expect(parseArgs(["--url", "u", "--key", "k", "--event", bad, "--photo", UUID]).ok).toBe(false);
+      expect(parseArgs(["--url", "u", "--key", "k", "--event", UUID, "--photo", bad]).ok).toBe(false);
+    }
+  });
+  it("refuses --listen below 30, and one that is not a number", () => {
+    expect(parseArgs([...base, "--listen", "29"]).ok).toBe(false);
+    expect(parseArgs([...base, "--listen", "0"]).ok).toBe(false);
+    expect(parseArgs([...base, "--listen", "abc"]).ok).toBe(false);
+    expect(parseArgs([...base, "--listen", "30"]).ok).toBe(true);
+  });
+  it("refuses a missing option, a dangling flag and a stray word", () => {
+    expect(parseArgs(["--url", "u", "--key", "k", "--event", UUID]).ok).toBe(false);
+    expect(parseArgs([...base, "--listen"]).ok).toBe(false);
+    expect(parseArgs(["stray", ...base]).ok).toBe(false);
+    expect(parseArgs([]).ok).toBe(false);
+  });
+  it("says why", () => {
+    const r = parseArgs(["--url", "u", "--key", "k", "--event", "slug", "--photo", UUID]);
+    expect(!r.ok && r.error).toMatch(/event/);
+  });
+});
+
+describe("errorVerdict", () => {
+  it("any thrown error is INCONCLUSIVE, exit 3, never 1", () => {
+    const r = errorVerdict(new TypeError("Invalid URL"));
+    expect(r.verdict).toBe("INCONCLUSIVE");
+    expect(r.code).toBe(3);
+    expect(r.sendB).toBe(false);
+    expect(r.line).toBe("RESULT: INCONCLUSIVE (error: Invalid URL)");
+  });
+  it("copes with a thrown non-Error", () => {
+    expect(errorVerdict("boom").line).toBe("RESULT: INCONCLUSIVE (error: boom)");
   });
 });

@@ -2079,7 +2079,7 @@ event-update counter. Leave all of them alone (design §4c).
       - **Pushed** `bfd7042` to `main` on 2026-12-07. Design §9's box
         allows this: the now row must not stay live past the dry run's
         start without step 4 passing.
-- [ ] T9.2b **The negative-check script, round 2 (planner role,
+- [x] T9.2b **The negative-check script, round 2 (planner role,
       2026-12-07).** `test/live/` only, so no app code changes. Put the
       argument checks in the pure module beside `negativeVerdict()`, so
       they can be unit-tested, and write every case red first. Send the
@@ -2116,6 +2116,30 @@ event-update counter. Leave all of them alone (design §4c).
       **Verify:** the unit cases for every new path go red first, then
       green. `node --check` passes. The script is never run. The full
       `npm test` and lint are green.
+
+      *Build record, 2026-12-07 (implementer).* Ticked: all verified.
+      - **Red first:** the new cases against throwing `parseArgs` and
+        `errorVerdict` skeletons and the round-1 verdict: **15 failed,
+        16 passed** of 31. Green after: **31 of 31**.
+      - **Items 1 and 4:** `parseArgs()` in
+        `test/live/negativeVerdict.mjs` (slug, empty, short or
+        suffixed ids refused; `--listen` under 30 or not a number
+        refused; missing, dangling or stray arguments refused; exit 2).
+      - **Items 2 and 3:** `negativeVerdict()` now takes `pubA` (the
+        public channel's statuses from its join until (a) answered) and
+        `pub` (every status through (c)). (a)'s `CHANNEL_ERROR` counts
+        only if `pubA` is all `SUBSCRIBED`; any other status in `pub`
+        makes it INCONCLUSIVE (a FAIL still outranks). The script
+        records each status in the subscribe callback and recomputes
+        the verdict just before (b), which is sent only on PASS, so
+        never on a channel that is not joined. No provider wording is
+        matched.
+      - **Item 5:** `errorVerdict()`; the script's body is in a
+        `try`, and any throw prints `RESULT: INCONCLUSIVE (error: …)`
+        and exits 3.
+      - `node --check` passes; lint clean; `npm test` **766 passed**
+        (37 files; was 750). The script was **never run** and nothing
+        touched the live project. No app code changed.
 - [x] T9.3 **The negative-check script** for §7g step 4, added to the
       diff before T9.2: `test/live/tv-now-negative.mjs`.
       - It runs only by hand, with the site's public Supabase URL, its
