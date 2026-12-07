@@ -1983,8 +1983,8 @@ applies.
       *Record, 2026-12-07 (implementer).* Cases written first, against the
       old stub: both failed on `column "version" of relation "objects" does
       not exist` (116 passed, 2 failed). With the stub change: **118 of
-      118**, the 116 unchanged. (Case 1938/1069's `bucketid_objname|
-      duplicate|unique` pattern still matches on "duplicate".) **Breakage**
+      118**, the 116 unchanged. (The existing case that expects `bucketid_objname|duplicate|unique` on a second upload still passes, on "duplicate".)
+      **Breakage**
       (both functions' reads of `storage.objects` given `and o.archived_at
       is null and not o.is_delete_marker`): exactly the two new cases
       failed (116 passed, 2 failed), then restored, `git diff -- supabase`
