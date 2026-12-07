@@ -35,7 +35,10 @@ create table storage.buckets (
   name text not null,
   public boolean not null default false,
   file_size_limit bigint,
-  allowed_mime_types text[]
+  allowed_mime_types text[],
+  -- Hosted Storage's own column (supabase/storage migrations 0062 and later; T3P.30).
+  versioning_status text not null default 'DISABLED'
+    check (versioning_status in ('DISABLED', 'ENABLED', 'SUSPENDED'))
 );
 create table storage.objects (
   id uuid primary key default gen_random_uuid(),
@@ -43,11 +46,25 @@ create table storage.objects (
   name text,
   owner uuid,
   created_at timestamptz default now(),
-  metadata jsonb
+  metadata jsonb,
+  -- Object versioning, as hosted Storage has it (supabase/storage migrations 0062,
+  -- 0065-0067, 0071, 0072; Feature 006 T3P.30). A noncurrent version has
+  -- archived_at set; a delete marker is a versioned row with no metadata.
+  version text,
+  archived_at timestamptz,
+  is_delete_marker boolean not null default false,
+  is_versioned boolean not null default false
 );
--- Supabase's own index. "One object per name in a bucket" (Feature 006
--- design 3b) rests on it.
-create unique index bucketid_objname on storage.objects (bucket_id, name);
+-- Hosted Storage's own indexes, which replace the plain unique (bucket_id, name).
+-- "One current object per name in a bucket" (Feature 006 design 3b, as corrected by
+-- T3P.30) rests on the first two: uniqueness holds per current version only.
+create unique index idx_objects_current_version
+  on storage.objects (bucket_id, name collate "C") where archived_at is null;
+create unique index idx_objects_null_version
+  on storage.objects (bucket_id, name collate "C") where not is_versioned;
+create unique index objects_bucket_id_name_version_key
+  on storage.objects (bucket_id, name collate "C", version) nulls not distinct;
+create index idx_objects_delete_markers on storage.objects (bucket_id, name) where is_delete_marker;
 alter table storage.buckets enable row level security;
 alter table storage.objects enable row level security;
 

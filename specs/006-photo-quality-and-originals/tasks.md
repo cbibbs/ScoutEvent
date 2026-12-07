@@ -1922,7 +1922,7 @@ applies.
       and T6.4's run book ("never turn on versioning"). Design §3b's
       guard table and §3c are amended, and so is `PROJECT.md`, "Where
       the data lives".
-- [ ] T3P.31 **The harness mirrors hosted Storage's versioning schema,
+- [x] T3P.31 **The harness mirrors hosted Storage's versioning schema,
       and two cases pin T3P.30's decision.** Not a gate for the budget:
       the live block is. No migration.
       1. **`test/db/stubs.sql`.**
@@ -1979,6 +1979,21 @@ applies.
 
       Nothing was committed from it. Write the cases from this
       description.
+
+      *Record, 2026-12-07 (implementer).* Cases written first, against the
+      old stub: both failed on `column "version" of relation "objects" does
+      not exist` (116 passed, 2 failed). With the stub change: **118 of
+      118**, the 116 unchanged. (Case 1938/1069's `bucketid_objname|
+      duplicate|unique` pattern still matches on "duplicate".) **Breakage**
+      (both functions' reads of `storage.objects` given `and o.archived_at
+      is null and not o.is_delete_marker`): exactly the two new cases
+      failed (116 passed, 2 failed), then restored, `git diff -- supabase`
+      empty. One departure from the description, forced by the functions:
+      a name with two rows comes back twice (`array_agg` over rows, no
+      `distinct`), so the cases compare the **distinct** names in the
+      answer, which is the membership the task asks for; the functions are
+      untouched. `test/db/README.md`'s description of the stub is updated.
+      Review: with the next merge touching `test/db/`.
 
 ## Phase 4 — Storage visibility (US-20)
 

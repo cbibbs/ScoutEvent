@@ -1308,3 +1308,27 @@ select t.ok(not has_function_privilege('anon', 'public.owner_objects_present(tex
 select t.ok(has_function_privilege('authenticated', 'public.owner_objects_present(text, text[])', 'execute'), 'authenticated can');
 select t.ok(not has_function_privilege('anon', 'public.orphan_originals(uuid)', 'execute'), 'anon cannot execute orphan_originals');
 select t.ok(has_function_privilege('authenticated', 'public.orphan_originals(uuid)', 'execute'), 'authenticated can');
+
+-- case: T3P.31 owner_objects_present reports a name whose rows are a noncurrent version and a delete marker
+-- Hosted Storage versions objects (T3P.30). `kept`: a noncurrent row and a delete
+-- marker; `noncurrent-only`: one noncurrent row. Each name still has a row, which
+-- is what "the bytes may remain" means, so both are reported as present.
+insert into storage.objects (bucket_id, name, version, archived_at, is_versioned, is_delete_marker, metadata) values
+  ('originals', t.id('E1')::text || '/kept', 'v1', now(), true, false, '{"size": 10}'),
+  ('originals', t.id('E1')::text || '/kept', 'v2', null, true, true, null),
+  ('originals', t.id('E1')::text || '/noncurrent-only', 'v1', now(), true, false, '{"size": 10}');
+select t.login('O');
+-- Membership, not an exact list: a name with two rows is reported once per row.
+select t.eq(format($f$select array_to_string(array(select distinct n from unnest(public.owner_objects_present('originals', array[%L, %L, %L])) n order by n), ',')$f$,
+  t.id('E1')::text || '/kept', t.id('E1')::text || '/noncurrent-only', t.id('E1')::text || '/absent'),
+  t.id('E1')::text || '/kept,' || t.id('E1')::text || '/noncurrent-only',
+  'kept and noncurrent-only are in the answer; absent is not');
+
+-- case: T3P.31 orphan_originals lists a name whose only rows are a noncurrent version and a delete marker
+insert into storage.objects (bucket_id, name, version, archived_at, is_versioned, is_delete_marker, metadata) values
+  ('originals', t.id('E1')::text || '/kept', 'v1', now(), true, false, '{"size": 10}'),
+  ('originals', t.id('E1')::text || '/kept', 'v2', null, true, true, null);
+select t.login('O');
+select t.eq(format($f$select array_to_string(array(select distinct n from unnest(public.orphan_originals(%L)) n order by n), ',')$f$, t.id('E1')),
+  t.id('E1')::text || '/kept',
+  'with no reservation, kept is in the answer');
