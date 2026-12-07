@@ -7,28 +7,37 @@ export const REPORT_HEARTBEAT_MS = 10_000;
 
 export type NowReport = { v: 1; screen: string; ids: string[] };
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SCREEN_MAX = 64;
+
 /** "tv-now:<event id>", the private channel's name. */
 export function nowTopic(eventId: string): string {
-  void eventId;
-  throw new Error("not implemented");
+  return `tv-now:${eventId}`;
 }
 
 /** The last NOW_MAX_IDS distinct ids shown, most recent first; [] when nothing is shown. */
 export function pushShown(history: string[], currentId: string | null): string[] {
-  void history;
-  void currentId;
-  throw new Error("not implemented");
+  if (currentId === null) return [];
+  if (history[0] === currentId) return history;
+  return [currentId, ...history.filter((id) => id !== currentId)].slice(0, NOW_MAX_IDS);
 }
 
 /** Validates an incoming payload: v 1; screen a short string; 0-3 distinct UUIDs. Anything else is null. */
 export function parseReport(payload: unknown): NowReport | null {
-  void payload;
-  throw new Error("not implemented");
+  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) return null;
+  const p = payload as Record<string, unknown>;
+  if (p.v !== 1) return null;
+  if (typeof p.screen !== "string" || p.screen.length === 0 || p.screen.length > SCREEN_MAX) return null;
+  if (!Array.isArray(p.ids) || p.ids.length > NOW_MAX_IDS) return null;
+  const ids: string[] = [];
+  for (const id of p.ids) {
+    if (typeof id !== "string" || !UUID.test(id) || ids.includes(id)) return null;
+    ids.push(id);
+  }
+  return { v: 1, screen: p.screen, ids };
 }
 
 /** Whether the TV's heartbeat should send now. */
 export function heartbeatDue(lastSentAt: number | null, now: number): boolean {
-  void lastSentAt;
-  void now;
-  throw new Error("not implemented");
+  return lastSentAt === null || now - lastSentAt >= REPORT_HEARTBEAT_MS;
 }
