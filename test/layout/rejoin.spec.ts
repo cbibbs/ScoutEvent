@@ -193,7 +193,88 @@ test("Library newest first: a newer arrival shows '1 new · Show' with the grid 
   // The reloaded cards ignore clicks for 400 ms.
   const patches = net.patches().length;
   await card(lib(page), 1005).getByRole("button", { name: "Take off TV" }).evaluate((el) => (el as HTMLElement).click());
+  // Wait for a patch the click would have sent, as the older rows do (Feature 012
+  // T5R.1 item 1): read in the same tick, this check could not fail.
+  await page.waitForTimeout(300);
   expect(net.patches()).toHaveLength(patches);
+});
+
+// Feature 011 T4.8 item 2 (Feature 012 T5R.1): a fresh arrival is not something "Load
+// more" can reach, so the bar must not offer it.
+test("Library newest first, holding every older photo: a fresh arrival offers no Load more", async ({ page, net }) => {
+  net.realtime.answer();
+  await openManage(page, net, "bigqueue");
+  await expect.poll(() => joinedPhotos(net)).toBe(1);
+  const before = await guestNumbers(lib(page));
+  const arrival = fixturePhoto(2000, { status: "approved", in_slideshow: false });
+  net.scenario.db.push(arrival);
+  net.realtime.pushChange("INSERT", { ...arrival });
+  await expect(lib(page).getByRole("button", { name: "1 new · Show" })).toBeVisible();
+  // The count read that follows the change has landed: the heading says 7.
+  await expect(page.getByText("Library · 7", { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(lib(page).getByRole("button", { name: /^Load \d+ more$/ })).toHaveCount(0);
+  await expect(lib(page).getByText(/^Showing /)).toHaveCount(0);
+  await page.waitForTimeout(500);
+  await lib(page).getByRole("button", { name: "1 new · Show" }).click();
+  await expect.poll(() => guestNumbers(lib(page))).toEqual([2000, ...before]);
+  await expect(lib(page).getByRole("button", { name: /^Load \d+ more$/ })).toHaveCount(0);
+});
+
+// Feature 011 T4.8 item 4 (Feature 012 T5R.1): Show drops ticks of cards its reload no
+// longer holds.
+test("Show drops a tick on a card the reload no longer holds: it comes back unticked", async ({ page, net }) => {
+  net.realtime.answer();
+  await openManage(page, net, "curation");
+  await expect.poll(() => joinedPhotos(net)).toBe(1);
+  await expect.poll(async () => (await guestNumbers(lib(page))).length).toBe(48);
+  await lib(page).getByRole("button", { name: "Select", exact: true }).click();
+  await lib(page).getByRole("button", { name: "Load 48 more" }).click();
+  await expect.poll(async () => (await guestNumbers(lib(page))).length).toBe(96);
+  const target = (await guestNumbers(lib(page)))[60];
+  await card(lib(page), target).getByRole("button", { name: "Select photo" }).click();
+  await expect(lib(page).locator(".pick.on")).toHaveCount(1);
+  const arrival = fixturePhoto(2000, {
+    status: "approved",
+    in_slideshow: false,
+    created_at: "2099-01-01T00:00:00.000Z",
+  });
+  net.scenario.db.push(arrival);
+  net.realtime.pushChange("INSERT", { ...arrival });
+  await lib(page).getByRole("button", { name: "1 new · Show" }).click();
+  await expect.poll(async () => (await guestNumbers(lib(page))).length).toBe(48);
+  expect(await guestNumbers(lib(page))).not.toContain(target);
+  const more = lib(page).getByRole("button", { name: "Load 48 more" });
+  for (let i = 0; i < 5 && (await card(lib(page), target).count()) === 0; i++) {
+    await more.click();
+    await page.waitForTimeout(400);
+  }
+  await expect(card(lib(page), target)).toHaveCount(1);
+  await expect(lib(page).locator(".pick.on")).toHaveCount(0);
+  await expect(lib(page).locator(".bulkbar")).toHaveCount(0);
+});
+
+// Feature 011 T4.8 item 6 (Feature 012 T5R.1): the organizer's R2 flow. Six on the TV,
+// so the section holds them all and no Load more is ever offered.
+test("take the top-left card off the TV, set the Library to No, put it back: top-left again, never a Load more", async ({ page, net }) => {
+  await openManage(page, net, "bigqueue");
+  const noMore = async () => {
+    await expect(tv(page).getByRole("button", { name: /^Load \d+ more$/ })).toHaveCount(0);
+    await expect(lib(page).getByRole("button", { name: /^Load \d+ more$/ })).toHaveCount(0);
+  };
+  const heading = () => page.getByText(/^On the TV · \d+$/).filter({ visible: true }).textContent();
+  const start = await heading();
+  expect(start).toBe("On the TV · 6");
+  await noMore();
+  await takeOff(page, 1000);
+  await noMore();
+  await lib(page).locator("select").filter({ has: page.locator('option[value="no"]') }).selectOption("no");
+  await expect.poll(() => guestNumbers(lib(page))).toEqual([1000]);
+  await noMore();
+  await page.waitForTimeout(500); // the reloaded cards ignore clicks briefly
+  await card(lib(page), 1000).getByRole("button", { name: "Put back on TV" }).click();
+  await expect.poll(() => guestNumbers(tv(page))).toEqual(SIX);
+  await noMore();
+  await expect(page.getByText(start!, { exact: true }).filter({ visible: true })).toBeVisible();
 });
 
 // Feature 011 T4.7 item 3 (Feature 012 §2d, P2, for every grid): nothing from before

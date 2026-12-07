@@ -1165,6 +1165,31 @@ Phase 2.
       **Verify:** `rejoin.spec.ts` and `topup-sections.spec.ts` green on
       both desktop projects, and the whole suite green. Record each
       breakage and its failure.
+
+      *Record, 2026-12-07 (implementer). Box left unticked: item 1's named
+      breakage cannot be satisfied; see below.*
+      - **Item 1: STOPPED, spec problem.** The row now waits 300 ms after
+        the click. It stays **green** with `showNewLibrary` minus
+        `setLibraryEpoch` (mutation H as named): `useLeftAt` also records a
+        shift whenever an earlier card is no longer at its index, and a
+        fresh arrival is always inserted at index 0, so the settle starts
+        without the epoch. The wait does make the row able to fail: with
+        `useLeftAt` never recording a shift, it goes red (`PATCH ...
+        id=eq.p01005` sent, expected none). Needs the planner: either
+        drop "mutation H" for that stronger breakage, or say how the epoch
+        alone can be seen (no row can, while the index clause exists).
+      - **Item 2:** row "Library newest first, holding every older photo:
+        a fresh arrival offers no Load more" red first on a rendered Load
+        48 more (`rejoin.spec.ts`, "Library · 7" had landed); green with the
+        bar's two changes.
+      - **Item 4:** row "Show drops a tick on a card the reload no longer
+        holds" (curation) red first on `.pick.on` count 1, expected 0;
+        green with `showNewLibrary` dropping ticks it doesn't hold.
+      - **Item 6:** row "take the top-left card off the TV, set the
+        Library to No, put it back" green on today's code (existing
+        behaviour); red with `reconcileSection` skipping a row that sorts
+        before the first held card (pre-T4.7 rule; my mutation also turned
+        six other rejoin rows red).
 - [ ] T5R.2 **This feature's T5.4b residuals.**
       1. **T5.4a's row checks where its click landed.** Record the
          press's target in a capturing listener and assert it was the

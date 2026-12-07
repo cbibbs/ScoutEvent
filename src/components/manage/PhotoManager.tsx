@@ -900,6 +900,14 @@ export function PhotoManager({
     const { data, count } = await libraryPage(supabase, eventId, f, null, true);
     if (data && filtersRef.current === f) {
       setLibrary((prev) => ({ items: data, count: typeof count === "number" ? count : prev.count }));
+      // Ticks of cards the reload no longer holds go, so they cannot come back
+      // ticked when Load more reaches them (Feature 012 T5R.1; Feature 011 T4.7 item 3).
+      const held = new Set(data.map((p) => p.id));
+      setLibrarySelected((cur) => {
+        let next: Set<string> | null = null;
+        for (const id of cur) if (!held.has(id)) (next ??= new Set(cur)).delete(id);
+        return next ?? cur;
+      });
       setLibraryEpoch((n) => n + 1);
     }
   }
@@ -1958,10 +1966,13 @@ export function PhotoManager({
                 ))}
               </div>
 
-              {library.items.length < library.count && (
+              {/* A fresh arrival lies before the first card, where Load more cannot reach
+                  it: the bar leaves it out of "of N" and offers Load more only when
+                  something lies past the last card (Feature 012 T5R.1). */}
+              {library.items.length + (library.fresh?.length ?? 0) < library.count && (
                 <div className="mt-4 flex items-center justify-between border-t border-border-soft pt-4 text-[13px] text-ink-soft">
                   <span>
-                    Showing 1–{library.items.length} of {library.count}
+                    Showing 1–{library.items.length} of {library.count - (library.fresh?.length ?? 0)}
                   </span>
                   <button
                     className="btn btn-outline btn-sm"
