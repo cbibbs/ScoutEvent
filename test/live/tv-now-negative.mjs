@@ -4,14 +4,15 @@
 // *** THIS TOUCHES PRODUCTION ON PURPOSE. ***
 // It is the one check of whether the provider enforces the two policies of the migration
 // `20261208000000_tv_now_showing.sql` (design §4b, §7g; P14), and a local database cannot
-// show that. Nothing runs it automatically: not `npm test`, not `npm run test:db`, not the
-// layout check, not CI. It is run by hand, once, in the owner's five-minute sitting (T9.4),
+// show that. Nothing runs it automatically against anything real: not `npm run test:db`, not
+// the layout check, not CI. The one automatic run is src/test/negativeWiring.test.ts, against a
+// stand-in on 127.0.0.1 (T9.2c). It is run by hand, once, in the owner's five-minute sitting (T9.4),
 // from a machine where NOBODY IS SIGNED IN to the app, while the owner watches the phone's
 // "On the TV now" row.
 //
 // It uses only what any visitor to the site has: the public Supabase URL, the public (anon)
 // key and an event id, all given on the command line. It does exactly this and nothing else:
-//   (a) joins `tv-now:<event id>` as a PRIVATE channel. The join must be REFUSED: an
+//   (a) joins `tv-now:<event id>` as a PRIVATE channel, on its own second client and socket. The join must be REFUSED: an
 //       anonymous caller has no place in the event.
 //   (b) joins the SAME NAME as a PUBLIC channel (a different channel to the provider, T0.2
 //       item 3) and sends ONE `showing` report naming the photo id you pass. The owner's phone
@@ -25,7 +26,7 @@
 //   node test/live/tv-now-negative.mjs --url <https://xxxx.supabase.co> --key <anon key> \
 //        --event <event id> --photo <the id of a photo in the slideshow> [--listen 30]
 //
-// Order: the public channel first (if it does not SUBSCRIBE, the provider was not reached:
+// Order: the public channel first (on its own client) (if it does not SUBSCRIBE, the provider was not reached:
 // INCONCLUSIVE), then (a), then (c), and (b) only once both have passed. Exit 0 only for PASS,
 // 1 for FAIL, 3 for INCONCLUSIVE (any thrown error too), 2 on bad usage. --event and --photo
 // must be UUIDs (not the slug), and --listen at least 30. The last line is RESULT: PASS|FAIL|INCONCLUSIVE.
@@ -47,31 +48,38 @@ const finish = (r) => {
   process.exit(r.code);
 };
 
-/** Resolves { status, reason } at the first terminal status of a subscribe, or NO_ANSWER after `ms`. */
-function join(channel, ms, record) {
+/**
+ * Resolves { status, reason, connected } at the first terminal status of a subscribe, or NO_ANSWER
+ * after `ms`. `connected` is `isConnected()` read inside the callback itself, synchronously, because
+ * realtime-js raises CHANNEL_ERROR on its channels (from the socket's close handler) just before the
+ * socket reports it closed.
+ */
+function join(channel, ms, record, client) {
   return new Promise((resolve) => {
-    const t = setTimeout(() => resolve({ status: "NO_ANSWER", reason: "" }), ms);
+    const t = setTimeout(() => resolve({ status: "NO_ANSWER", reason: "", connected: client ? client.realtime.isConnected() : undefined }), ms);
     let first = true;
     channel.subscribe((status, err) => {
       if (record) record.push(status);
       if (first && (status === "SUBSCRIBED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED")) {
         first = false;
         clearTimeout(t);
-        resolve({ status, reason: err ? String(err.message ?? err) : "" });
+        resolve({ status, reason: err ? String(err.message ?? err) : "", connected: client ? client.realtime.isConnected() : undefined });
       }
     });
   });
 }
 
+const options = { auth: { persistSession: false, autoRefreshToken: false } };
+
 async function main() {
   const topic = `tv-now:${cli.event}`;
-  const supabase = createClient(cli.url, cli.key, { auth: { persistSession: false, autoRefreshToken: false } });
 
-  // The public channel first: it proves the provider is reached at all. Every status it
-  // reports from here on is recorded, so a dropped connection cannot pass for a refusal.
+  // P: the public channel, on its own client. It proves the provider is reached at all, and every
+  // status it reports is recorded, so a dropped connection cannot pass for a refusal.
+  const P = createClient(cli.url, cli.key, options);
   let heard = 0;
   const pubStatuses = [];
-  const pub = supabase.channel(topic);
+  const pub = P.channel(topic);
   pub.on("broadcast", { event: "showing" }, () => {
     heard += 1;
   });
@@ -79,13 +87,23 @@ async function main() {
   console.log(`public join of ${topic}: ${pubJoin.status}`);
   if (pubJoin.status !== "SUBSCRIBED") finish(negativeVerdict({ pubA: [...pubStatuses], pub: [...pubStatuses], a: null, c: null }));
 
-  // (a) A private join, with no session: only CHANNEL_ERROR is a refusal, and only while the
-  // public channel has stayed joined.
-  const priv = supabase.channel(topic, { config: { private: true } });
-  const a = await join(priv, 15_000);
+  // (a) on A, a second client with its own socket. realtime-js hands back the channel already open
+  // under a topic on the same client and ignores the options, so a private join must not share P's
+  // client. Only a CHANNEL_ERROR that is not the connection dropping is a refusal (negativeVerdict).
+  const A = createClient(cli.url, cli.key, options);
+  let closeSeen = false;
+  // The public hook of realtime-js 2.116: the client's `stateChangeCallbacks` getter, [ref, fn] pairs
+  // that its socket calls on close and error.
+  A.realtime.stateChangeCallbacks.close.push(["negcheck", () => (closeSeen = true)]);
+  A.realtime.stateChangeCallbacks.error.push(["negcheck", () => (closeSeen = true)]);
+  const priv = A.channel(topic, { config: { private: true } });
+  const separate = priv !== pub && A.getChannels().length === 1;
+  const aJoin = await join(priv, 15_000, null, A);
+  const a = { status: aJoin.status, reason: aJoin.reason, connected: aJoin.connected, closeSeen, separate };
   const pubA = [...pubStatuses];
-  console.log(`(a) private join: ${a.status}${a.reason ? ` (${a.reason})` : ""}; public channel statuses so far: ${pubA.join(", ")}`);
-  await supabase.removeChannel(priv);
+  console.log(`(a) private join on its own client: ${a.status}${a.reason ? ` (${a.reason})` : ""}; socket connected at that moment: ${a.connected}; close seen: ${closeSeen}; separate channel: ${separate}; public channel statuses so far: ${pubA.join(", ")}`);
+  await A.removeChannel(priv);
+  await A.realtime.disconnect();
 
   // (c) Listen on the public channel for the whole window while the TV runs.
   const wantedMs = cli.listen * 1000;
@@ -102,9 +120,13 @@ async function main() {
     const sent = await pub.send({ type: "broadcast", event: "showing", payload: { v: 1, screen: "negative-check", ids: [cli.photo] } });
     console.log(`(b) sent one report naming ${cli.photo}: ${sent}. Watch the owner's phone: it must show nothing different.`);
   }
-  await supabase.removeChannel(pub);
+  await P.removeChannel(pub);
   finish(verdict);
 }
+
+// An exception from a library callback or a rejection nobody handles is INCONCLUSIVE, never FAIL's code.
+process.on("uncaughtException", (e) => finish(errorVerdict(e)));
+process.on("unhandledRejection", (e) => finish(errorVerdict(e)));
 
 try {
   await main();

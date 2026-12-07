@@ -2161,7 +2161,7 @@ event-update counter. Leave all of them alone (design §4c).
         a promise rejection nobody handles, exits 1 (FAIL's code).
       - The verdict logic itself is sound, and its mutations went red.
       - **The fixes are T9.2c.**
-- [ ] T9.2c **The negative-check script, round 3 (planner role,
+- [x] T9.2c **The negative-check script, round 3 (planner role,
       2026-12-07).** `test/live/` and a new unit test only; no app code.
       Supersedes T9.2b item 2's "the public channel stayed
       `SUBSCRIBED`" as the test of a real refusal. Send the delta to
@@ -2237,6 +2237,54 @@ event-update counter. Leave all of them alone (design §4c).
       - `node --check`, lint and `npm test` are green;
       - the full `npm test` time stays reasonable (say how long the
         wiring file takes).
+
+      *Build record, 2026-12-07 (implementer).* Ticked: all verified.
+      - **Red first:** the new unit and wiring cases against
+        `536a559`'s script and verdict: **13 failed** (7 unit, all 6
+        wiring). The wiring cases fail there at the usage check
+        (`--listen 1` on a loopback URL was not allowed), so the
+        two-client revert below is the real evidence for case 1.
+        Green after: 47 of 47 in the two files.
+      - **Two clients:** P is the public channel on its own client; A
+        is a second `createClient` with its own socket, joined after
+        P is `SUBSCRIBED`, then its channel removed and `disconnect()`
+        called, then (c) and (b) on P. Self-check: `priv !== pub` and
+        `A.getChannels().length === 1`.
+      - **(i)** is `A.realtime.isConnected()` read inside the subscribe
+        callback itself. It is feasible: realtime-js raises the
+        channels' `CHANNEL_ERROR` from the socket's close handler
+        before it reports the socket closed, so `isConnected()` is
+        already false there.
+      - **(ii)** uses the client's public `stateChangeCallbacks` getter
+        (`realtime.stateChangeCallbacks.close` and `.error`, `[ref,
+        fn]` pairs the socket calls on close and error). realtime-js
+        2.116 has no `onClose` on `RealtimeClient` itself, only on its
+        internal socket adapter, so this getter is the public hook.
+      - **(iii)** is the existing `pubA` check.
+      - **Process-level handlers:** `uncaughtException` and
+        `unhandledRejection` go through `errorVerdict` (exit 3).
+      - **Loopback and ids:** `parseArgs` allows `--listen` down to 1
+        and `http:` only for `127.0.0.1` or `localhost`; any other
+        host needs `https:` and the floor of 30; `--event` equal to
+        `--photo` is exit 2. Unit cases for each.
+      - **Wiring test** `src/test/negativeWiring.test.ts`: the six
+        cases, against a stand-in on `node:http`, no dependency; it
+        records joins (topic, private, socket), broadcasts and HTTP
+        requests. The script runs only against it.
+      - **Named reverts:**
+        - Two-client change reverted (`A = P`): **case 1 red** (cases
+          2 and 3 red too; they time out because the private join is
+          never sent).
+        - Check (i) alone removed: case 4 stays green, because (ii)
+          still catches the closed socket. (ii) alone removed: the
+          same, (i) catches it. **Both** removed: **case 4 red.** Each
+          is pinned on its own by a unit case that goes red when that
+          check alone is removed.
+      - `node --check`, lint clean; `npm test` **782 passed** (38
+        files; was 766). The wiring file takes **about 7 s** (six
+        child processes, ~1.4 s each); the whole `npm test` 7.2 s.
+        The script was never run against anything but the stand-in; no
+        app code changed.
 - [x] T9.3 **The negative-check script** for §7g step 4, added to the
       diff before T9.2: `test/live/tv-now-negative.mjs`.
       - It runs only by hand, with the site's public Supabase URL, its

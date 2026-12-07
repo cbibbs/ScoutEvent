@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EXIT, errorVerdict, negativeVerdict, parseArgs } from "../../test/live/negativeVerdict.mjs";
 
 // Feature 012 T9.2a item 1: the negative-check script may pass only when it has reached the provider.
-const ok = { pubA: ["SUBSCRIBED"], pub: ["SUBSCRIBED"], a: { status: "CHANNEL_ERROR", reason: "no access" }, c: { listenedMs: 30_000, wantedMs: 30_000, heard: 0 } };
+const ok = { pubA: ["SUBSCRIBED"], pub: ["SUBSCRIBED"], a: { status: "CHANNEL_ERROR", reason: "no access", connected: true, closeSeen: false, separate: true }, c: { listenedMs: 30_000, wantedMs: 30_000, heard: 0 } };
 type In = Parameters<typeof negativeVerdict>[0];
 const v = (over: Partial<In>) => negativeVerdict({ ...ok, ...over } as In);
 
@@ -106,19 +106,20 @@ describe("every public-channel status is recorded through (c), and (b) needs it 
 });
 
 const UUID = "00000000-0000-4000-8000-0000000000e1";
-const base = ["--url", "https://x.supabase.co", "--key", "k", "--event", UUID, "--photo", UUID];
+const PHOTO = "00000000-0000-4000-8000-0000000000f1";
+const base = ["--url", "https://x.supabase.co", "--key", "k", "--event", UUID, "--photo", PHOTO];
 describe("parseArgs", () => {
   it("accepts UUIDs and defaults --listen to 30", () => {
     const r = parseArgs(base);
-    expect(r).toMatchObject({ ok: true, value: { url: "https://x.supabase.co", key: "k", event: UUID, photo: UUID, listen: 30 } });
+    expect(r).toMatchObject({ ok: true, value: { url: "https://x.supabase.co", key: "k", event: UUID, photo: PHOTO, listen: 30 } });
   });
   it("accepts a longer window", () => {
     expect(parseArgs([...base, "--listen", "45"])).toMatchObject({ ok: true, value: { listen: 45 } });
   });
   it("refuses a slug or any non-UUID --event or --photo", () => {
     for (const bad of ["wood-badge-2027", "", "123", `${UUID}x`]) {
-      expect(parseArgs(["--url", "u", "--key", "k", "--event", bad, "--photo", UUID]).ok).toBe(false);
-      expect(parseArgs(["--url", "u", "--key", "k", "--event", UUID, "--photo", bad]).ok).toBe(false);
+      expect(parseArgs(["--url", "https://x.supabase.co", "--key", "k", "--event", bad, "--photo", PHOTO]).ok).toBe(false);
+      expect(parseArgs(["--url", "https://x.supabase.co", "--key", "k", "--event", UUID, "--photo", bad]).ok).toBe(false);
     }
   });
   it("refuses --listen below 30, and one that is not a number", () => {
@@ -128,13 +129,13 @@ describe("parseArgs", () => {
     expect(parseArgs([...base, "--listen", "30"]).ok).toBe(true);
   });
   it("refuses a missing option, a dangling flag and a stray word", () => {
-    expect(parseArgs(["--url", "u", "--key", "k", "--event", UUID]).ok).toBe(false);
+    expect(parseArgs(["--url", "https://x.supabase.co", "--key", "k", "--event", UUID]).ok).toBe(false);
     expect(parseArgs([...base, "--listen"]).ok).toBe(false);
     expect(parseArgs(["stray", ...base]).ok).toBe(false);
     expect(parseArgs([]).ok).toBe(false);
   });
   it("says why", () => {
-    const r = parseArgs(["--url", "u", "--key", "k", "--event", "slug", "--photo", UUID]);
+    const r = parseArgs(["--url", "https://x.supabase.co", "--key", "k", "--event", "slug", "--photo", PHOTO]);
     expect(!r.ok && r.error).toMatch(/event/);
   });
 });
@@ -149,5 +150,52 @@ describe("errorVerdict", () => {
   });
   it("copes with a thrown non-Error", () => {
     expect(errorVerdict("boom").line).toBe("RESULT: INCONCLUSIVE (error: boom)");
+  });
+});
+
+describe("(a) needs a real refusal (T9.2c item 2)", () => {
+  const A = { status: "CHANNEL_ERROR", reason: "refused", connected: true, closeSeen: false, separate: true };
+  it("a CHANNEL_ERROR with A's socket not connected at that moment is inconclusive", () => {
+    const r = v({ a: { ...A, connected: false } });
+    expect(r.verdict).toBe("INCONCLUSIVE");
+    expect(r.sendB).toBe(false);
+  });
+  it("a close or error of A's socket seen during the wait is inconclusive", () => {
+    expect(v({ a: { ...A, closeSeen: true } }).verdict).toBe("INCONCLUSIVE");
+  });
+  it("A not being a separate single channel is inconclusive", () => {
+    expect(v({ a: { ...A, separate: false } }).verdict).toBe("INCONCLUSIVE");
+  });
+  it("missing facts do not count as a refusal", () => {
+    expect(v({ a: { status: "CHANNEL_ERROR", reason: "" } }).verdict).toBe("INCONCLUSIVE");
+  });
+  it("all three facts and P joined throughout pass", () => {
+    expect(v({ a: A }).verdict).toBe("PASS");
+  });
+  it("SUBSCRIBED is still a FAIL whatever else", () => {
+    expect(v({ a: { ...A, status: "SUBSCRIBED", connected: false } }).verdict).toBe("FAIL");
+  });
+});
+
+describe("parseArgs: loopback and ids (T9.2c items 4 and 5)", () => {
+  const withUrl = (url: string, listen?: string) => ["--url", url, "--key", "k", "--event", UUID, "--photo", PHOTO, ...(listen ? ["--listen", listen] : [])];
+  it("--listen may go down to 1 on 127.0.0.1 and localhost only", () => {
+    expect(parseArgs(withUrl("http://127.0.0.1:5000", "1"))).toMatchObject({ ok: true, value: { listen: 1 } });
+    expect(parseArgs(withUrl("http://localhost:5000", "1")).ok).toBe(true);
+    expect(parseArgs(withUrl("http://127.0.0.1:5000", "0")).ok).toBe(false);
+    expect(parseArgs(withUrl("https://x.supabase.co", "1")).ok).toBe(false);
+    expect(parseArgs(withUrl("https://x.supabase.co", "30")).ok).toBe(true);
+  });
+  it("a loopback default stays 30", () => {
+    expect(parseArgs(withUrl("http://127.0.0.1:5000"))).toMatchObject({ value: { listen: 30 } });
+  });
+  it("any other host must be https", () => {
+    expect(parseArgs(withUrl("http://x.supabase.co")).ok).toBe(false);
+    expect(parseArgs(withUrl("http://127.0.0.1.evil.example", "1")).ok).toBe(false);
+    expect(parseArgs(withUrl("not a url")).ok).toBe(false);
+  });
+  it("--event equal to --photo is a usage error", () => {
+    const r = parseArgs(["--url", "https://x.supabase.co", "--key", "k", "--event", UUID, "--photo", UUID]);
+    expect(r.ok).toBe(false);
   });
 });

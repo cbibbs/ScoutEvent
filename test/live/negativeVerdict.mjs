@@ -19,7 +19,7 @@ const joined = (list) => list.length > 0 && list.every((st) => st === "SUBSCRIBE
  * `pubA`: every status of the public channel from its join until (a) answered. `pub`: every
  * status from its join to now (through (c)). Both start with the join's own status.
  * @param {{ pubA: string[], pub: string[],
- *           a: { status: string, reason?: string } | null,
+ *           a: { status: string, reason?: string, connected?: boolean, closeSeen?: boolean, separate?: boolean } | null,
  *           c: { listenedMs: number, wantedMs: number, heard: number } | null }} i
  */
 export function negativeVerdict(i) {
@@ -31,9 +31,17 @@ export function negativeVerdict(i) {
   if (!i.a) unsure.push("(a) was not run");
   else if (i.a.status === "SUBSCRIBED") fails.push("(a) the private join SUBSCRIBED: an anonymous caller got in");
   else if (i.a.status !== "CHANNEL_ERROR") unsure.push(`(a) ended ${i.a.status}, which is not a refusal`);
-  else if (!joined(i.pubA)) {
-    // realtime-js raises CHANNEL_ERROR itself when the socket drops, and a drop errors every channel.
-    unsure.push(`(a) CHANNEL_ERROR cannot be told from a dropped connection: the public channel went ${i.pubA.join(", ")}`);
+  else {
+    // A CHANNEL_ERROR is a refusal only if the answer could not have been the connection dropping
+    // (realtime-js raises it itself then): A's socket was connected when the callback ran (i), no
+    // close or error of it was seen (ii), the public channel stayed joined (iii), and A really was
+    // a separate channel on its own client (the self-check).
+    const why = [];
+    if (i.a.separate !== true) why.push("A was not a separate single channel");
+    if (i.a.connected !== true) why.push("A's socket was not connected when the answer came");
+    if (i.a.closeSeen !== false) why.push("A's socket closed or errored");
+    if (!joined(i.pubA)) why.push(`the public channel went ${i.pubA.join(", ")}`);
+    if (why.length > 0) unsure.push(`(a) CHANNEL_ERROR cannot be told from a dropped connection: ${why.join("; ")}`);
   }
   if (!i.c) unsure.push("(c) was not run");
   else if (i.c.heard > 0) fails.push(`(c) ${i.c.heard} report(s) reached the public channel`);
@@ -49,7 +57,13 @@ export function errorVerdict(e) {
   return result("INCONCLUSIVE", `(error: ${e instanceof Error ? e.message : String(e)})`);
 }
 
-/** The command line, checked. `--event` and `--photo` must be UUIDs: a slug would join a topic no TV uses. */
+const LOOPBACK = new Set(["127.0.0.1", "localhost"]);
+
+/**
+ * The command line, checked. `--event` and `--photo` must be UUIDs (a slug would join a topic no TV
+ * uses) and differ (a guard against swapping them). `--url` must be https, except a loopback stand-in
+ * (the wiring test), where `--listen` may go down to 1; anywhere else it is at least 30.
+ */
 export function parseArgs(argv) {
   const out = { listen: 30 };
   const fail = (error) => ({ ok: false, error });
@@ -64,6 +78,16 @@ export function parseArgs(argv) {
   }
   if (!UUID.test(out.event)) return fail("--event must be the event's UUID, not its slug");
   if (!UUID.test(out.photo)) return fail("--photo must be a photo's UUID");
-  if (!Number.isFinite(out.listen) || out.listen < 30) return fail("--listen must be a number of at least 30 seconds");
+  if (out.event.toLowerCase() === out.photo.toLowerCase()) return fail("--event and --photo are the same id: are they swapped?");
+  let url;
+  try {
+    url = new URL(out.url);
+  } catch {
+    return fail("--url is not a URL");
+  }
+  const loopback = LOOPBACK.has(url.hostname);
+  if (!loopback && url.protocol !== "https:") return fail("--url must be https");
+  const floor = loopback ? 1 : 30;
+  if (!Number.isFinite(out.listen) || out.listen < floor) return fail(`--listen must be a number of at least ${floor} seconds`);
   return { ok: true, value: out };
 }
