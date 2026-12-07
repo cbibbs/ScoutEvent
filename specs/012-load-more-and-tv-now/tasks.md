@@ -2285,6 +2285,39 @@ event-update counter. Leave all of them alone (design §4c).
         child processes, ~1.4 s each); the whole `npm test` 7.2 s.
         The script was never run against anything but the stand-in; no
         app code changed.
+      *Round 4, 2026-12-07, delta `ff416b9..0b88434`: **Go.** T9.4 step
+      4 may run with the script at `0b88434`.*
+      - **(a) reaches the provider on its own socket.** Wiring case 1
+        sees a private join and a public join on different sockets.
+        Sharing one client turns cases 1-3 red.
+      - **A dropped socket cannot pass for a refusal, in any order of
+        events.** phoenix errors the channels and runs the close
+        callbacks in one task, after the socket already reads closed.
+        A heartbeat timeout cannot happen inside (a)'s 15 s.
+        - (i) and (ii) each have their own unit case.
+        - In the script they are pinned together, which is the most
+          any stand-in can pin.
+      - **The loopback shortcut cannot apply to a non-loopback host.**
+        The script checks the same WHATWG host that supabase-js
+        connects to. `localhost.evil.com`, `127.0.0.1.nip.io` and a
+        userinfo trick are all refused.
+      - **Robustness:** the wiring file passed 40 of 40 runs.
+      - **Counts:** lint clean, `npm test` 782 passed.
+      - **Residuals** are T9.2d. None blocks.
+- [ ] T9.2d **Round-4 residuals (planner role, 2026-12-07).** Test and
+      comments only.
+      1. **Pin the process-level handlers.** Add a seventh wiring case:
+         the stand-in sends a frame that isn't JSON on the public
+         socket. The script must end `RESULT: INCONCLUSIVE (error: …)`
+         and exit 3. It must go red with the handlers removed.
+      2. **Header nits in `tv-now-negative.mjs`:**
+         - the `--listen` floor is 30, or 1 on loopback only;
+         - list the real order (P's public join, (a) on a second
+           client A, then (c), then (b));
+         - mention the second client.
+      3. **Recorded, no code:** step 4 carries weight only after step 1
+         has passed in the same sitting, with the TV running and the
+         event's own id. T9.4's order already does this.
 - [x] T9.3 **The negative-check script** for §7g step 4, added to the
       diff before T9.2: `test/live/tv-now-negative.mjs`.
       - It runs only by hand, with the site's public Supabase URL, its
