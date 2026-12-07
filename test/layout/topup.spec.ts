@@ -111,6 +111,14 @@ test.describe("top-up: the grid refills itself when it empties (US-54)", () => {
     await page.clock.install();
     await openManage(page, net, "empty");
     await expect(nothingWaiting(page)).toBeVisible();
+    // The poll's interval is registered by a passive effect, which can run after
+    // hydration has been seen: a fast-forward before that moves the clock past a
+    // timer that does not exist yet, and the poll never fires. The Library's first
+    // read is made by an effect that follows the poll's in the same commit, so once
+    // it has been sent the interval is in place (Feature 012 T5R.1 item 7).
+    await expect
+      .poll(() => net.requests.some((r) => r.method === "GET" && r.path === "/rest/v1/photos" && /[?&]limit=48(&|$)/.test(r.query)))
+      .toBe(true);
     net.scenario.db.push(fixturePhoto(0), fixturePhoto(1));
     await page.clock.fastForward(31_000); // the 30 s poll learns the count
     await expect(guest(page, 1)).toBeVisible();

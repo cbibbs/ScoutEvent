@@ -1112,7 +1112,7 @@ Test-first throughout. A row for behaviour that already exists is seen
 failing against its named breakage, then the code is restored, as in
 Phase 2.
 
-- [ ] T5R.1 **Feature 011 T4.8's residuals** (its tasks.md T4.8, items
+- [x] T5R.1 **Feature 011 T4.8's residuals** (its tasks.md T4.8, items
       1-6).
       1. **The Show row's 400 ms check can't fail** (`rejoin.spec.ts`,
          the "1 new · Show" row, ~193-196). Wait about 300 ms after the
@@ -1204,6 +1204,28 @@ Phase 2.
       it predates Phase 5R. Find the race and make the row deterministic
       (wait on the state it depends on, not on time), without loosening
       it. It must pass 20 of 20 at 4 workers.
+
+      *Record, 2026-12-07 (implementer), item 1 and item 7.*
+      - **Item 1: done.** Under mutation H as the planner named it
+        (`if (grid === "lib") return true;` at the top of `cardReady`,
+        before the `settled` check; placed after it the mutation changes
+        nothing), the Show row with its 300 ms wait goes **red** on both
+        desktop projects: `PATCH ?id=eq.p01005` was sent, expected none.
+        Restored; the tree is clean.
+      - **Item 7: done.** The race: the 30 s poll is a `setInterval`
+        registered by a passive effect, and `openManage` only waits for
+        hydration. A `page.clock.fastForward(31_000)` that lands before
+        that effect has run moves the clock past a timer that does not
+        exist yet, so the poll never fires and Guest 1 never appears
+        (the row failed on `guest(page, 1)` not found, about 1 in 40 at
+        4 workers). The row now waits, before the fast-forward, until
+        the Library's first read (`limit=48`) has been sent: that effect
+        follows the poll's in the same commit, so the interval is in
+        place. Nothing was loosened. `--repeat-each=20 --workers=4`, both
+        desktop projects: 40 of 40, twice (80 of 80); the whole
+        `topup.spec.ts` at `--repeat-each=10 --workers=4`: 510 passed, 0
+        failed (it failed once to thrice before). The hypothesis fits the
+        failure and the cure but I did not force the failure on demand.
 - [x] T5R.2 **This feature's T5.4b residuals.**
       1. **T5.4a's row checks where its click landed.** Record the
          press's target in a capturing listener and assert it was the
@@ -1310,12 +1332,13 @@ Phase 2.
       *Verification record, 2026-12-07 (implementer), at `T5R.3` plus
       Feature 006 T3P.31. The box stays unticked: the cold review, the
       push, the organizer's look and the ticks of Feature 011 T4.8 and
-      T5.4b are outstanding (T5R.1 item 1 also needs the planner).*
+      T5.4b are outstanding (T5R.1 is ticked now, item 1 closed).*
       Lint and build clean (no `/fixtures` route); `npm test` 664 (663
       + the window case); `test:db` 118 (116 + T3P.31's two);
       `test:layout` all five projects **1096 passed, 564 skipped, 0
       failed** (was 1088 and 552: +8 desktop rows, +12 skipped on
-      phones). The `guard.spec.ts` rows that print a cross are the
+      phones). Re-run after item 7's change to `topup.spec.ts`: the same
+      counts, and lint, build, 664 and 118 unchanged. The `guard.spec.ts` rows that print a cross are the
       expected-fail ones.
 
 ## Phase 6 — Who may send and who may receive (US-57; design §4b, §7f)
