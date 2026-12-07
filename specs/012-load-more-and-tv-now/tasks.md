@@ -2408,6 +2408,13 @@ event-update counter. Leave all of them alone (design §4c).
       - **Step 5:** put the TV's browser on another tab for 30 seconds.
         The phone says the TV isn't reporting. Back on the TV's tab, the
         row returns within a few seconds.
+      - **Who runs step 4's script, decided 2026-12-07:** the
+        organizer chose "Claude runs it", from the build container,
+        against the live site. This is a deliberate, one-off exception
+        to "agents never connect to the live Supabase project", and
+        covers this script's step 4 run only. If the container's network
+        cannot carry the realtime socket, the script reports
+        INCONCLUSIVE, and the run moves to the organizer's laptop.
       - Step 4's script runs while the organizer watches the phone. It
         waits for T9.2b's round-3 Go. It takes the event's **id**, not
         its slug, and a photo's id. One read-only query gives both:
