@@ -346,6 +346,22 @@ test.describe("event page: the right empty message for On the TV (T5.2a item 7)"
     await expect(page.getByText("Tap Refresh to see them.")).toBeHidden();
   });
 
+  // Feature 012 T5R.5 item 3: the fixtures build `tvRecent` themselves, so the row above
+  // cannot tell whether production's list is in playing order. Refresh reads through the
+  // real `fetchSlideshowRecent`, so this one can.
+  test("Refresh brings the newest 18 in playing order, from the real read", async ({ page, net }) => {
+    phoneOnly();
+    await openManage(page, net, "tvempty");
+    await expect(page.getByText("Tap Refresh to see them.")).toBeVisible();
+    await page.getByRole("button", { name: "Refresh" }).click();
+    const tiles = page.getByRole("button", { name: /^Take off the TV/ });
+    await expect(tiles).toHaveCount(18);
+    const nums = await tiles.evaluateAll((els) =>
+      els.map((e) => Number((e.querySelector("img") as HTMLImageElement).src.match(/-(\d+)\.svg$/)![1])),
+    );
+    expect(nums).toEqual(Array.from({ length: 18 }, (_, i) => 1040 + i));
+  });
+
   test("a list whose fetch failed says so, and Refresh brings the tiles", async ({ page, net }) => {
     phoneOnly();
     await openManage(page, net, "tvfail");

@@ -1305,7 +1305,7 @@ Phase 2.
       fixtures' `tvRecent` comes from one helper (`tvRecentOf`) for all
       scenarios; `refreshTv` and `tvList.ts` needed no change, as the
       refresh reads through `fetchSlideshowRecent`.
-- [ ] T5R.5 **Cold review of Phase 5R, round 1 (2026-12-07): Go, but
+- [x] T5R.5 **Cold review of Phase 5R, round 1 (2026-12-07): Go, but
       finding 1 is a regression the spec introduced. Fix before merging**
       (planner role).
       1. **Replace T5R.1 item 2's bar rule.**
@@ -1360,6 +1360,38 @@ Phase 2.
          comment.
       Then re-run the full suite on a quiet machine, and re-run item 2's
       flaky helper 40 of 40.
+
+      *Record, 2026-12-07 (implementer).*
+      - **Item 1.** Three rows written first, all red on today's code:
+        RV5/RV6 (bigqueue plus one older photo past the last card, count
+        reads held) failed on "Load 48 more" not visible after the
+        arrival; RV7 (the arrival removed from the db silently) failed on
+        "Showing 1–6 of 7" not found; "only fresh rows unheld" failed on
+        the same text. Green with: the bar on `count` alone, and
+        `libraryExhaustedGen`, set to the current generation when a
+        Library Load more returns no rows, cleared on a filter change or
+        Show, and compared with `gen` in the bar. Item 2's old row
+        ("holding every older photo ... offers no Load more") is replaced
+        by the third row, which expects Load more once, nothing, hidden,
+        back at the next generation (a second arrival), and Show bringing
+        both in. That replacement is the signed-off update.
+      - **Item 2.** `offTvView` now waits for "Showing 1–48 of <off-TV
+        count>". Before: 1 failure in 80 (the "beyond the held range"
+        row, desktop-1024). After: 80 of 80 (both Off-the-TV rows, 20
+        repeats, 2 desktop projects, 4 workers: 40 of 40 per row).
+      - **Item 3.** Row "Refresh brings the newest 18 in playing order,
+        from the real read" (`tvempty`, Refresh, tiles 1040-1057 in
+        order). Red with `.reverse()` removed (phone-390 and landscape,
+        17 lines of difference), green restored.
+      - **Item 4.** Fixture comment, `tvList.test.ts` title and the
+        `cases.sql` regex (now `idx_objects_current_version|
+        idx_objects_null_version|duplicate|unique`; `duplicate|unique`
+        unchanged). **Item 5:** comments only, at `useLeftAt`'s clause and
+        the poll effect, and in the P1 row.
+      - **Full run after T5R.5:** lint and build clean (no `/fixtures`
+        route); `npm test` 664; `test:db` 118; `test:layout` all five
+        projects **1103 passed, 572 skipped, 0 failed** (was 1096 / 564:
+        +3 net desktop rows ×2 projects, +1 phone row ×3; +8 skipped).
 - [ ] T5R.4 **Verify, review, push.**
       - **Everything green:** lint, build (no `/fixtures` route),
         `npm test`, `npm run test:db` (unchanged), and `npm run

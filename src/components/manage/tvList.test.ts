@@ -29,7 +29,7 @@ const states = (t: { state: string }[]) => t.map((x) => x.state);
 const three = () => initTiles([photo("c"), photo("b"), photo("a")]);
 
 describe("initTiles", () => {
-  it("keeps the order it is given (newest first) and starts every tile live", () => {
+  it("keeps the order it is given and starts every tile live", () => {
     const t = three();
     expect(ids(t)).toEqual(["c", "b", "a"]);
     expect(states(t)).toEqual(["live", "live", "live"]);

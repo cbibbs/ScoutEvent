@@ -219,7 +219,7 @@ export type ManageScenario = {
   needsReview: { items: Photo[]; count: number };
   slideshow: { items: Photo[]; count: number };
   library: { items: Photo[]; count: number };
-  /** The newest photos in the slideshow, newest first (what the server page passes). */
+  /** The newest photos in the slideshow, in playing order, oldest of them first (what the server page passes). */
   tvRecent: Photo[];
   totalPhotoCount: number;
   /** False when the server's pending count failed (it then passes 0). */

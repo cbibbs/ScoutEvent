@@ -147,6 +147,8 @@ function useLeftAt(items: Photo[], epoch: number) {
       (before.epoch !== epoch ||
         before.ids.some((id) => !now.has(id)) ||
         // A grid that goes from none to some: cards landing in an empty section (T4.6).
+        // Keep this clause: a page appended within 400 ms of a top-up clears `landedRef`
+        // (T5R.2), and it is this record that still holds the top-up's cards (T5R.5 item 5).
         (before.ids.length === 0 && ids.length > 0) ||
         // Nothing left, so every earlier card is still held: a new one is among them
         // unless the earlier cards are the first of the new list, in the same order.
@@ -312,6 +314,10 @@ export function PhotoManager({
   // Bumped when a reload replaces a section's cards (P7).
   const [slideshowEpoch, setSlideshowEpoch] = useState(0);
   const [libraryEpoch, setLibraryEpoch] = useState(0);
+  // The count generation at which a Library "Load more" returned no rows (Feature 012
+  // T5R.5): the bar hides Load more until the generation changes. The bar uses the
+  // server's count alone, and a fresh arrival lies outside what Load more can reach.
+  const [libraryExhaustedGen, setLibraryExhaustedGen] = useState<number | null>(null);
 
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
   // Outcome of the last delete that did not fully succeed. Persistent (not
@@ -561,7 +567,9 @@ export function PhotoManager({
 
   // Poll fallback: the same count-only queries on a timer, so a dropped
   // realtime connection still self-heals the counts without re-pulling
-  // every row.
+  // every row. Declared before the Library's first-read effect below, on purpose:
+  // `topup.spec.ts`'s P1 row waits for that read to know this interval exists, which
+  // holds only while this effect runs first in the commit (Feature 012 T5R.5 item 5).
   useEffect(() => {
     const id = setInterval(() => {
       void refreshCounts();
@@ -589,6 +597,7 @@ export function PhotoManager({
       const { data, count } = await libraryPage(supabase, eventId, filters, null, true);
       if (!cancelled) {
         setLibrary({ items: data ?? [], count: count ?? 0 });
+        setLibraryExhaustedGen(null);
         setLibrarySelected(new Set());
       }
     })();
@@ -904,6 +913,7 @@ export function PhotoManager({
     const { data, count } = await libraryPage(supabase, eventId, f, null, true);
     if (data && filtersRef.current === f) {
       setLibrary((prev) => ({ items: data, count: typeof count === "number" ? count : prev.count }));
+      setLibraryExhaustedGen(null);
       // Ticks of cards the reload no longer holds go, so they cannot come back
       // ticked when Load more reaches them (Feature 012 T5R.1; Feature 011 T4.7 item 3).
       const held = new Set(data.map((p) => p.id));
@@ -924,6 +934,9 @@ export function PhotoManager({
     // Rows read under filters that have since changed belong to a list that is gone.
     if (data && filtersRef.current === f) {
       setLibrary((prev) => ({ ...prev, items: mergeLoaded(prev.items, data) }));
+      // Nothing came back: what the count says lies past the last card is not there to
+      // load (a fresh arrival, or a row since deleted). Offer nothing more at this count.
+      if (data.length === 0) setLibraryExhaustedGen(genRef.current);
     }
     setLoadingMore((prev) => {
       const next = new Set(prev);
@@ -1970,13 +1983,13 @@ export function PhotoManager({
                 ))}
               </div>
 
-              {/* A fresh arrival lies before the first card, where Load more cannot reach
-                  it: the bar leaves it out of "of N" and offers Load more only when
-                  something lies past the last card (Feature 012 T5R.1). */}
-              {library.items.length + (library.fresh?.length ?? 0) < library.count && (
+              {/* The server's count alone: "N new · Show" explains the difference a fresh
+                  arrival makes. Load more is hidden for a count generation once it has
+                  returned nothing (Feature 012 T5R.5). */}
+              {library.items.length < library.count && libraryExhaustedGen !== gen && (
                 <div className="mt-4 flex items-center justify-between border-t border-border-soft pt-4 text-[13px] text-ink-soft">
                   <span>
-                    Showing 1–{library.items.length} of {library.count - (library.fresh?.length ?? 0)}
+                    Showing 1–{library.items.length} of {library.count}
                   </span>
                   <button
                     className="btn btn-outline btn-sm"

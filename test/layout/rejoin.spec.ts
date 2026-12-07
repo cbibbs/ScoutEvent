@@ -104,7 +104,11 @@ async function offTvView(page: Page, net: Net) {
   await openManage(page, net, "curation");
   await expect.poll(() => joinedPhotos(net)).toBe(1);
   await lib(page).locator("select").filter({ has: page.locator('option[value="no"]') }).selectOption("no");
-  await expect(page.getByText(/^Library · \d+/)).toHaveText(/Library · /);
+  // The unfiltered view also holds 48 cards, so counting them proves nothing. The bar's
+  // text carries the filtered count: wait for it before reading what the view holds
+  // (Feature 012 T5R.5 item 2).
+  const offTv = approved.filter((p) => !p.in_slideshow).length + curationPhotos().rejected.length;
+  await expect(lib(page).getByText(`Showing 1–48 of ${offTv}`)).toBeVisible();
   await expect.poll(async () => (await guestNumbers(lib(page))).length).toBe(48);
 }
 
@@ -199,9 +203,62 @@ test("Library newest first: a newer arrival shows '1 new · Show' with the grid 
   expect(net.patches()).toHaveLength(patches);
 });
 
-// Feature 011 T4.8 item 2 (Feature 012 T5R.1): a fresh arrival is not something "Load
-// more" can reach, so the bar must not offer it.
-test("Library newest first, holding every older photo: a fresh arrival offers no Load more", async ({ page, net }) => {
+// Feature 011 T4.8 item 2 (Feature 012 T5R.1, as replaced by T5R.5 item 1): the bar uses
+// the server's count alone. "1 new · Show" explains the difference. A Load more that
+// returns no rows records the section as exhausted at the current count generation, and
+// the bar hides it until the generation changes.
+const loadMore = (page: Page) => lib(page).getByRole("button", { name: /^Load \d+ more$/ });
+const heads = (net: Net) => net.requests.filter((r) => r.method === "HEAD" && r.path === "/rest/v1/photos").length;
+
+/** bigqueue with one older photo the Library does not hold (so 7 count, 6 held), and the count read in. */
+async function olderPastTheLastCard(page: Page, net: Net) {
+  net.realtime.answer();
+  await openManage(page, net, "bigqueue");
+  await expect.poll(() => joinedPhotos(net)).toBe(1);
+  const older = fixturePhoto(999, { status: "approved", in_slideshow: false });
+  net.scenario.db.push(older);
+  net.realtime.pushChange("INSERT", { ...older }); // beyond the held range: only the count changes
+  await expect(page.getByText("Library · 7", { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(lib(page).getByText("Showing 1–6 of 7")).toBeVisible();
+  await expect(loadMore(page)).toBeVisible();
+}
+
+test("a fresh arrival with an older photo still past the last card: Load more stays and 'of N' is the server's, before and after the count read", async ({ page, net }) => {
+  await olderPastTheLastCard(page, net);
+  const releaseCounts = net.holdCountReads();
+  const arrival = fixturePhoto(2000, { status: "approved", in_slideshow: false });
+  net.scenario.db.push(arrival);
+  net.realtime.pushChange("INSERT", { ...arrival });
+  await expect(lib(page).getByRole("button", { name: "1 new · Show" })).toBeVisible();
+  // The count read is held: the count is still 7 and the arrival is not in it.
+  await expect(loadMore(page)).toBeVisible();
+  await expect(lib(page).getByText("Showing 1–6 of 7")).toBeVisible();
+  releaseCounts();
+  await expect(page.getByText("Library · 8", { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(loadMore(page)).toBeVisible();
+  await expect(lib(page).getByText("Showing 1–6 of 8")).toBeVisible();
+});
+
+test("a fresh arrival deleted elsewhere, with an older photo past the last card: Load more stays", async ({ page, net }) => {
+  await olderPastTheLastCard(page, net);
+  const arrival = fixturePhoto(2000, { status: "approved", in_slideshow: false });
+  net.scenario.db.push(arrival);
+  net.realtime.pushChange("INSERT", { ...arrival });
+  await expect(lib(page).getByRole("button", { name: "1 new · Show" })).toBeVisible();
+  await expect(page.getByText("Library · 8", { exact: true }).filter({ visible: true })).toBeVisible();
+  // Deleted elsewhere: the filtered subscription reports nothing. Any later change brings a
+  // count read, which now says 7.
+  net.scenario.db = net.scenario.db.filter((p) => p.id !== arrival.id);
+  const reads = heads(net);
+  net.realtime.pushChange("UPDATE", { ...dbRow(net, 1002) });
+  await expect.poll(() => heads(net)).toBeGreaterThan(reads);
+  await expect(page.getByText("Library · 7", { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(lib(page).getByRole("button", { name: "1 new · Show" })).toBeVisible(); // the stale line stays
+  await expect(loadMore(page)).toBeVisible();
+  await expect(lib(page).getByText("Showing 1–6 of 7")).toBeVisible();
+});
+
+test("only fresh rows unheld: one Load more returns nothing and then hides, and it comes back when the count changes", async ({ page, net }) => {
   net.realtime.answer();
   await openManage(page, net, "bigqueue");
   await expect.poll(() => joinedPhotos(net)).toBe(1);
@@ -210,14 +267,27 @@ test("Library newest first, holding every older photo: a fresh arrival offers no
   net.scenario.db.push(arrival);
   net.realtime.pushChange("INSERT", { ...arrival });
   await expect(lib(page).getByRole("button", { name: "1 new · Show" })).toBeVisible();
-  // The count read that follows the change has landed: the heading says 7.
   await expect(page.getByText("Library · 7", { exact: true }).filter({ visible: true })).toBeVisible();
-  await expect(lib(page).getByRole("button", { name: /^Load \d+ more$/ })).toHaveCount(0);
-  await expect(lib(page).getByText(/^Showing /)).toHaveCount(0);
+  // The bar cannot know the one unheld row is the fresh one: it offers Load more once.
+  await expect(lib(page).getByText("Showing 1–6 of 7")).toBeVisible();
+  const reads = net.requests.filter((r) => r.method === "GET" && r.path === "/rest/v1/photos" && /[?&]limit=48(&|$)/.test(r.query)).length;
+  await loadMore(page).click();
+  await expect
+    .poll(() => net.requests.filter((r) => r.method === "GET" && r.path === "/rest/v1/photos" && /[?&]limit=48(&|$)/.test(r.query)).length)
+    .toBeGreaterThan(reads);
+  await expect(loadMore(page)).toHaveCount(0);
+  await expect(lib(page).getByRole("button", { name: "1 new · Show" })).toBeVisible();
+  expect(await guestNumbers(lib(page))).toEqual(before);
+  // The count changes: a second arrival. A new generation, and the bar offers it again.
+  const second = fixturePhoto(2001, { status: "approved", in_slideshow: false });
+  net.scenario.db.push(second);
+  net.realtime.pushChange("INSERT", { ...second });
+  await expect(page.getByText("Library · 8", { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(loadMore(page)).toBeVisible();
+  // And Show still brings the arrivals in.
   await page.waitForTimeout(500);
-  await lib(page).getByRole("button", { name: "1 new · Show" }).click();
-  await expect.poll(() => guestNumbers(lib(page))).toEqual([2000, ...before]);
-  await expect(lib(page).getByRole("button", { name: /^Load \d+ more$/ })).toHaveCount(0);
+  await lib(page).getByRole("button", { name: "2 new · Show" }).click();
+  await expect.poll(() => guestNumbers(lib(page))).toEqual([2001, 2000, ...before]);
 });
 
 // Feature 011 T4.8 item 4 (Feature 012 T5R.1): Show drops ticks of cards its reload no

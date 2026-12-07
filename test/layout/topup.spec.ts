@@ -115,7 +115,9 @@ test.describe("top-up: the grid refills itself when it empties (US-54)", () => {
     // hydration has been seen: a fast-forward before that moves the clock past a
     // timer that does not exist yet, and the poll never fires. The Library's first
     // read is made by an effect that follows the poll's in the same commit, so once
-    // it has been sent the interval is in place (Feature 012 T5R.1 item 7).
+    // it has been sent the interval is in place (Feature 012 T5R.1 item 7). That relies on
+    // the poll effect being declared before the Library's read effect in
+    // PhotoManager.tsx: keep that order (T5R.5 item 5).
     await expect
       .poll(() => net.requests.some((r) => r.method === "GET" && r.path === "/rest/v1/photos" && /[?&]limit=48(&|$)/.test(r.query)))
       .toBe(true);

@@ -1066,7 +1066,7 @@ update public.photo_originals set reserved_at = now() - interval '24 hours 1 min
 update public.photo_originals set reserved_at = now() - interval '23 hours 59 minutes' where photo_id = t.id('p_hidden');
 select t.visitor();
 select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text);
-select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text)$q$, 'bucketid_objname|duplicate|unique', 'a second upload to the same name refused');
+select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('p_pending')::text)$q$, 'idx_objects_current_version|idx_objects_null_version|duplicate|unique', 'a second upload to the same name refused');
 select t.throws($q$select t.put(t.id('E1')::text || '/' || t.id('p_shown')::text)$q$, 'row-level security', '24 hours and 1 minute old: refused');
 select t.put(t.id('E1')::text || '/' || t.id('p_hidden')::text);
 select t.throws($q$select t.put(t.id('E2')::text || '/' || t.id('p_rejected')::text)$q$, 'row-level security', 'E1''s photo, reserved in E2''s folder: refused');
