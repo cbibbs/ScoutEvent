@@ -472,6 +472,24 @@ test.describe("T3.8: the gate is lg in rem, and landing is judged at landing", (
     await approveButtons(page).first().click();
     await expect.poll(() => net.patches().length).toBe(1);
   });
+
+  // Feature 012 T5R.2 item 2: only a page landing in an EMPTY grid is gated (P3). A
+  // page appended to cards the person already holds shifts nothing under a finger.
+  test("a Load 8 more appended to a held grid is not gated: Approve on an appended card 100 ms after it lands is sent", async ({ page, net }) => {
+    desktopOnly();
+    await openManage(page, net, "busy");
+    await expect(approveButtons(page)).toHaveCount(8);
+    await nr(page).getByRole("button", { name: "Load 8 more" }).click();
+    await expect(guest(page, 8)).toBeVisible();
+    await page.waitForTimeout(100);
+    await nr(page)
+      .locator(".card")
+      .filter({ has: page.getByAltText("Guest 8", { exact: true }) })
+      .getByRole("button", { name: "Approve", exact: true })
+      .click();
+    await expect.poll(() => net.patches().length).toBe(1);
+    expect(net.patches()[0].query).toContain("id=eq.p00008");
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -497,6 +515,11 @@ test.describe("T5.4a: a real click arriving while the landing task runs is insid
       void cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
     });
     await page.evaluate(() => {
+      // Where the press landed (T5R.2 item 1): the row must prove its click hit the
+      // landed card's Approve, or "sends nothing" would also hold for a click that
+      // missed.
+      const w = window as unknown as { __pressTarget?: EventTarget | null; __landedBtn?: HTMLButtonElement };
+      document.addEventListener("mousedown", (e) => (w.__pressTarget ??= e.target), true);
       const find = () => {
         const sec = Array.from(document.querySelectorAll("section")).find((s) => /^Needs review · /.test(s.textContent ?? ""));
         return sec
@@ -509,6 +532,7 @@ test.describe("T5.4a: a real click arriving while the landing task runs is insid
         const b = find();
         if (!b) return;
         mo.disconnect();
+        w.__landedBtn = b;
         b.scrollIntoView({ block: "center" });
         const r = b.getBoundingClientRect();
         console.log("LANDED " + JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2 }));
@@ -522,6 +546,13 @@ test.describe("T5.4a: a real click arriving while the landing task runs is insid
     release();
     await expect.poll(() => sent).toBe(true);
     await page.waitForTimeout(500);
+    expect(
+      await page.evaluate(() => {
+        const w = window as unknown as { __pressTarget?: Element | null; __landedBtn?: HTMLButtonElement };
+        return !!w.__pressTarget && w.__pressTarget.closest("button") === w.__landedBtn;
+      }),
+      "the press landed on the landed card's Approve",
+    ).toBe(true);
     expect(net.patches(), "the click that arrived inside the gate decided nothing").toHaveLength(0);
     // And the gate does end: a click after 400 ms goes through.
     await approveButtons(page).first().click();

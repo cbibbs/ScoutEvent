@@ -345,9 +345,9 @@ export function PhotoManager({
   // The cards the last top-up put on screen, and when (performance.now()):
   // they ignore Approve and Reject for DECISION_DWELL_MS (P3).
   const landedRef = useRef<{ ids: ReadonlySet<string>; at: number } | null>(null);
-  // A load's rows, waiting for the commit that shows them: the release effect
-  // decides there whether they landed in an empty grid, and only then does
-  // `landedRef` hold them.
+  // A load's rows, waiting for the commit that shows them. The continuation
+  // writes `landedRef` from it first, for every landing; the release effect then
+  // decides whether they landed in an empty grid, and clears `landedRef` if not.
   const landingRef = useRef<{ ids: ReadonlySet<string>; at: number } | null>(null);
 
   // The phone's "On the TV" list (Feature 010 §4c). Its own state, in
@@ -648,14 +648,15 @@ export function PhotoManager({
             setNeedsReview((prev) => ({ ...prev, items: mergeLoaded(prev.items, rows) }));
             setLastLoad(null);
             landingRef.current = { ids: new Set(rows.map((p) => p.id)), at };
+            // The gate is written here, synchronously, for every landing, so it is
+            // in force from the first frame: a passive effect runs after the
+            // browser has had a turn, and a click in between would pass. Whether
+            // it stays is decided by the release effect below, in the commit that
+            // shows the page: only a landing in an empty grid is gated (P3).
+            landedRef.current = landingRef.current;
             if (landsInEmptyGrid) {
-              // Cards landing in an empty grid arrive unselected (P2) and ignore
-              // decisions briefly (P3). The gate is written here, synchronously,
-              // so it is in force from the landing's first frame: a passive effect
-              // runs after the browser has had a turn, and a click in between
-              // would pass. The release effect below may also promote it.
+              // Cards landing in an empty grid arrive unselected (P2).
               setNeedsReviewSelected(new Set());
-              landedRef.current = landingRef.current;
             }
             // With the count unknown the heading would read "· 0" beside cards.
             if (!pendingCountKnownRef.current) void refreshCounts();
@@ -698,17 +699,20 @@ export function PhotoManager({
   // It also promotes the settle gate (P3): this runs in the commit that shows the
   // merged page, so a card removed in the same tick as the response is already
   // gone from `items`. "Every card held is from this landing" means the page
-  // landed in an empty grid, whatever the passive effects had caught up to. The
-  // continuation writes the gate synchronously too, for the usual case (it cannot
-  // wait for this effect); P2's clearing of the selection keys on `heldCountRef`.
+  // landed in an empty grid, whatever the passive effects had caught up to; any
+  // other page was appended, and the gate is cleared. The continuation writes the
+  // gate synchronously for every landing (it cannot wait for this effect); P2's clearing of the selection keys on `heldCountRef`.
   useEffect(() => {
     if (releasedEpochRef.current === loadEpoch) return;
     releasedEpochRef.current = loadEpoch;
     loadInFlightRef.current = false;
     const landing = landingRef.current;
     landingRef.current = null;
-    if (landing && needsReview.items.every((p) => landing.ids.has(p.id))) {
-      landedRef.current = landing;
+    if (landing) {
+      // Some held card not from this landing: the page was appended to a held
+      // grid, which shifts nothing under a finger, so the gate the continuation
+      // wrote is cleared (Feature 012 T5R.2 item 2).
+      landedRef.current = needsReview.items.every((p) => landing.ids.has(p.id)) ? landing : null;
     }
   }, [loadEpoch, needsReview.items]);
 

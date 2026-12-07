@@ -1190,7 +1190,7 @@ Phase 2.
         behaviour); red with `reconcileSection` skipping a row that sorts
         before the first held card (pre-T4.7 rule; my mutation also turned
         six other rejoin rows red).
-- [ ] T5R.2 **This feature's T5.4b residuals.**
+- [x] T5R.2 **This feature's T5.4b residuals.**
       1. **T5.4a's row checks where its click landed.** Record the
          press's target in a capturing listener and assert it was the
          landed card's Approve. **Seen failing:** aim the press 200 px
@@ -1215,6 +1215,26 @@ Phase 2.
 
       **Verify:** `topup.spec.ts` green ten times in a row (as T3.4),
       and the whole suite green.
+
+      *Record, 2026-12-07 (implementer).*
+      - **Item 1:** the T5.4a row records the first `mousedown` target
+        in a capturing listener and asserts it is the landed card's
+        Approve. Seen failing with the press aimed 200 px below (the
+        assertion "the press landed on the landed card's Approve" got
+        false), then restored.
+      - **Item 2:** row "a Load 8 more appended to a held grid is not
+        gated" (Approve on Guest 8 at 100 ms sends the patch). Green on
+        old code; **red with the first half alone** (continuation writes
+        `landedRef` for every landing: no patch sent); green with the
+        release effect clearing it. P3's rows and T5.4a's stay green.
+      - **Item 3:** the comment above `landingRef` now says the
+        continuation writes first.
+      - **Ten in a row:** `topup.spec.ts`, both desktop projects,
+        `--repeat-each=10 --workers=2`: 510 passed, 30 skipped, 0
+        failed. At 4 workers "arrivals into an empty grid load by
+        themselves (P1)" (a `page.clock` row) failed once or thrice in
+        ten, **also on the code before this task** (the T5R.1 commit):
+        a pre-existing load flake, not touched.
 - [ ] T5R.3 **The list in playing order** (design §4k; US-56's list
       criterion; Feature 010 US-46 as amended; P15).
       1. **Red first.**
