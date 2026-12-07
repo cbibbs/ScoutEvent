@@ -1335,7 +1335,7 @@ Phase 2.
            - RV7: a fresh arrival deleted elsewhere, with one older photo
              past the last card. Load more stays;
            - only fresh rows unheld: Load more is clicked once, returns
-             nothing, then hides, and comes back when the count changes.
+             nothing, then hides, and comes back at the next count read (T5R.6 item 4).
          - Update item 2's existing row to the new rule; that is signed
            off here.
       2. **A flaky helper.** `offTvView` (`rejoin.spec.ts` ~102-109) waits
@@ -1449,7 +1449,7 @@ Phase 2.
         checklist (P2 is R4 again, on a phone). Record the answer here.
         *Outstanding, not a gate.*
       - Feature 011 T4.8 and T5.4b are ticked.
-- [ ] T5R.6 **Round-2 residuals (planner role, 2026-12-07).** None
+- [x] T5R.6 **Round-2 residuals (planner role, 2026-12-07).** None
       blocks. Build them as the **first commit of Merge B** (its own
       commit, before Phase 6's migration), reviewed with Merge B.
       1. **Pin the exhaustion for real.**
@@ -1499,6 +1499,27 @@ Phase 2.
            count next changed.
          - **Wording:** T5R.5's "comes back when the count changes" now
            reads "comes back at the next count read".
+
+      *Verification record, 2026-12-07 (implementer).* Ticked: every
+      item built and exercised.
+      - **Item 1.** The row now waits for the bar to be gone ("Showing "
+        text count 0), and for the Library's mount read to have landed
+        (`libraryReadLanded`: that read's late count had undone the
+        arrival, a flake of about 1 in 200 seen while building). With
+        `setLibraryExhaustedGen` disabled: **40 of 40 failed** (20
+        repeats, both desktop projects, 4 workers). In place: **160 of
+        160 passed** over two runs of the four rows below.
+      - **Item 2.** Row "an empty Load more is recorded against the
+        count generation it was sent in…": **red on `d28a6a3`** (Load
+        more hidden after the held read returned empty); green with
+        `atGen` taken in `loadMoreLibrary` before the read.
+      - **Item 3.** Two rows, "a sort change clears the exhaustion" and
+        "Show clears the exhaustion", both green on `d28a6a3`. Removing
+        the filter effect's clear failed the sort row, 2 of 2. Removing
+        `showNewLibrary`'s failed the Show row, 2 of 2. `reloadFirstPages`
+        now clears it too, **not pinned by a row** (a nit, as specced;
+        its callers are the select-all actions).
+      - **Item 4.** T5R.5's line now reads "at the next count read".
 
 ## Phase 6 — Who may send and who may receive (US-57; design §4b, §7f)
 

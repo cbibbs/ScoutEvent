@@ -262,6 +262,7 @@ test("only fresh rows unheld: one Load more returns nothing and then hides, and 
   net.realtime.answer();
   await openManage(page, net, "bigqueue");
   await expect.poll(() => joinedPhotos(net)).toBe(1);
+  await libraryReadLanded(page, net);
   const before = await guestNumbers(lib(page));
   const arrival = fixturePhoto(2000, { status: "approved", in_slideshow: false });
   net.scenario.db.push(arrival);
@@ -275,6 +276,9 @@ test("only fresh rows unheld: one Load more returns nothing and then hides, and 
   await expect
     .poll(() => net.requests.filter((r) => r.method === "GET" && r.path === "/rest/v1/photos" && /[?&]limit=48(&|$)/.test(r.query)).length)
     .toBeGreaterThan(reads);
+  // Wait until the empty read has landed (the bar is gone), not merely started: while it is
+  // in flight the button reads "Loading…" and is not a Load more either (Feature 012 T5R.6).
+  await expect(lib(page).getByText(/^Showing /)).toHaveCount(0);
   await expect(loadMore(page)).toHaveCount(0);
   await expect(lib(page).getByRole("button", { name: "1 new · Show" })).toBeVisible();
   expect(await guestNumbers(lib(page))).toEqual(before);
@@ -365,4 +369,91 @@ test("a ticked card another device takes off and puts back returns unticked, wit
   await expect.poll(() => guestNumbers(tv(page))).toEqual(SIX);
   await expect(tv(page).locator(".pick.on")).toHaveCount(0);
   await expect(tv(page).locator(".bulkbar")).toHaveCount(0);
+});
+
+// Feature 012 T5R.6 items 2 and 3: when an empty Load more is recorded, and what clears it.
+const libReads = (net: Net) =>
+  net.requests.filter(
+    (r) => r.method === "GET" && r.path === "/rest/v1/photos" && /status=neq\.pending/.test(r.query) && /[?&]limit=48(&|$)/.test(r.query),
+  ).length;
+/** The Library's own first read on mount has landed: a count it brings late would otherwise undo a later change. */
+async function libraryReadLanded(page: Page, net: Net) {
+  await expect.poll(() => libReads(net)).toBeGreaterThan(0);
+  await page.waitForLoadState("networkidle");
+}
+const libHeading = (page: Page, n: number) => page.getByText(`Library · ${n}`, { exact: true }).filter({ visible: true });
+
+test("an empty Load more is recorded against the count generation it was sent in: a count read landing meanwhile leaves Load more offered", async ({ page, net }) => {
+  net.realtime.answer();
+  await openManage(page, net, "bigqueue");
+  await expect.poll(() => joinedPhotos(net)).toBe(1);
+  await libraryReadLanded(page, net);
+  const arrival = fixturePhoto(2000, { status: "approved", in_slideshow: false });
+  net.scenario.db.push(arrival);
+  net.realtime.pushChange("INSERT", { ...arrival });
+  await expect(libHeading(page, 7)).toBeVisible();
+  await expect(loadMore(page)).toBeVisible();
+  const release = net.holdListReads(/status=neq\.pending/);
+  const reads = libReads(net);
+  await loadMore(page).click();
+  await expect.poll(() => libReads(net)).toBeGreaterThan(reads);
+  // A count read lands while the Load more is held: the generation moves on.
+  const h = heads(net);
+  net.realtime.pushChange("UPDATE", { ...dbRow(net, 1002) });
+  await expect.poll(() => heads(net)).toBeGreaterThan(h);
+  await page.waitForTimeout(300);
+  release();
+  await expect(lib(page).getByRole("button", { name: "Loading…" })).toHaveCount(0);
+  await page.waitForTimeout(800);
+  await expect(loadMore(page)).toHaveCount(1);
+});
+
+/**
+ * `curation` with every Library row it does not hold deleted elsewhere (unreported), and one
+ * Load more returned empty, so the button is hidden. The count reads are held, so the count
+ * generation stays where it is: only a clear can bring the button back. The rows are then
+ * restored, so that a fresh first page has more past it.
+ */
+async function curationExhausted(page: Page, net: Net, realtime: boolean) {
+  if (realtime) net.realtime.answer();
+  await openManage(page, net, "curation");
+  if (realtime) await expect.poll(() => joinedPhotos(net)).toBe(1);
+  await expect.poll(async () => (await guestNumbers(lib(page))).length).toBe(48);
+  // Its count would otherwise arrive after the deletion below and shrink the list.
+  await libraryReadLanded(page, net);
+  const releaseCounts = net.holdCountReads();
+  const held = new Set(await lib(page).locator("img:visible").evaluateAll((els) => els.map((e) => (e as HTMLImageElement).alt)));
+  const removed = net.scenario.db.filter((p) => p.status !== "pending" && !held.has(p.uploader_name ?? ""));
+  net.scenario.db = net.scenario.db.filter((p) => !removed.includes(p));
+  const reads = libReads(net);
+  await loadMore(page).click();
+  await expect.poll(() => libReads(net)).toBeGreaterThan(reads);
+  await expect(lib(page).getByText(/^Showing /)).toHaveCount(0);
+  net.scenario.db.push(...removed);
+  return releaseCounts;
+}
+
+test("a sort change clears the exhaustion: Load more is offered again with the count generation unchanged", async ({ page, net }) => {
+  const releaseCounts = await curationExhausted(page, net, false);
+  await lib(page).locator("select").filter({ has: page.locator('option[value="oldest"]') }).selectOption("oldest");
+  await expect.poll(async () => (await guestNumbers(lib(page))).length).toBe(48);
+  await page.waitForTimeout(800);
+  await expect(loadMore(page)).toHaveCount(1);
+  releaseCounts();
+});
+
+test("Show clears the exhaustion: Load more is offered again with the count generation unchanged", async ({ page, net }) => {
+  const releaseCounts = await curationExhausted(page, net, true);
+  const arrival = fixturePhoto(2000, {
+    status: "approved",
+    in_slideshow: false,
+    created_at: "2099-01-01T00:00:00.000Z",
+  });
+  net.scenario.db.push(arrival);
+  net.realtime.pushChange("INSERT", { ...arrival });
+  await lib(page).getByRole("button", { name: "1 new · Show" }).click();
+  await expect.poll(async () => (await guestNumbers(lib(page)))[0]).toBe(2000);
+  await page.waitForTimeout(800);
+  await expect(loadMore(page)).toHaveCount(1);
+  releaseCounts();
 });

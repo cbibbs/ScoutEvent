@@ -929,6 +929,9 @@ export function PhotoManager({
   async function loadMoreLibrary() {
     setLoadingMore((prev) => new Set(prev).add("library"));
     const f = filters;
+    // The generation the read was sent in, as topUpLibrary's atGen: a count read that
+    // lands before the response must not take an empty result with it (T5R.6).
+    const atGen = genRef.current;
     const last = library.items[library.items.length - 1];
     const { data } = await libraryPage(supabase, eventId, f, last ? cursorOf(last) : null, false);
     // Rows read under filters that have since changed belong to a list that is gone.
@@ -936,7 +939,7 @@ export function PhotoManager({
       setLibrary((prev) => ({ ...prev, items: mergeLoaded(prev.items, data) }));
       // Nothing came back: what the count says lies past the last card is not there to
       // load (a fresh arrival, or a row since deleted). Offer nothing more at this count.
-      if (data.length === 0) setLibraryExhaustedGen(genRef.current);
+      if (data.length === 0) setLibraryExhaustedGen(atGen);
     }
     setLoadingMore((prev) => {
       const next = new Set(prev);
@@ -1159,6 +1162,7 @@ export function PhotoManager({
     if (lib.data && filtersRef.current === f) {
       const items = lib.data;
       setLibrary((prev) => ({ items, count: typeof lib.count === "number" ? lib.count : prev.count }));
+      setLibraryExhaustedGen(null);
       setLibraryEpoch((n) => n + 1);
     }
     if (sl.data) {
