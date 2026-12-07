@@ -217,9 +217,23 @@ overturns one, change the spec before the code:
       policies on listed tables it doesn't own. Evidence: Feature 006's
       migration created policies on `storage.objects`, owned by
       `supabase_storage_admin`, as `postgres`, and they are live.
-      **Phase 6 stays stopped until that is confirmed.** A follow-up
-      read-only query and the full result (Export) were asked of the
-      organizer.
+      **Resolved 2026-12-07: the stop condition is not met.** The
+      follow-up query (organizer, exported as JSON):
+      - `realtime.messages`: owner `supabase_realtime_admin`, `postgres`
+        not a member, 0 policies.
+      - `storage.objects`: owner `supabase_storage_admin`, `postgres` not a
+        member, **6 policies**, which our migrations created as
+        `postgres`.
+      - `supautils.policy_grants` = `{"postgres": [...,
+        "realtime.messages", "realtime.subscription", ...,
+        "storage.objects", ...]}`.
+
+      So the migration may create §4b's policies on `realtime.messages`
+      exactly as Feature 006 did on `storage.objects`. **§4b item 6
+      holds; record it there.** Still to read, from the same query's full
+      export: row 1 columns 01-08, row 5's full `realtime.topic()` text
+      (T6.1's stub copies both), and row 8 (Feature 006 T3.10's index
+      question).
 
       **Dashboard read, 2026-12-05, organizer:** Realtime → Settings →
       **"Allow public access to channels" is on**, as §4b item 4

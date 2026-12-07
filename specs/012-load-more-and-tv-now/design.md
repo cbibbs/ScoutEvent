@@ -515,6 +515,12 @@ each and records the source and date here** before any Phase 6 code:
    the table's owner, or a member of its owner's role, and the provider
    owns its own schemas. Nothing in the draft checked this. If it is
    false, the migration fails on push.
+>
+> **Item 6 holds (read live 2026-12-07, T0.3).** `postgres` is not the
+> owner (`supabase_realtime_admin`) or a member of it, so `pg_has_role`
+> reads `false`. But Supabase's `supautils.policy_grants` lists
+> `realtime.messages` for `postgres`, which lets the migrating role manage
+> policies on it, as it already does on `storage.objects`.
 
 > **T0.2 record, 2026-12-03 (planner role).** Read the provider's
 > documentation, then the Realtime server's source, because the

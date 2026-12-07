@@ -17,6 +17,12 @@ A product owner's few minutes on real devices are expensive. Make them count:
 - **Tell Claude "checks marked"** when you're done. Claude reads your marks and notes, and follows up on every Fail.
 - **If a step needs doing again,** Claude adds it as a new, empty entry, with your earlier mark kept as history. You never overwrite or clear a mark yourself.
 - **Use a test event, account or record,** never real people's data.
+- **When Claude asks for query or table results,** use the tool's Export
+  or Copy option and paste the text, rather than a screenshot. **CSV** is
+  the most compact; use **JSON** when values are long or contain commas,
+  quotes or line breaks. Text is exact and complete. A screenshot cuts
+  off long cells and scrolled rows, and costs far more to read. Keep
+  screenshots for how a page *looks*.
 
 ## For Claude
 
@@ -36,6 +42,7 @@ A product owner's few minutes on real devices are expensive. Make them count:
 - **Read the code for the exact on-screen words** (search the components for button and heading text). Quote them in **bold**. A step that names a button that doesn't exist wastes the session.
 - **Each step is one action and one observable expectation.** "Tap **Replace link** and confirm" pairs with "the phone's page now gives a 404". Never "check it works".
 - **Ask for numbers where they matter:** seconds until something appears or leaves, counts shown.
+- **For data, ask for exported text, not screenshots:** query results as CSV (JSON for long or messy values), pasted into the chat. Give read-only queries only, run them against a local copy first, and say which result decides what.
 - **Group steps into short sections,** 4-8 steps each. Give each a time estimate and a **Setup** line: which devices, signed in as whom, which test data.
 - **After any deploy, the Setup line starts with "reload every open tab".** An open tab keeps running the version it loaded, so a tab left open from before the deploy re-creates the old bug and the step fails for nothing. If a Fail looks like the bug that was just fixed, ask first whether the tab was reloaded.
 - **Mark optional steps,** and order them last.
