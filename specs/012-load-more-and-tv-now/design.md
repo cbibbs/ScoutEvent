@@ -668,7 +668,10 @@ applied by its effect (`PROJECT.md`, "Migrations and deploy order").
   (an advance, a cut after a removal, the first photo arriving, the
   last one leaving); and whenever nothing has been sent for
   **10 seconds** (`REPORT_HEARTBEAT_MS`), so that a TV showing one
-  photo, or none, still reports. The heartbeat is a second timer on
+  photo, or none, still reports. *Granularity, ruled 2026-12-07:* the
+  timer checks once a second, so a heartbeat goes 10-11 s after the
+  last send. `NOW_FIRST_WAIT_MS` (12 s) and `NOW_STALE_MS` (25 s)
+  already allow for that. The heartbeat is a second timer on
   the TV that only sends. Feature 005 §2's single interval, which
   advances the screen and re-checks the upload window together, is
   untouched.
@@ -1460,7 +1463,10 @@ the test as an unrecognized request.
   the first-wait and stale bounds, at one millisecond either side;
   recovery after stale; two screens (following the earlier, switching
   when it stales, counting others); a malformed report ignored; the
-  same report twice returning the same state object; a tick changing
+  same report twice at the same `now` returning the same state object
+  (a repeat at a later `now`, which is what a heartbeat is, returns a
+  new state with a refreshed last-heard time but the **same** `slots`
+  array and slot objects; ruled 2026-12-07); a tick changing
   nothing returning the same object; `shown` forgetting every screen
   and emptying the slots; `joinFailed` showing not-reporting at once;
   `tapTarget` at the settle bound (999 and 1,000 ms), with a pointerdown

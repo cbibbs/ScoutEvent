@@ -1911,6 +1911,23 @@ event-update counter. Leave all of them alone (design §4c).
 
 - [x] T9.1 **Everything green**, as T5.1, with the new `test:db` cases.
       Record the counts.
+- [x] T9.1a **Planner rulings on the build's open questions
+      (2026-12-07).** None changes the design.
+      1. **Fixture ids and `parseReport`.** The parser stays UUID-only
+         (§4j). A `tvnow` scenario with UUID ids on its TV photos, plus
+         `fixtureUuid()`, is the right way to drive the rows. Loosening
+         the parser or renumbering every fixture would be wrong.
+      2. **"The same report twice returns the same state object"**
+         (§7d) is amended there: this holds only at the same `now`. A
+         heartbeat is the same report at a later `now`. It must refresh
+         last-heard and keep the same `slots` array and slot objects.
+      3. **Names.** `nowReducer` and `initialNowState` stand. §4j did not
+         name them.
+      4. **Heartbeat granularity.** A one-second check, so 10-11 s, is
+         amended into §4c. The row's "none at 8 s, one by 12 s" is the
+         right test of it.
+      5. **The negative-check script's step (c).** It is required by
+         design §7g step 4 (c). T9.3 is amended to say so.
 - [ ] T9.2 **Cold review** of Merge B's diff against US-56, US-57 and
       US-59's last two bullets, and design §4 and §7f-§7g, briefed as
       T5.2. Ask it specifically to check three things:
@@ -1931,10 +1948,13 @@ event-update counter. Leave all of them alone (design §4c).
       diff before T9.2: `test/live/tv-now-negative.mjs`.
       - It runs only by hand, with the site's public Supabase URL, its
         public key and an event id given on the command line.
-      - It does two things, from a machine where nobody is signed in:
-        (a) a private join of `tv-now:<id>`, which must be refused; and
+      - It does three things, from a machine where nobody is signed in:
+        (a) a private join of `tv-now:<id>`, which must be refused;
         (b) a public join of the same name that sends one `showing`
-        report naming a photo id the caller passes.
+        report naming a photo id the caller passes; and (c) a public
+        join that only listens, for 30 s by default, as design §7g
+        step 4 (c) has required since 2026-12-03. *(c) added to this
+        task 2026-12-07; the task had omitted it.*
       - It reads nothing else and writes nothing else.
       - Its header says it touches production on purpose (§7g). Nothing
         runs it automatically.
