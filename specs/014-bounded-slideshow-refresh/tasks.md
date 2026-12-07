@@ -313,12 +313,20 @@ After Feature 011's T2.2 is merged.
         production.
       - `PROJECT.md`'s three notes are corrected. Its fake note (shared
         with Features 013 and 015) now says the row cap is built.
-- [ ] T5.4 **The live observation** (P6; design §10d). If this is live
+- [x] T5.4 **The live observation** (P6; design §10d). If this is live
       before Feature 011 T4.3's sitting, note in that sitting's record
       that step 2's signed-out removal went through this refresh, and
       the seconds it took. Otherwise ask the coordinator to have D6
       note it at the dry run. Then tick Feature 008's K5.
 
+      **Observed 2026-12-06 (Feature 011 T4.3, steps A2 and A6).**
+      - **Signed-out screen** (a private window, live
+        `realtime.subscription` role `anon`): a photo taken off the TV
+        left at its next refresh, "the full 30 seconds" at most. That is
+        this feature's ids-only refresh delivering the removal within one
+        interval, as US-67 requires.
+      - **The signed-in TV** removed it at once, over realtime.
+      - Feature 008 K5 is ticked by this record.
 - [x] T5.5 **Nits from round 2** (none blocks; carry them in the next
       push that touches these files).
       1. **The NaN-count unit case doesn't isolate its rule.** Deleting
