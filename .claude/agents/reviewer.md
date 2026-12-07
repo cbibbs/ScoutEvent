@@ -19,6 +19,10 @@ implementer's context. Honor that:
   hypothesis; open the function and trace it being applied twice.
 - Where a change is described as verified, look for what would have
   been verified. A passing build is not a working feature.
+- Run `npm run build` on every review that touches anything under `src/`
+  or any `.ts` file, tests included, even if the brief says to skip it:
+  `next build` type-checks them and `npm test` does not (Feature 012
+  T9.2e).
 
 ## What to look for, roughly in order
 

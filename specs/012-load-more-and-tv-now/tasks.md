@@ -2333,7 +2333,7 @@ event-update counter. Leave all of them alone (design §4c).
       - `node --check` passes; lint clean; `npm test` **783 passed**
         (38 files). The script ran only against the stand-in. No app
         code changed.
-- [ ] T9.2e **The Production build fails on a test file's types
+- [x] T9.2e **The Production build fails on a test file's types
       (planner role, 2026-12-07).**
       - **What happened:** pushing `749ed7b` to `main` (round 4's Go)
         failed on Vercel: deployment `8358556499`, `failure`. Production
@@ -2381,6 +2381,22 @@ event-update counter. Leave all of them alone (design §4c).
         no `/fixtures` route. Lint clean; `node --check` passes;
         `npm test` **783 passed** (38 files). No app code changed; the
         script was not run.
+      *Round 5, 2026-12-07 (T9.2d and T9.2e, `749ed7b..cbe18a2`):
+      **Go**.*
+      - **The build passes its TypeScript step.** At `749ed7b`,
+        `npx tsc` reproduces the TS2339.
+      - **No assertion changed.** The JSDoc types are true of the
+        runtime values; `checkJs` is off, so they are trusted
+        declarations, not casts.
+      - **Case 7 pins the `uncaughtException` handler.** No stand-in
+        can make a library promise reject unhandled, so
+        `unhandledRejection` has no case. That is minor.
+      - **Pushed** `cbe18a2` to `main`. Production deployment
+        `8359296237` reached `success`: the site returns 200 and
+        `/fixtures/manage` returns 404. No migration.
+      - **The process fix:** `.claude/agents/implementer.md` and
+        `reviewer.md` now say to run the build whenever any `.ts`
+        changes, even if a brief omits it.
 - [x] T9.3 **The negative-check script** for §7g step 4, added to the
       diff before T9.2: `test/live/tv-now-negative.mjs`.
       - It runs only by hand, with the site's public Supabase URL, its

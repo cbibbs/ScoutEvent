@@ -46,6 +46,10 @@ adjacent cleanup you noticed.
 
 - `npm run lint` and `npm run build` both clean. Never suppress a lint
   error to get there — if a rule fires, it usually found something.
+  Run the build even when only tests changed, and even if a brief lists
+  other commands: `next build` type-checks every `**/*.ts`, tests
+  included, and Vitest does not. (Feature 012 T9.2e: a test file's type
+  error failed a Production deploy.)
 - Check off `tasks.md` items you actually verified, and leave the rest
   unchecked with a note on what's outstanding.
 - For UI changes, say plainly whether you saw it work in a browser or
