@@ -1570,8 +1570,12 @@ Merge B. Starts only after T0.2 and T0.3 cleared their stop conditions.
         and what the GitHub integration does then is unverified.
       - Feature 006 T3P.31 adds no migration (Feature 006 T3P.30's
         decision), so nothing else is queued.
-      - The migration's commit comes first in Merge B's push, so that
-        T9.4 can confirm it by effect before the phone half is judged.
+      - The migration is in its own commit, with no code. *Reworded
+        2026-12-07 (T9.2a):* it need not be the first commit. One push
+        deploys the tip, so the order of commits within it changes
+        nothing, and T5R.6's commit comes before it on purpose. T9.4
+        still confirms the migration by its effect before the phone half
+        is judged.
 
       *Record, 2026-12-07 (implementer), T6.1-T6.3.*
       - **T6.1.** `realtime.messages` (eleven columns, RLS on, the
@@ -1944,6 +1948,83 @@ event-update counter. Leave all of them alone (design §4c).
       - P17, that a slot never turns from off to live;
       - that no existing `Slideshow.tsx` effect, dependency array or
         channel changed.
+      *Round 1, 2026-12-07, at `c37a802`: **Go, with one condition**:
+      finding 1 fixed before T9.4 step 4, and cheapest before the push.*
+      - **The policies (item 1):** they match §4b. Six mutations each
+        turned the expected §7f case red.
+      - **REST fallback (item 2):** none. With the joined check removed,
+        two rows went red, and the fake recorded the REST broadcast.
+      - **The owner check (item 3), `setAuth()` before `subscribe()`
+        (item 4):** correct, by reading.
+      - **P16 and P17 (items 5 and 6):** pinned by mutation.
+      - **`Slideshow.tsx` (item 7):** no existing effect changed.
+      - **The migration (item 8):** sound.
+      - **The script (item 9):** within scope, but see finding 1.
+      - **The counts** match T9.1.
+      - **Flakes:** `nowrow` and `tv` passed 384 of 384.
+      - **The findings** are T9.2a.
+- [ ] T9.2a **Round-1 findings (planner role, 2026-12-07).** Build them,
+      then send the delta to the same reviewer for a round 2. Push to
+      `main` only after a Go.
+      1. **The negative-check script must not pass without reaching the
+         provider** (`test/live/tv-now-negative.mjs`).
+         - **The fault:**
+           - Today any join status other than `SUBSCRIBED` counts as
+             "refused", including `TIMED_OUT`, `CLOSED` and the script's
+             own `NO_ANSWER`.
+           - (c) is skipped silently when the public join fails, and
+             the script still exits 0 and prints "as required".
+           - So a machine whose network does not carry the realtime
+             WebSocket would "pass" the one check the now row's safety
+             rests on.
+         - **The rule now:**
+           - **Join the public channel first.** If it does not reach
+             `SUBSCRIBED` within the timeout, print **INCONCLUSIVE**,
+             with the status, and exit with a code other than 0 or 1.
+             Nothing else runs.
+           - **(a)** passes only on `CHANNEL_ERROR`. Print the server's
+             reason. Any other non-`SUBSCRIBED` outcome is INCONCLUSIVE.
+             `SUBSCRIBED` is a FAIL: exit 1.
+           - **(c)** must run its whole listening window. Print how long
+             it listened. A report received is a FAIL; a window cut
+             short is INCONCLUSIVE.
+           - **(b)** is sent only once (a) and (c) have passed, and the
+             script then reminds the operator to check the phone.
+           - **The last line** is exactly one of `RESULT: PASS (a) (c);
+             now check (b) on the phone`, `RESULT: FAIL …` or
+             `RESULT: INCONCLUSIVE …`. Exit 0 only for PASS.
+         - **Tests first:** the script cannot reach the provider in
+           tests, so factor its decision into a pure function
+           (statuses and listen outcome in, verdict and exit code out).
+           Unit-test that function with every status, written red
+           first. The script must still never run automatically.
+      2. **Rows for what no test pins.** Each must go red under the
+         named mutation, recorded:
+         - **(a) The tap acts on the photo recorded at pointerdown**
+           (§4g). Change the slot between pointerdown and click.
+           Mutation: `NowOnTv.tsx`'s `down ? down.row : s.row` to
+           `s.row`. Also cover the `row.id !== id` guard: removing it
+           must go red too.
+         - **(b) A refused join shows "The TV isn't reporting" at once**
+           (§4d, T7.5). Use the fake's `refuse(topic)`. Mutation: the
+           `CHANNEL_ERROR` → `joinFailed` dispatch removed in
+           `useNowOnTv.ts`.
+         - **(c) Coming back into view forgets the screens and shows
+           "Waiting for the TV…"** (US-56, §4d). Mutation: the `shown`
+           dispatch removed from the hook's `visibilitychange` listener.
+         - **(d) Fetch by id only while visible** (§4f), if the fake can
+           count the by-id reads. If it can't, say so; don't extend the
+           fake for it.
+      3. **A reporter failure must not unmount the slideshow** (US-57).
+         - **The fault:** `crypto.randomUUID()` in `Slideshow.tsx`'s
+           reporter effect sits outside any `try`.
+         - **The fix:** if it throws, the reporter does nothing (no
+           channel, no reports), and the slideshow runs on.
+         - **The row:** stub `crypto.randomUUID` to throw
+           (`addInitScript`). The slideshow still shows and advances, and
+           no `tv-now` join is made. It must be red before the fix.
+      4. **Spec only (done here):** T6.3's commit-order line is reworded,
+         and T9.4 gains the reload order.
 - [x] T9.3 **The negative-check script** for §7g step 4, added to the
       diff before T9.2: `test/live/tv-now-negative.mjs`.
       - It runs only by hand, with the site's public Supabase URL, its
@@ -1982,7 +2063,11 @@ event-update counter. Leave all of them alone (design §4c).
       *Amended 2026-12-07* (design §7g's box):
       - **Its own sitting, about ten minutes.** Feature 011's T4.3 ran
         alone on 12-06, so "in the same sitting" no longer applies.
-      - **Reload every tab first**, the TV's and the phone's.
+      - **Reload every tab first**, the TV's and the phone's: **the TV
+        first, then the phone.** A phone left open keeps following the
+        old screen's last report for up to 25 s ("1 of 2 screens"), as
+        P8 designs. The phone's reload forgets the old screen.
+        *(T9.2a, 2026-12-07.)*
       - Steps 1-4 as above, plus step 1's additions: the row fills from
         the left with "Now" on the right, then "Now" moves right and
         wraps; the list reads in the TV's order.
