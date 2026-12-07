@@ -760,6 +760,10 @@ changes before T1.1.
         post-deploy check.
       - If R2 fails again after a reload, it is a real fault: back to the
         spec.
+      - **R2 again, after reloading the Manage tab (2026-12-07 01:15):
+        PASS.** The put-back photo reappears in place. The earlier fail was
+        the stale tab. Every check on the organizer's list now passes, with
+        R4 left only for a phone.
 ## Handed on, not done here
 
 - **Feature 008 K5** (bounded refresh) inherits design §5c: a
