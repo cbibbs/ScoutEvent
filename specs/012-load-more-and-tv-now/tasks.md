@@ -1779,7 +1779,7 @@ phase waits for nothing. It builds on today's `Slideshow.tsx`: the
 rotation, Feature 014's refresh runner, the live interval and the
 event-update counter. Leave all of them alone (design §4c).
 
-- [ ] T8.1 **The slideshow fixture, and the fake's count route.**
+- [x] T8.1 **The slideshow fixture, and the fake's count route.**
       - If Feature 011's T5.1 has not created
         `src/app/fixtures/slideshow/page.fixture.tsx` yet, create it
         here, as Feature 011 T5.1 describes, with a `?report=1` switch.
@@ -1795,7 +1795,7 @@ event-update counter. Leave all of them alone (design §4c).
       which passes `report` straight to `Slideshow`. **Verify:** Feature
       011's six rows in `slideshow.spec.ts` and Feature 014's in
       `slideshow-refresh.spec.ts` stay green.
-- [ ] T8.2 **The TV's rows, written red** (§7e, "The TV"), in
+- [x] T8.2 **The TV's rows, written red** (§7e, "The TV"), in
       `test/layout/tv.spec.ts`, driven by `page.clock`. Run them against
       today's code and record which fail. Expected: every row with
       `report` on. The `report`-off and join-refused rows pass already,
@@ -1805,7 +1805,7 @@ event-update counter. Leave all of them alone (design §4c).
       nothing; a new display time pushed over the `events` row. Pause
       the clock once the image is up and the channels are joined, as
       Feature 011 T5.1's rows do; `hydrated` does not work on this page.
-- [ ] T8.3 **The reporter in `Slideshow.tsx`** (§4c, §4j).
+- [x] T8.3 **The reporter in `Slideshow.tsx`** (§4c, §4j).
       - **The prop.** `report: boolean`, false by default.
       - **The channel.** When `report` is true, one effect opens
         `nowTopic(eventId)` privately and makes the `screen` id with
@@ -1840,7 +1840,7 @@ event-update counter. Leave all of them alone (design §4c).
         stays as it is.
       - **Verify also:** Feature 011's and Feature 014's slideshow rows
         stay green.
-- [ ] T8.4 **The slideshow page's owner check** (§4c; P9).
+- [x] T8.4 **The slideshow page's owner check** (§4c; P9).
       - `src/app/e/[slug]/slideshow/page.tsx` calls `getUser()` and
         passes `report={user?.id === event.organizer_id}`.
       - An error counts as false.
@@ -1854,9 +1854,62 @@ event-update counter. Leave all of them alone (design §4c).
       it reads a real session on the server. The cold reviewer checks it
       (T9.2), and T9.4 step 1 exercises it.
 
+*Verification record, 2026-12-07 (implementer), Phase 8 (T8.1-T8.4).*
+- **T8.1.** `?report=1` on the slideshow fixture page passes `report` to
+  `Slideshow` (the page and the fake's count route already existed).
+  The normal build lists no `/fixtures` route (0 matches). Feature
+  011's six rows and Feature 014's in the slideshow specs stayed green
+  (whole suite below).
+- **T8.2.** `test/layout/tv.spec.ts`, 8 rows on `desktop-1280`, written
+  first, against a `Slideshow` that had the `report` prop but did
+  nothing with it. **6 failed, 2 passed.** The two passes are the
+  baselines: `report` off, and a join that is never answered. The "join
+  refused" row also failed, because it asserts the refused join was
+  made, which only a reporter makes; it cannot tell a refusal from no
+  reporter otherwise.
+- **T8.3.** The reporter is four new effects and a `sendReport`
+  callback in `Slideshow.tsx`, plus the `report` prop (default false).
+  The channel is private, `await supabase.realtime.setAuth()` runs
+  before `subscribe()`, and `screen` comes from `crypto.randomUUID()`
+  inside the effect. All 8 rows pass. Mutation: with the joined and
+  visible checks removed from `sendReport`, 3 rows fail ("join
+  refused", "never answered", "hidden"); restored. Lint clean, build
+  clean. In the diff, the only existing line removed from
+  `Slideshow.tsx` is the `react` import line, which gained
+  `useCallback`; no existing effect, dependency array or channel
+  changed, and the only `channel.send` is inside `sendReport`, behind
+  the joined and visible checks. Feature 011's and 014's slideshow rows
+  stayed green.
+  - The heartbeat timer checks once a second (§4c does not give a
+    granularity), so a report comes between 10 and 11 seconds after the
+    last. The row asserts none at 8 s and one by 12 s.
+- **T8.4.** `src/app/e/[slug]/slideshow/page.tsx`: `getUser()` is in the
+  existing `Promise.all`; an error counts as false; `report={user?.id
+  === event.organizer_id}`. Lint and build clean. **Not exercised**:
+  the fixture cannot reach it. For T9.2 and T9.4 step 1.
+
+*Record, 2026-12-07 (implementer), T9.1 and T9.3.*
+- **T9.1, everything green, on a quiet machine:**
+  - `npm run lint`: clean.
+  - `npm run build`: clean; no `/fixtures` route.
+  - `npm test`: **735 passed** (36 files), 0 failed. Was 664.
+  - `npm run test:db`: **124 passed**, 0 failed. Was 118; six new
+    `T6.2` cases. Every migration applies twice.
+  - `npx playwright test --trace off` (all five projects):
+    **1162 passed, 638 skipped, 0 failed**. The `guard.spec.ts` rows
+    that print a cross are the expected-fail ones. Was 1103 and 572.
+- **T9.3.** `test/live/tv-now-negative.mjs`. It does §7g step 4's (a)
+  and (b), and also (c) (added 2026-12-03): it keeps the public channel
+  open for `--listen` seconds (default 30) and counts what it hears,
+  which reads no data. It takes the URL, the key, the event id and a
+  photo id on the command line; the header says it touches production
+  on purpose. **It has never been run against anything.** Checked with
+  `node --check`, and its usage message with no arguments (exit 2,
+  before any connection).
+
 ## Phase 9 — Merge B: verify, review, ship, the live check
 
-- [ ] T9.1 **Everything green**, as T5.1, with the new `test:db` cases.
+- [x] T9.1 **Everything green**, as T5.1, with the new `test:db` cases.
       Record the counts.
 - [ ] T9.2 **Cold review** of Merge B's diff against US-56, US-57 and
       US-59's last two bullets, and design §4 and §7f-§7g, briefed as
@@ -1874,7 +1927,7 @@ event-update counter. Leave all of them alone (design §4c).
       - P17, that a slot never turns from off to live;
       - that no existing `Slideshow.tsx` effect, dependency array or
         channel changed.
-- [ ] T9.3 **The negative-check script** for §7g step 4, added to the
+- [x] T9.3 **The negative-check script** for §7g step 4, added to the
       diff before T9.2: `test/live/tv-now-negative.mjs`.
       - It runs only by hand, with the site's public Supabase URL, its
         public key and an event id given on the command line.

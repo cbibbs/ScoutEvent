@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { createClient } from "@/lib/supabase/client";
 import { computeUploadsOpen } from "@/lib/uploadWindow";
@@ -22,6 +22,12 @@ import {
   missingIds,
 } from "@/lib/slideshow/membership";
 import { createRefreshRunner } from "@/lib/slideshow/refreshRunner";
+import {
+  NOW_EVENT,
+  heartbeatDue,
+  nowTopic,
+  pushShown,
+} from "@/lib/slideshow/nowShowing";
 import type { Event, Photo } from "@/lib/supabase/types";
 
 // The QR card scales with the display rather than staying a fixed pixel
@@ -70,6 +76,7 @@ export function Slideshow({
   initialUploadsPaused,
   initialPhotoLimit,
   initialPhotoCount,
+  report = false,
 }: {
   eventId: string;
   eventName: string;
@@ -83,6 +90,11 @@ export function Slideshow({
   initialUploadsPaused: boolean;
   initialPhotoLimit: number;
   initialPhotoCount: number;
+  /**
+   * Whether this screen tells the owner's phones what it is showing (Feature 012 §4c). True
+   * only in the event owner's signed-in browser; a guest's screen never joins the channel.
+   */
+  report?: boolean;
 }) {
   const supabase = useMemo(() => createClient(), []);
   // The photos in playing order and *which one is on screen, by id*
@@ -345,6 +357,93 @@ export function Slideshow({
     }, ms);
     return () => clearInterval(id);
   }, [intervalSeconds]);
+
+  // ---- The reporter (Feature 012 design §4c, §4j) ------------------------------
+  // Tells the owner's phones which photo is on screen. All of it sits in its own effects
+  // and refs: nothing above reads or changes any of it, and a failure here is ignored.
+  // It sends only while the private channel is SUBSCRIBED (so realtime-js never falls
+  // back to its REST endpoint) and only while this page is visible (P16).
+  const reportChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const reportJoinedRef = useRef(false);
+  const reportScreenRef = useRef<string | null>(null);
+  const reportHistoryRef = useRef<string[]>([]);
+  const reportLastSentRef = useRef<number | null>(null);
+
+  const sendReport = useCallback(() => {
+    const channel = reportChannelRef.current;
+    const screen = reportScreenRef.current;
+    if (!channel || !screen || !reportJoinedRef.current) return;
+    if (document.visibilityState !== "visible") return;
+    reportLastSentRef.current = performance.now();
+    try {
+      void Promise.resolve(
+        channel.send({
+          type: "broadcast",
+          event: NOW_EVENT,
+          payload: { v: 1, screen, ids: reportHistoryRef.current },
+        }),
+      ).catch(() => {});
+    } catch {
+      // A report that cannot be sent is not worth the slideshow.
+    }
+  }, []);
+
+  // The channel: private, joined after the session's token is set (Feature 012 T0.2),
+  // one `screen` id for this page load, and the current report at once on every (re)join.
+  useEffect(() => {
+    if (!report) return;
+    reportScreenRef.current = crypto.randomUUID();
+    let cancelled = false;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    void (async () => {
+      try {
+        await supabase.realtime.setAuth();
+      } catch {
+        // The join is then refused, and the phones say the TV isn't reporting.
+      }
+      if (cancelled) return;
+      channel = supabase.channel(nowTopic(eventId), { config: { private: true } });
+      reportChannelRef.current = channel;
+      channel.subscribe((status) => {
+        reportJoinedRef.current = status === "SUBSCRIBED";
+        if (status === "SUBSCRIBED") sendReport();
+      });
+    })();
+    return () => {
+      cancelled = true;
+      reportJoinedRef.current = false;
+      reportChannelRef.current = null;
+      if (channel) void supabase.removeChannel(channel);
+    };
+  }, [report, eventId, supabase, sendReport]);
+
+  // Whenever the id on screen changes, keeping the last three distinct ones.
+  const shownId = rotation.currentId;
+  useEffect(() => {
+    if (!report) return;
+    reportHistoryRef.current = pushShown(reportHistoryRef.current, shownId);
+    sendReport();
+  }, [report, shownId, sendReport]);
+
+  // The heartbeat: a second timer that only sends, so a TV showing one photo, or none,
+  // still reports. The advance interval above is not involved.
+  useEffect(() => {
+    if (!report) return;
+    const id = setInterval(() => {
+      if (heartbeatDue(reportLastSentRef.current, performance.now())) sendReport();
+    }, 1000);
+    return () => clearInterval(id);
+  }, [report, sendReport]);
+
+  // Back in view: report at once. (The refresh runner's own listener is separate.)
+  useEffect(() => {
+    if (!report) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") sendReport();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [report, sendReport]);
 
   const current = currentPhoto(rotation);
 

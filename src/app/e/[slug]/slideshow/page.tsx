@@ -25,13 +25,20 @@ export default async function SlideshowPage({
   // Every photo in the slideshow, however many: paged past the service's
   // 1,000-row cap (Feature 014 design §3). If it fails the screen opens
   // empty, and its first refresh reads everything.
-  const [photosRead, { data: photoCount }] = await Promise.all([
+  //
+  // Who is looking joins the same `Promise.all`, so the owner check adds no round trip
+  // (Feature 012 §4c, P9): only the event owner's signed-in browser reports what is on
+  // screen. A guest's request has no session, so `getUser()` answers without a network
+  // call, and an error counts as "not the owner".
+  const [photosRead, { data: photoCount }, userRead] = await Promise.all([
     fetchSlideshowAll(supabase, event.id),
     // security definer — see event_photo_count() in
     // 20260921000000_upload_abuse_protection.sql (design.md §3): a plain
     // anonymous count would undercount past the photos SELECT policy.
     supabase.rpc("event_photo_count", { p_event_id: event.id }),
+    supabase.auth.getUser(),
   ]);
+  const user = userRead.error ? null : userRead.data.user;
 
   const origin = await resolveOrigin();
 
@@ -52,6 +59,7 @@ export default async function SlideshowPage({
       initialUploadsPaused={event.uploads_paused}
       initialPhotoLimit={event.photo_limit}
       initialPhotoCount={photoCount ?? 0}
+      report={user?.id === event.organizer_id}
     />
   );
 }
