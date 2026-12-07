@@ -1293,6 +1293,17 @@ Phase 2.
       - Then tick Feature 011 T4.8 and this feature's T5.4b, saying so
         in each.
 
+      *Verification record, 2026-12-07 (implementer), at `T5R.3` plus
+      Feature 006 T3P.31. The box stays unticked: the cold review, the
+      push, the organizer's look and the ticks of Feature 011 T4.8 and
+      T5.4b are outstanding (T5R.1 item 1 also needs the planner).*
+      Lint and build clean (no `/fixtures` route); `npm test` 664 (663
+      + the window case); `test:db` 118 (116 + T3P.31's two);
+      `test:layout` all five projects **1096 passed, 564 skipped, 0
+      failed** (was 1088 and 552: +8 desktop rows, +12 skipped on
+      phones). The `guard.spec.ts` rows that print a cross are the
+      expected-fail ones.
+
 ## Phase 6 — Who may send and who may receive (US-57; design §4b, §7f)
 
 Merge B. Starts only after T0.2 and T0.3 cleared their stop conditions.
