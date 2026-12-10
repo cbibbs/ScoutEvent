@@ -848,8 +848,11 @@ loosening):
          read, not the `stillMatching` hook.** That photo is never in a
          chunk. The "restored meanwhile" row covers the hook. Both
          stay.
-      3. **Phase B's rows are desktop-only, by design.** The Library's
-         all-matching actions are a computer task (Feature 010).
+      3. **Phase B's rows are desktop-only, by design.** On a phone the
+         Library has no selection row and no "Select all" at all. The
+         phone row "no Select all, no day control, no selection row"
+         (`select.spec.ts` ~1139) pins that, so Delete all matching
+         cannot appear there.
 - [ ] T6.5 **Green, cold review, deploy, then the owner's check**
       (US-65, US-66; design §7).
       1. **Everything green**, on a quiet machine: `npm run lint`;
