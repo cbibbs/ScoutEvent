@@ -1536,8 +1536,10 @@ morning. Checklist, with timing:
 - **E−1 day**: confirm still awake; full end-to-end pass (upload →
   approve → appears on screen) on the real event.
 - **E−1 day**: event configured as it will run — `photo_limit` raised
-  to 1800 (§3), moderation enabled, upload window open, slideshow
-  interval set, uploads not paused.
+  to ~~1800 (§3)~~ **about 1,100** *(corrected 2026-12-10: 1800 was
+  retired for this course by §3a's two events, Q5 and T6.4)*,
+  moderation enabled, upload window open, slideshow interval set,
+  uploads not paused.
 - **Morning of E**: confirm serving before anyone arrives.
 
 #### 12a-i. Two sessions, and the 26-day gap (added 2026-11-30, US-40)
@@ -1560,7 +1562,8 @@ nothing at the end of S1, because its window closes by itself (§15b).
   restore the project if paused. That comes **before** the first push
   of the year, because a migration pushed at a paused project fails its
   Migrate step while Vercel deploys the code anyway (PROJECT.md,
-  "Migrations and deploy order").
+  "Migrations and deploy order"). *Task T6.10, owned by the organizer
+  (added 2026-12-10; until then this check had no task).*
 - **Free** *(not taken, 2026-11-30; kept as the rejected branch's
   design)*: two layers. They are not alternatives.
   - **Keep-alive (Comfortable).** A daily request from a scheduled job
@@ -1769,14 +1772,33 @@ still photographs of identifiable people (principle 2).
     way.
 
 **If the staff weekend is earlier than assumed**, the cutoff moves to
-its Wednesday and less is ready. Using §15g's lanes:
+its Wednesday.
 
-| Staff weekend | Cutoff | Expected to be testable | Expected to be missing |
+> **Rewritten 2026-12-10.** The 2026-11-30 table here counted §15g's
+> build lanes. It expected an earlier weekend to lose Feature 009
+> Phases 3-5, the originals store and the C24-C26 fixes. **All of them
+> are live now:**
+> - Feature 009 Phases 3-5 on 12-05;
+> - the originals store's client half on 12-01;
+> - C24 on 12-02;
+> - C25's Merge A on 12-03 and Merge B on 12-07;
+> - C26 on 12-05;
+> - K4's Phase A, K5 and K6 by 12-06.
+>
+> The old table is in git history. Code no longer binds an earlier
+> weekend. Three things still do: **the fixed 01-22 upgrade**, **the
+> organizer's live checks**, and **the run book and the hand-out**.
+
+| Staff weekend | Cutoff | Testable | What still binds |
 |---|---|---|---|
-| 01-23/24 (assumed) | Wed 01-20 | All of D1-D10 | — |
-| 01-16/17 | Wed 01-13 | D1-D3 and D5-D10. Feature 009 at risk | Feature 009 Phases 3-5 likely not verified, so D4 runs on the fallback. **The weekend falls before the fixed 01-22 upgrade**, so D2 runs on the free plan, with originals capped by a free-sized budget (§15k), unless the organizer moves the upgrade. **Then a fix cycle remains before the freeze**, so the gaps above still get a remote test |
-| 01-09/10 | Wed 01-06 | D1, D5, D6, D8, D9 | Feature 009 Phases 3-5, likely also the originals store, and therefore D2-D4 and D7's original-deletion half. The weekend is on the free plan, as above. Worth holding for the announcement and the room, but **the plan then needs a second rehearsal before S1**, remote or at a smaller meeting |
-| December | — | Today's app only | Nearly everything new. A briefing, not a dry run |
+| 01-23/24 (assumed) | Wed 01-20 | All of D1-D10, on Pro from 01-22 | — |
+| 01-16/17 | Wed 01-13 | All of D1-D10, but D2, D3 and D7's original half under a small budget | **The weekend falls before the fixed 01-22 upgrade.** So originals are capped by a free-sized budget (§15k: 150 MB, about 30-50 originals), unless the organizer moves the upgrade (§15i, Q8). The organizer's live checks move to 01-13: Feature 012 T9.4, Feature 009's remaining checks (T3.8's rest, T5.4, T6.1, T6.2, T6.4), K1 (T1.3-T1.6) and T6.9. So do the run book (T6.4) and the hand-out (T6.8). A fix cycle still remains before the freeze |
+| 01-09/10 | Wed 01-06 | As for 01-16/17 | As above, but due 01-06, two working days after the holidays (A1). In practice the checks, the run book and the hand-out would have to be finished in December |
+| December | — | The app as it is live today | As above, all before the weekend. Fixes would fall in the holidays (A1). It would rehearse the app, the room and the announcement, but not the course's configuration on Pro |
+
+In every row, **Feature 012 T9.4's step 4 must have passed by the dry
+run's start**, or the "On the TV now" row's phone half is reverted
+(Feature 012 §9, "Never cut"; D6).
 
 **What the dry run cannot prove** (stated so it is not assumed): load
 at 50-80 viewers and ~750 photographs (§15h); the course venue's
@@ -2112,16 +2134,16 @@ staff weekend's date (A12, Q8).*
 | Thu 2026-12-03 | **C25 specced** (Feature 012), after the organizer's two decisions that day: "top up when it empties" and "show what's on the TV now". Its seven questions (Feature 012 §8) go to the organizer with it. *Added 2026-12-03* |
 | Fri 2026-12-04 | Select-all spec, Feature 006's store amendment detailed, small specs (poll, preload). **Feature 011's P1-P3 answered (C26)** *Done early: answered 2026-12-01*. *K4-K6 specced a day late, 2026-12-05, as Features 013, 014 and 015. Feature 013's two questions (P1, P2) go to the organizer by 12-11* |
 | Fri 2026-12-11 | Feature 009 Phase 1 live. Payment details on file. **Storage baseline B and orphan cleanup** (now a prerequisite of §15k). *Done 2026-12-05: B = 13.3 MB, no orphans (T2.1).* **Feature 012's answers (its T0.1) at the latest** |
-| Fri 2026-12-18 | Feature 009 Phase 2 live, then anonymous sign-ins on (after the guard). Originals' store-agnostic part live (target). **Both design reviews specced: the phone layout, then "Load more" (C24, C25)**. *Done early (2026-12-03): C24 specced 11-30 and live 12-02; C25 specced 12-03. C25's Merge A can be built in December if a lane frees* |
+| Fri 2026-12-18 | Feature 009 Phase 2 live, then anonymous sign-ins on (after the guard). Originals' store-agnostic part live (target). **Both design reviews specced: the phone layout, then "Load more" (C24, C25)**. *Done early (2026-12-03): C24 specced 11-30 and live 12-02; C25 specced 12-03. C25's Merge A can be built in December if a lane frees*. *Added 2026-12-10, a planner's recommendation (the organizer schedules it):* **Feature 006 T3P.23's corrected block, then the originals pre-test (T6.9), by this date.** See the T6.9 row below |
 | 12-19 → 01-03 | Holidays (*A1*) |
-| Mon 2027-01-04 | Check the project is awake, and restore it if not, **before** the first push (§12a-i) |
-| from the originals store going live (target ≤ Fri 01-15) | **Free-plan originals pre-test with a small budget** (§15k, T6.9) |
+| Mon 2027-01-04 | Check the project is awake, and restore it if not, **before** the first push (§12a-i). *Task T6.10, the organizer's (added 2026-12-10)* |
+| from the originals store going live (target ≤ Fri 01-15) | **Free-plan originals pre-test with a small budget** (§15k, T6.9). *Amended 2026-12-10 (planner's recommendation; the organizer schedules it):* the store has been live since 12-01/12-02, and every other precondition has held since 12-05 (T2.1's baseline). The one left is Feature 006 T3P.23's **corrected** block. **Recommended: run that block, then this pre-test, by Fri 2026-12-18**, so that early January can fix what it finds. The window still closes Wed 01-20 |
 | Fri 2027-01-08 | **Capacity checkpoint** (§15g, decided 2026-12-01). If the build is behind, the cut order is put to the organizer, not applied: K6, then K5, then K4. **Added 2026-12-03 (Feature 012 §9):** plus one question. Is the "On the TV now" row (C25's Merge B) worth more than select-all (K4)? *Withdrawn 2026-12-07 (Feature 012 §9's box):* K4's Phase A, K5 and K6 went live on 12-05/12-06, so the row displaces nothing, and the cut order has nothing left to cut in January |
 | Mon 2027-01-11 | If Feature 011 (C26) is not merged by today, C25's TV reporter is built on today's slideshow and C26 rebases (Feature 012 §4i). *Added 2026-12-03.* *Moot 2026-12-07: C26 went live on 12-05* |
 | Fri 2027-01-15 | Feature 009 Phases 3-5, the originals store, Comfortable items live (target). **The design reviews' fixes live (C24, C25). The slideshow fix live (C26)**, built 01-04 to 01-15 and started by 01-08. Hand-out content fixed. *Amended 2026-12-03:* C26 should start on 01-04 rather than by 01-08, because C25's TV half follows it. C25's owner check runs in the same sitting as C26's (Feature 012 T9.4, Feature 011 T4.3). *Amended 2026-12-07:* C26 was live on 12-05 and its check ran alone on 12-06. C25's Merge B, about 2 lane-days, is recommended live by 12-18, with its own ten-minute check (Feature 012 §9's box) |
 | Wed 2027-01-20 | **Build cutoff**: every S1 "Cannot run without" item verified live. Pre-test photographs deleted and the **budget closed** again. Run book and hand-out final |
 | Fri 2027-01-22 | **Pro upgrade** (decided date). Budget raised to the course figure. Owner's timed sign-in on the course laptop |
-| Sat-Sun 01-23/24 | **Dry run: the staff weekend** (*A12*, Q8 open). §12c. C24, C25 and C26 must be live before it. **If Q8 puts it earlier**: before 01-15, the C24/C25/C26 fixes move ahead of Phases 3-5 and the originals store; before 12-18, the reviews themselves do too, and the timing goes back to the organizer |
+| Sat-Sun 01-23/24 | **Dry run: the staff weekend** (*A12*, Q8 open). §12c. C24, C25 and C26 must be live before it. **If Q8 puts it earlier**: before 01-15, the C24/C25/C26 fixes move ahead of Phases 3-5 and the originals store; before 12-18, the reviews themselves do too, and the timing goes back to the organizer. *Moot 2026-12-10: all of those are live. What an earlier date still moves is in §12c's rewritten table* |
 | Sun 2027-01-31 | Dry-run fixes verified live |
 | Mon 2027-02-01 | **S1 freeze** |
 | Fri 01-29, Thu 02-04, Fri 02-05 a.m. | S1−7 serving check; S1−1 configuration, owner sign-in, end-to-end pass; morning check |
@@ -2180,7 +2202,7 @@ order they yield (§15g).
 
 | # | Item | Pro | Free | Live by | Specced in |
 |---|---|---|---|---|---|
-| K0 | **Free-plan originals pre-test** with a small byte budget, so the dry run is the path's second production test, not its first. Shrinks Decision 1's accepted risk | ✓ | — | from C8 live (target ≤ 01-15) to Wed 01-20 | §15k, T6.9 |
+| K0 | **Free-plan originals pre-test** with a small byte budget, so the dry run is the path's second production test, not its first. Shrinks Decision 1's accepted risk | ✓ | — | from C8 live (target ≤ 01-15) to Wed 01-20. *2026-12-10: open since 12-02 but for Feature 006 T3P.23's corrected block; recommended by 12-18 (§15e)* | §15k, T6.9 |
 | K1 | Outstanding live checks: Feature 007 T5.3, T5.4, T5.6 and the T6.5 orphan case; Feature 004 T5.2. No code | ✓ | ✓ | 01-15 | tasks T1.3-T1.6 |
 | K2 | Guest-page slideshow link: **Keep**, with its requirement written (US-27). No code | **Done 2026-11-30** (Q2; Feature 001 US-3) | (C11) | — | §6 |
 | K3 | Keep-alive | — | ✓ | 12-18 if decided by 12-04, else 01-15 | F001 §7 (deferred item); new small spec |
@@ -2370,7 +2392,10 @@ possible if the slip is visible by ~01-08.
 >   is built in December (~2.75 lane-days), so February loses it and
 >   January is not touched.
 > - **The order put to the organizer at 01-08 is unchanged:** K6, then
->   K5, then K4. What each cut loses, from the specs:
+>   K5, then K4. *Moot since 2026-12-07 (noted here 2026-12-10): K6, K5
+>   and K4's Phase A were all live by 12-06, so the cut order has
+>   nothing left to cut (§15e, the 01-08 row). The losses below are kept
+>   as the record.* What each cut loses, from the specs:
 >   - **K6:** slower review on venue wifi (§5a: up to 33 instead of 12
 >     minutes a day for one reviewer alone). No safety loss.
 >   - **K5:** every screen, hidden phones included, keeps re-reading
@@ -2552,6 +2577,10 @@ separately so that its absence would be visible.
   prerequisite. *Done 2026-12-05: B = 13.3 MB, no orphans, so the
   budget below is 150 MB (box at the end of this section).*
 - **Once C8 is live** (target on or before Fri 2027-01-15), the owner:
+  *(Amended 2026-12-10: the store is live, so only Feature 006 T3P.23's
+  corrected block stands in the way. Planner's recommendation: run it
+  and this pre-test by Fri 2026-12-18. The organizer schedules it; T6.9
+  and the §15e calendar say the same.)*
   - sets the budget to **min(150 MB, 700 MB − B)**, so that B plus the
     budget plus any overshoot stays under the 800 MB margin (§11b
     criterion 4);
@@ -2604,7 +2633,8 @@ path's first production test into its second.
 
 > **Amended 2026-12-07: Storage versioning (Feature 006 T3P.30).** What
 > it means for this pre-test, whichever days it runs (01-15 to 01-20 as
-> planned, or earlier once its preconditions hold):
+> planned, or earlier once its preconditions hold; *recommended by
+> 12-18 since 2026-12-10, in "The steps" above*):
 > - **The steps, the budget and the dates do not change.** Versioning is
 >   off by default for every bucket, and `originals` read `DISABLED` live
 >   on 2026-12-02. No migration is needed, so nothing new has to deploy

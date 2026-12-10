@@ -728,6 +728,27 @@ in front of them.
       - **The owner is on site throughout both sessions** (Q4,
         decided). Every owner-only control assumes that.
       - **The per-event meter trigger** (Free; design §11d).
+- [ ] T6.10 **[both] Mon 2027-01-04, before any push of the year: is
+      the project awake?** *Added 2026-12-10* (design §12a-i, "Pro";
+      §15e, the 01-04 row). Until now this lived only in the design,
+      with no task and no owner. Numbered after T6.9 but placed here,
+      because it comes before T6.5's wake check.
+      **Owner: the organizer.** Only the Supabase dashboard shows a
+      pause, and agents never connect to the live project.
+      **Why:** the project is on the free plan until 01-22, and that
+      plan pauses after 7 idle days. Sat 12-19 to Sun 01-03 is 16 days
+      with nobody working (*assumption A1*). A migration pushed at a
+      paused project fails its Migrate step, while Vercel deploys the
+      code anyway (`PROJECT.md`, "Migrations and deploy order").
+      1. Open the project in the Supabase dashboard. If it is paused,
+         restore it, and wait until it shows as healthy.
+      2. Open an event's guest page and its slideshow. Both serve.
+      3. Record here the date, whether it was paused, and how long a
+         restore took.
+
+      **Nobody pushes to `main` in 2027, person or agent, until this box
+      is ticked.** No sign-in is needed, so the 2-an-hour email budget
+      is untouched (design §12b).
 - [ ] T6.5 **E−7 days (2027-01-29)**: wake the project; confirm the
       guest page, slideshow and sign-in all serve.
 - [ ] T6.6 **E−1 day (2027-02-04)**: confirm still awake; full
@@ -817,6 +838,20 @@ in front of them.
       before Fri 2027-01-15) until **Wed 2027-01-20**. If the store goes
       live only at the cutoff, this task cannot run. Say so here, and
       design §15j's accepted consequence applies as stated.
+      *Amended 2026-12-10 (spec housekeeping), so the three places that
+      give this window agree (here, design §15e's T6.9 row and design
+      §15k):*
+      - **The window is open, but for one thing.** The store has been
+        live since 2026-12-01/02 (Feature 006 T3.10), and every other
+        precondition below has held since 12-05. The one left is
+        Feature 006 T3P.23's **corrected** block, about five minutes in
+        the SQL editor. It gates step 1.
+      - **Planner's recommendation: run that block, then this task, by
+        Fri 2026-12-18.** Findings then land before the holidays, with
+        early January to fix them, not in the dry-run fix week.
+      - **The organizer schedules it.** Wed 01-20 stays the hard end:
+        budget closed, the wait, and `count(*) = 0` on `originals`
+        (step 8).
       **Steps, by the owner, recording each result here:**
       1. Set the budget to **min(150 MB, 700 MB − B)**: **150 MB**,
          from T2.1's B.
@@ -1065,11 +1100,23 @@ gets set up. Design §15b and §12a-i.
 design §15f gives dates, and each is ticked only when it is **live and
 verified by the organizer**, not when it is merged. IDs match §15f.
 
-- [ ] C4 Feature 009 Phase 1, concurrency (F009 tasks Phase 1). **[both]
+- [x] C4 Feature 009 Phase 1, concurrency (F009 tasks Phase 1). **[both]
       live 2026-12-11.**
-- [ ] C5 Feature 009 Phase 2 migration, **then** anonymous sign-in on,
+      *Ticked 2026-12-10: live and verified by the organizer.* Deployed
+      2026-11-30 as `448bb7c`. The organizer's live run 1 passed the
+      same day. By the organizer's 11-30 decision, the paths run 1 could
+      not reach got automated rows instead, ticked on 12-03 with Merge A
+      (F009 T1.3, T1.6, T1.7, T1.9). F009 T1.11 and T1.13 were closed
+      2026-12-10, on run 1's record and on Feature 013 Phase A.
+- [x] C5 Feature 009 Phase 2 migration, **then** anonymous sign-in on,
       never before its guard is live (F009 T0.1, Phase 2). **[both]
       live 2026-12-18.**
+      *Ticked 2026-12-10: live and verified by the organizer.* The
+      migration was verified as the owner on 2026-12-01: smoke test and
+      the read-only query, 25 of 25 rows (F009 T2.7). Anonymous
+      sign-ins were turned on the same day, after the guard was
+      verified. An anonymous session's event insert was refused, `403`
+      `42501` (F009 T0.1).
 - [ ] C6 Feature 009 Phases 3-5, verified (F009 Phases 3-6). **[both]
       target 2027-01-15, cutoff 01-20.** Missed: S1 on the decided
       fallback (Q3: owner's account on one or two owner-controlled
@@ -1098,11 +1145,17 @@ verified by the organizer**, not when it is merged. IDs match §15f.
       re-planned (F012 §9's box): its Phase 5R ships first, on its own,
       with the list in playing order. Phases 6-9 follow, about 2
       lane-days in all, recommended live by 12-18.
-- [ ] C26 Slideshow steady advance (F011): the TV holds the photograph
+      *2026-12-10:* Phase 5R went live on 12-07 (`d28a6a3`), and Merge
+      B the same day (`bfd7042`). The live app code is now `cbe18a2`.
+      This box stays open until F012 T9.4's owner check passes.
+- [x] C26 Slideshow steady advance (F011): the TV holds the photograph
       on screen instead of jumping when photographs are approved,
       removed or refreshed. **[both] Specced 2026-12-01; live 01-15
       (target), cutoff 01-20; before the staff weekend whatever Q8
       decides.** Ticked when F011 T4.3 is done.
+      *Ticked 2026-12-10: F011 T4.3 is done.* Live 2026-12-05
+      (`3b7c43c`). The owner's check passed A1-A6 on 2026-12-06. Its
+      follow-ups went live as `e499c73` the same day.
 - [ ] K4 Select-all and a larger review page (new spec, design §5b).
       Specced by 12-04. **[Pro] live 01-15; [Free] live 02-26.**
       *Specced 2026-12-05 as **Feature 013**, a day late.* Phase A
@@ -1115,11 +1168,15 @@ verified by the organizer**, not when it is merged. IDs match §15f.
       `7a2452c`). Phase B was brought forward by the organizer. It is
       built now, deployed after F012 T9.4 passes, and then checked by
       the owner (F013 T6.5).
-- [ ] K5 Bounded slideshow poll (new spec, design §2b-i). **[Pro] 01-15;
+- [x] K5 Bounded slideshow poll (new spec, design §2b-i). **[Pro] 01-15;
       [Free] 02-26.**
       *Specced 2026-12-05 as **Feature 014**.* Builds after C26. If cut,
       raise "Max rows" above the photo limit before S1 (design §15g,
       2026-12-05 box). Ticked at F014 T5.4.
+      *Ticked 2026-12-10: F014 T5.4 is done.* Live 2026-12-05
+      (`a9869f0`). During the organizer's 12-06 sitting, a signed-out
+      screen dropped a removed photo at its next refresh, within one
+      interval (F014 T5.4).
 - [ ] K6 Review queue preloads the next photograph (new spec, design §5a).
       **[Pro] 01-15; [Free] 02-26.**
       *Specced 2026-12-05 as **Feature 015**.* Ticked at F015 T5.4.
