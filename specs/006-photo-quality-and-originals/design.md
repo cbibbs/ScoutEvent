@@ -1576,6 +1576,18 @@ a guest can see, so it is put to the organizer (O1, below). Until they
 answer, it is built as described, behind one exported constant,
 `SHOW_ORIGINALS_PROGRESS`, in `queue.ts`.
 
+> **Amended 2026-12-10 by Feature 013 Phase B (its design §7d).**
+> `deletePhotos` gains an optional third argument with two hooks:
+> - `onProgress(done, total)`, after each chunk's row step;
+> - `stillMatching(ids)`, before each chunk's first step. Ids it leaves
+>   out are not touched and are returned in a new optional
+>   `skippedIds`. A failed check keeps the chunk and the rest, and ends
+>   the run.
+>
+> With neither hook, nothing below changes, including the result's
+> shape. With them, the order, the breaker and the sweep are still
+> exactly as below.
+
 **Deleting (T3.6).** `deletePhotos(supabase, photos)` keeps its
 signature and its existing result fields, so `PhotoManager.tsx` is not
 edited. For each chunk of 50:

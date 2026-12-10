@@ -1048,6 +1048,14 @@ reviews, and their presence live is confirmed. Rounds so far:
       **Waiting:** Feature 012's "On the TV now" row (Merge B) and Feature
       013's "Select all matching" are not built, so their approver rows
       cannot be written.
+      *2026-12-10 (Feature 013 planner):* "Select all matching" is
+      built. Its approver row exists in `select.spec.ts` ("not for a
+      co-approver, who keeps Select all shown"). Feature 013 T6.3 extends
+      that row for "Delete all matching" (no Delete anywhere in a
+      co-approver's Library). Feature 013 T6.1 adds a `test:db` case
+      showing the database refuses each deletion request to a
+      co-approver. Whether T5.3 can then be ticked depends only on Merge
+      B's approver row, which this note does not check.
 - [ ] T5.4 Confirm the refusals are real, not cosmetic: as a
       co-approver, attempt from the browser console an `events` update,
       an approver-link read, a `photos` **delete**, and a

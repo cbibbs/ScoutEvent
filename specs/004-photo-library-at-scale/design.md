@@ -207,6 +207,11 @@ uncluttered.
 > - **Delete all matching** (Phase B, the gap): reads the matching rows,
 >   confirms their exact count, and deletes exactly those through
 >   `deletePhotos`, with progress *(P10)*.
+>   *Amended 2026-12-10 (Feature 013 §7):* built now. It reads by `id`,
+>   and the owner types the count back *(P13)*. Each group of 50 is
+>   re-checked against the filters just before it is deleted, and a
+>   photo that stopped matching is left alone. The database refuses
+>   every deletion request to anyone but the owner. No migration.
 
 ## 3. Realtime + polling at scale (revises Feature 003 §1)
 

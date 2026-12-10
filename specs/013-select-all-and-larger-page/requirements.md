@@ -8,6 +8,12 @@ capacity checkpoint** it is the **last** of K6, K5, K4 in the cut order
 put to the organizer (Feature 008 §15g). Design §12 gives its cost and
 what is lost if it is cut.
 
+> **Phase B brought forward, 2026-12-10 (the organizer's decision).**
+> Phase B (US-65) is built now, with T4.10 in the same push, not "in
+> the gap" after the S1 review. It stays the owner's alone (P10). It
+> deploys if its cold review passes, and only after Feature 012 T9.4
+> has passed (tasks T6.5).
+
 It is grounded in Feature 008 §5b ("select all matching the current
 filter, a larger review page size"), and it is what makes day-3
 recency curation (Feature 008 §7) and bulk clean-up (§8c) practical.
@@ -180,25 +186,55 @@ work, I want "Load more" to show every photo that belongs there.
 
 As the owner at the retention date, I want to delete every photo of an
 event, or every photo matching a filter, in one action. *(P10: built
-between the sessions, by 2027-02-26.)*
+now, decided by the organizer 2026-12-10; first planned for the gap.)*
+
+"Every photo of an event" means every photo in the Library. Photos
+still waiting for review are not in the Library, so the owner decides
+them first (design §7b, B6).
+
+*Amended 2026-12-10 (planner role, design §7). The changes: the count
+is typed back (P13); a photo that stopped matching during the run is
+left alone (B3); the TV is named in the confirmation (B5); a
+co-approver and a guest are refused by the server, not only by the
+page (B1); and the selection ends after a run (B8).*
 
 - WHERE the person is the event's owner, WHILE all matching photos are
-  selected, THE SYSTEM SHALL offer Delete. THE SYSTEM SHALL NOT offer
-  it to a co-approver (Feature 009 US-34).
+  selected, THE SYSTEM SHALL offer Delete, whatever the filters. THE
+  SYSTEM SHALL NOT offer it to a co-approver (Feature 009 US-34).
+- THE SYSTEM SHALL refuse every request that would delete a photo, its
+  display copy, its original or its record, when it comes from anyone
+  but the event's owner. This includes a co-approver, a session holding
+  no place, another account, and a guest with no session, however the
+  request is made (Feature 009 US-34, last clause).
 - WHEN the owner chooses Delete for all matching photos, THE SYSTEM
-  SHALL confirm, naming exactly how many photos will be deleted and
-  saying that their original files go too and that it cannot be
-  undone.
-- WHEN the owner confirms, THE SYSTEM SHALL delete exactly the photos
-  counted in the confirmation, and no photo that came to match after
-  it.
+  SHALL first read every matching photo. It SHALL then ask the owner to
+  confirm, and the question SHALL:
+  - name exactly how many photos were read;
+  - name the filters in words;
+  - say that the photos' original files go too, and that it cannot be
+    undone;
+  - say how many of them are on the TV now, when any are.
+  *(P13)*
+- THE SYSTEM SHALL NOT delete anything unless the owner types that
+  number back. IF the owner cancels or types anything else, THE SYSTEM
+  SHALL change nothing and keep the selection. *(P13)*
+- WHEN the owner confirms, THE SYSTEM SHALL delete only photos that were
+  counted in the confirmation and still match the filters when their
+  turn comes. It SHALL NOT delete a photo that came to match after the
+  read. It SHALL leave alone a photo that stopped matching or was
+  deleted elsewhere since then, and SHALL report how many it left alone.
 - THE SYSTEM SHALL delete each photo as a single deletion does: its
   original, then its display copy, then its record, each confirmed
   gone before the next (Feature 004 US-13, `PROJECT.md` "Where the
   data lives"), and SHALL report every photo it could not delete, with
   the reason.
-- WHILE the deletion runs, THE SYSTEM SHALL show how far it has got,
-  and SHALL NOT start another action on the Library.
+- WHILE the deletion runs, THE SYSTEM SHALL show how far it has got.
+  It SHALL NOT let any other action start in the Library, and SHALL
+  ask before the page is closed or reloaded.
+- WHEN the deletion ends, however it ends, THE SYSTEM SHALL end the
+  selection of all matching photos, reload the Library and the
+  slideshow section from their first page, and refresh every count.
+- A deleted photo SHALL leave every screen as one deleted singly does.
 
 ### US-66: Checked automatically, and rehearsed once
 
@@ -214,6 +250,14 @@ passes (Feature 009 tasks.md, Phase 1 status).
   exists SHALL be seen failing against a deliberate breakage.
 - THE PROJECT SHALL check automatically that an action on all matching
   photos never touches another event's photos.
+- THE PROJECT SHALL check automatically, against the database's own
+  policies, that a co-approver, a session holding no place, another
+  account and a guest are refused each request that deleting all
+  matching photos makes, and that the owner is not. *(Added
+  2026-12-10.)*
+- WHEN Phase B is live, THE PROJECT SHALL have the owner check it once,
+  on test data, in about five minutes (tasks T6.5). *(Added
+  2026-12-10.)*
 - WHERE Phase A is live by the staff weekend, THE PROJECT SHALL have
   the owner rehearse day-3 curation once on the dry-run event, inside
   the dry run's existing check of the owner's controls (Feature 008

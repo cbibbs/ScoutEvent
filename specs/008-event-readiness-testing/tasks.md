@@ -1111,6 +1111,10 @@ verified by the organizer**, not when it is merged. IDs match §15f.
       (delete all matching, owner only) live 02-26. Its P1 and P2 go to
       the organizer by 12-11 (F013 T0.1). Ticked per phase at F013
       T5.4 and T6.5.
+      *2026-12-10:* Phase A live since 2026-12-06 (`a225dca`,
+      `7a2452c`). Phase B was brought forward by the organizer. It is
+      built now, deployed after F012 T9.4 passes, and then checked by
+      the owner (F013 T6.5).
 - [ ] K5 Bounded slideshow poll (new spec, design §2b-i). **[Pro] 01-15;
       [Free] 02-26.**
       *Specced 2026-12-05 as **Feature 014**.* Builds after C26. If cut,

@@ -9,8 +9,11 @@ that is built but unverified says so in its own text instead.
 The organizer's answers to P1 and P2 (T0.1) by **Fri 2026-12-11**, and
 before T4.6. **Phase A live by Fri 2027-01-15**, before the 01-20
 cutoff. It depends on nothing in flight and can start whenever a lane
-frees. **Phase B** (Phase 6 below) is built in the gap, **live by Fri
-2027-02-26**, and is not needed for S1.
+frees. **Phase B** (Phase 6 below) ~~is built in the gap, **live by Fri
+2027-02-26**,~~ and is not needed for S1. *Brought forward 2026-12-10
+by the organizer:* built now, with T4.10 in the same push. It deploys
+if the cold review passes, and only after Feature 012 T9.4 has passed
+(T6.5).
 
 **At the Fri 2027-01-08 capacity checkpoint** K4 is the last of K6,
 K5, K4 in the cut order put to the organizer (Feature 008 §15g). If it
@@ -24,9 +27,15 @@ order to cut within it. Record the organizer's decision here.
 - **Screens** get rows in the Playwright fixture harness
   (`npm run test:layout`, Feature 010 §7), written first and seen
   failing against today's code.
-- **No SQL changes**, so no `npm run test:db` cases.
+- **No SQL changes**, so no `npm run test:db` cases. *Phase B,
+  2026-12-10:* still no SQL change and no migration, but **one new
+  `test:db` case** in `test/db/cases.sql`. It proves the existing
+  policies refuse every deletion request to all but the owner (design
+  §7h).
 - **No live check by the organizer**, apart from the three-minute
-  rehearsal inside the dry run's D7 (P12).
+  rehearsal inside the dry run's D7 (P12). *Phase B, 2026-12-10:* plus
+  the owner's five-minute check after the deploy (T6.5), and D10's use
+  of it (P14).
 - **A row or case that cannot pass is a spec problem.** Stop and come
   back to the planner. Never loosen an assertion to fit the code.
 
@@ -455,6 +464,47 @@ change the spec before the code.
       ended since the click, e.g. compare the `allMatching` object
       through a ref. Row: hold the count, click Reject, type in the
       search, release within 100 ms. No dialog.
+      **Made implementation-ready 2026-12-10 (design §7b B11).** Built in
+      Phase B's push, before T6.4, because `deleteAllMatching` uses the
+      same guard.
+      1. **Row first, red:** in `select.spec.ts` under "US-63: all
+         matching", add "T4.10: typing in the search while the action's
+         count is read cancels it: no dialog, no write". The steps:
+         - `openManage(curation)`, then `pickAllMatching`;
+         - count dialogs;
+         - `net.holdCountReads()`;
+         - click Reject;
+         - `pressSequentially("G")` in the search;
+         - release within 100 ms;
+         - wait 600 ms.
+
+         Expect no dialog and `net.patches()` empty. **It must fail
+         against the current code** (one dialog). Record that.
+      2. **The fix:** `allMatchingRef` plus `setAllMatchingNow(v)`, which
+         writes the ref and calls `setAllMatching(v)` in the same handler.
+         Every existing `setAllMatching(` call becomes
+         `setAllMatchingNow(`:
+         - `changeFilters`;
+         - the debounced search commit;
+         - the search's `onChange`;
+         - Select / Done;
+         - `selectAllShownLibrary`;
+         - Clear;
+         - the offer's `onClick`;
+         - a card's selection box;
+         - the end of `bulkAllMatching`.
+
+         `bulkAllMatching` captures `allMatchingRef.current` at the click.
+         After `countMatching` returns, it stops if that ref or
+         `filtersRef.current` has changed.
+      **Verify:**
+      - the new row passes;
+      - T4.9's row ("a filter changed while the action's count is being
+        read") and T4.8's held-reads row stay green;
+      - in the diff, `setAllMatching(` appears only inside
+        `setAllMatchingNow`. Record it.
+      - **Breakage:** with the ref comparison deleted, the new row fails.
+        Restore it.
 
 ## Phase 5 — Phase A: verify, review, ship
 
@@ -506,34 +556,228 @@ change the spec before the code.
       curation on the dry-run event during D7 (design §9d), and notes
       any stall on the laptop while the TV cuts through. A message, not
       code. Then tick Feature 008's K4 for Phase A.
+      *Added 2026-12-10 (P14):* if Phase B is live by then, the same
+      message asks that D10 use it first, as design §9d's four steps
+      say, and report anything left after step 2.
 
 ## Phase 6 — Phase B: delete all matching (US-65; design §7; P10)
 
-In the gap: start after the S1 review (02-12) unless the organizer
-drops P10 there; **live by Fri 2027-02-26**.
+~~In the gap: start after the S1 review (02-12) unless the organizer
+drops P10 there; **live by Fri 2027-02-26**.~~
 
-- [ ] T6.1 **Tests first:** `fetchMatchingRows` against the model
-      capped at 1,000 rows and at 300 (it gets every row either way; a
-      missing count is a failure); `deletePhotos`' progress calls
-      against `fakeSupabase`; the confirmation sentence.
-      **Verify:** they fail on "not implemented".
-- [ ] T6.2 **Implement** `fetchMatchingRows` (500 a page, per-page
-      count, stop when a page holds all its count) and `deletePhotos`'
-      optional `onProgress`. Nothing else in `deletePhotos` changes.
-      **Verify:** T6.1's cases and every existing `deletePhotos` case
-      pass.
-- [ ] T6.3 **The fake's deletion routes and the rows, written red**
-      (design §9b, §9c Phase B row).
-- [ ] T6.4 **Wiring:** Delete in the all-matching actions for the owner
-      only (Feature 009 T5.3's `role`, or unconditionally while the
-      page is owner-only); read the rows, confirm their exact count,
-      delete with progress, the leave-page prompt while running, every
-      Library control disabled, then reload and report.
-      **Verify:** the Phase B row passes, including "a photo that came
-      to match after the count is not deleted".
-- [ ] T6.5 **Green, cold review, deploy**, as T5.1-T5.3, against US-65
-      and design §7. Record the live commit. Then tick Feature 008's K4
-      for Phase B.
+**The organizer's decisions, 2026-12-10:**
+- build Phase B now;
+- P10 stays owner-only;
+- T4.10 ships in the same push;
+- deploy if the cold review passes, under the standing approval to
+  push reviewed work to `main`.
+
+**Re-planned the same day (planner role) against `main` at
+`592f282`:** design §7, rewritten, with decisions B1-B11, P13 and P14,
+and its verification in §7h. **No migration.**
+
+**Order:** T6.1, T6.2, T6.3, then **T4.10** (Phase 4), then T6.4 and
+T6.5. One push carries all of it. Before writing code, read the files
+named in "Before writing code" above, and `test/db/README.md`.
+
+**Rows and cases that change by design** (signed off here, not
+loosening):
+- `library.test.ts`, "does not offer Delete before Phase B": replaced by
+  §7h's `allMatchingActions` case.
+- `select.spec.ts`, "with all matching selected the row offers Remove
+  and Reject only, with the note (P1)": the owner's exact button list
+  gains "Delete" before "Clear". Its absences (Approve, Put back on TV,
+  Restore) stay.
+- `approver-views.spec.ts`: its header comment ("Select all matching"
+  is not built) is stale. Correct the comment only.
+
+- [ ] T6.1 **Tests first: unit cases and the security case** (design
+      §7h; US-65, US-66; B1-B5, B9).
+      1. **Skeletons.** In `library.ts`, add `MATCHING_PAGE`,
+         `fetchMatchingRows`, `matchingIds`, `deleteConfirmation`,
+         `typedCount` and `describeDeleteMatching`, each body throwing
+         "not implemented". `deletePhotos` takes `opts?:
+         DeleteOptions`, typed as design §7d, and ignores it for now.
+         Add `REASON_MATCH_NOT_CHECKED`.
+      2. **Unit cases:** every `library.test.ts` and
+         `deletePhotos.test.ts` case in design §7h's unit list, by name,
+         including the replaced `allMatchingActions` case.
+      3. **The `test:db` case:** "Feature 013 T6.1: every request
+         deleting all matching makes is refused to all but the owner",
+         exactly as design §7h gives it, for a co-approver (`A`), a
+         session holding no place (`X`), another account (`N`) and a
+         visitor, with the owner (`O`) as the contrast.
+      **Verify:**
+      - `npm test`:
+        - every new library case fails on "not implemented", except
+          `allMatchingActions`, which fails on its assertion;
+        - every new `deletePhotos` case fails on its assertion, because
+          the hooks are never called, except "No options", which passes
+          as a baseline;
+        - no type or import error anywhere;
+        - every existing case passes.
+
+        Record the counts.
+      - `npm run test:db`: the new case **passes**, because it checks
+        behaviour that exists.
+      - **Breakage, by hand:** add `create policy t_break on
+        public.photos for delete to authenticated using (true)` at the
+        top of the case. The `A` assertion must fail. Then the same `to
+        anon`: the visitor's must fail. Remove both, and record both
+        failures and the passing run.
+      - If any refusal shows as `permission denied` rather than 0 rows,
+        record which, and assert that (§7h).
+- [ ] T6.2 **Implement the modules** (design §7b B2-B5, B9, §7d, §7e).
+      - In `library.ts`, the five functions. `fetchMatchingRows` follows
+        `pagedMembers`' rules (`src/lib/slideshow/membership.ts`)
+        exactly, with `narrowToLibrary` first and pages of 500.
+        `membership.ts` is not edited.
+      - `allMatchingActions` ends with `"delete"` for the owner.
+      - `deletePhotos`' two hooks, as §7d describes. Nothing else in it
+        changes.
+      **Verify:**
+      - T6.1's unit cases pass;
+      - **every existing `deletePhotos` case passes, and the diff
+        changes none of them**;
+      - `npm run lint` and `tsc` are clean;
+      - **breakage:** with the `stillMatching` filtering removed, the
+        "ids left out" case fails. Restore it. Record each.
+- [ ] T6.3 **The fake, its guard rows, and the layout rows, written
+      red** (design §7h; US-65, US-66).
+      1. **Fake routes** in `test/layout/net.ts`, as §7h lists them:
+         - `photo_originals`;
+         - the Storage remove for both buckets, and
+           `failStorageRemove`;
+         - photos DELETE by ids, with the **delete lock** and the
+           one-shot `holdPhotoDeletes`;
+         - `rpc/orphan_originals`.
+
+         Add `ManageScenario`/`Scenario.originals?`. **Guard rows** in
+         `guard.spec.ts` (the lock's 400, the remove answer, the one-shot
+         hold), each seen red first.
+      2. **Layout rows:** every row in §7h's table, in `select.spec.ts`
+         under a new describe "US-65: delete all matching (Phase B)".
+         Also:
+         - the amended P1 row and the extended co-approver row;
+         - the approver-views comment fix.
+      **Verify:**
+      - the guard rows were red, then green;
+      - every existing row stays green with the new routes;
+      - **every new and amended Phase B row fails against the T6.2
+        code** (there is no Delete in the row yet). Record how each
+        failed, as T3.1 did;
+      - **if any row needs a public-endpoint probe, stop:** that is a
+        finding for the planner.
+- [ ] T6.4 **Wiring** (design §7b B1, B3-B8, B10, B11, §7c, §7e; US-65).
+      Builds on T4.10's `setAllMatchingNow`.
+      1. **`SelectionRow`:** a `"danger"` tone, and the progress state:
+         "Deleting… N of M" in place of the count, every button
+         disabled, height unchanged.
+      2. **The Delete button:** the all-matching actions map `"delete"`
+         to a **Delete** button, `danger` tone, last. It is shown only
+         when `owner && canDelete`.
+      3. **`deleteAllMatching`:** exactly §7c's eleven steps, including
+         the B11 guard after the read, and the reload before
+         `reconcileAfterDelete`.
+      4. **The run state:** it disables every Library control listed
+         in B7. A `beforeunload` listener calling `preventDefault()` is
+         added when the run starts and removed when it ends.
+      **Verify:**
+      - every §7h row passes, T4.10's two rows included;
+      - every Phase A row in `select.spec.ts` stays green, as do
+        Feature 009's `approver-views.spec.ts` rows;
+      - **diff checks**, record each:
+        - the Delete action is gated on `owner && canDelete`;
+        - `.from("photos").delete(` appears only in `deletePhotos.ts`;
+        - nothing deletes by a filter;
+        - `beforeunload` is added only while running and is always
+          removed;
+        - `setAllMatching(` appears only inside `setAllMatchingNow`;
+      - **breakage:** with `stillMatching` not passed, the
+        "stopped matching" row fails; with the typed check skipped,
+        the "typing 59" row fails. Restore each.
+- [ ] T6.5 **Green, cold review, deploy, then the owner's check**
+      (US-65, US-66; design §7).
+      1. **Everything green**, on a quiet machine: `npm run lint`;
+         `npm run build`, with no `/fixtures` route in its output;
+         `npm test`; `npm run test:db`; `npm run test:layout` in all
+         five projects. Record the counts. Any other build issue, and
+         anything that is not green, goes back to the planner.
+      2. **Cold review** by the `reviewer` agent, against:
+         - requirements US-65 and US-66;
+         - design §7 (with §7h), §8's 2026-12-10 additions, and §11
+           P10, P13 and P14;
+         - T4.10.
+
+         Give it the spec and the diff `592f282..HEAD`, **not** the
+         implementer's account (`CLAUDE.md`). Ask it to:
+         - re-run the new rows against `592f282`;
+         - read the `test:db` case against the policies in design §7a's
+           table;
+         - check the breakages were recorded.
+
+         Record each round's findings and fixes here. Spec problems go
+         to the planner.
+      3. **Deploy, held by the planner. Push only after Feature 012
+         T9.4 has passed.**
+         - *Recorded:* push after Feature 012 T9.4 passes; the
+           organizer's decision to build now, 2026-12-10; deploy held by
+           the planner for this reason. Both changes touch
+           `PhotoManager.tsx`. A Phase B regression must not be mistaken
+           for a Merge B failure, because T9.4's rule for a failed step
+           4 is to revert Merge B's phone half. The organizer's T9.4
+           checks (T2-T8) are expected the morning of 2026-12-10.
+         - **If T9.4 fails:** do not push. Merge B's revert lands first.
+           Phase B is rebased onto it, and step 1 is run again before
+           the push.
+         - With the review's **Go** and T9.4 **passed**, push to `main`
+           (standing approval). Confirm a Production deployment reached
+           a terminal state and the live site serves it, and that
+           `/fixtures/manage` is a 404 (`PROJECT.md`, deploy order).
+           There is no migration. Record the live commit.
+      4. **The owner's live check: the organizer's step, after the
+         deploy, about 5 minutes, on test data only.** Never on a course
+         event.
+         - **Preparation** (outside the 5 minutes):
+           - a throwaway event, with about 60 junk photos uploaded from
+             a phone;
+           - all approved with "Select all shown" in Needs review, so
+             they are on the TV;
+           - "Open TV view" running;
+           - a reviewer link claimed in a private window or on a second
+             device.
+
+           More than 48 must match, or "Select all matching" is never
+           offered.
+         - **The checklist.** Record the date, the devices and each
+           result:
+           1. **A co-approver link doesn't offer Delete.** In the
+              co-approver's window, at desktop width (the Library's tools
+              are desktop-only): Library, Select, "Select all shown".
+              There is no "Select all N matching", and no Delete
+              anywhere in the Library.
+           2. **The owner sees Delete in the all-matching actions.** In
+              the owner's window: Library, Select, "On the TV: Yes",
+              "Select all shown", "Select all 60 matching". The row
+              offers Take off TV, Reject and **Delete**.
+           3. **The exact count and the filters in words.** Click
+              Delete. The question names 60 and "(On the TV)", says
+              originals go too, cannot be undone, and that 60 are on the
+              TV now, and asks to type 60. Type 59: "Nothing was
+              deleted…", and nothing changes.
+           4. **A small filtered set deleted, with progress.** Click
+              Delete again and type 60. The row shows "Deleting… 50 of
+              60", then "Deleted 60 photos.".
+           5. **The Library and the TV recover.** The Library and "On
+              the TV" counts reach 0 and the Library says "Approved and
+              rejected photos will show up here.". Within about a minute
+              the TV, in a visible window, shows "Waiting for the first
+              photo…". Any blank slide in between is expected (design
+              §7g).
+         - **A failure** goes to the planner, not to a quiet fix. Until it
+           is resolved, retention uses Feature 008 §8c's no-code path.
+      Then tick this task and Feature 008's K4 for Phase B. Not ticked
+      on the deploy alone: the owner's check is part of done.
 
 ## Records
 
@@ -545,6 +789,17 @@ drops P10 there; **live by Fri 2027-02-26**.
       012 requirements "Out of scope" and design §6 and §11;
       `PROJECT.md` ("Organizer screens on phones", "Bulk actions on
       photos nobody has looked at", "Automated checks").
+- [x] **Amendments, 2026-12-10, when Phase B was brought forward**
+      (design §13's second table), so they can be checked:
+      - in this feature: requirements header box, US-65 and US-66;
+        design header, §4c, §7 (rewritten), §8, §9, §10, §11 (P10, P13,
+        P14), §12 and §13; tasks schedule, verification notes, T4.10,
+        T5.4 and Phase 6;
+      - elsewhere: Feature 004 requirements US-13 and design §2; Feature
+        006 design §3c; Feature 008 design §5b, §8c, §12c (D10), §15f
+        and §15g, and tasks K4; Feature 009 tasks T5.3; `PROJECT.md`,
+        "Bulk actions on photos nobody has looked at" and "Automated
+        checks".
 
 ## Handed on, not done here
 

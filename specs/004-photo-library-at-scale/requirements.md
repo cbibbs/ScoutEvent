@@ -96,6 +96,12 @@ photo hundreds of times.
     photos nobody has looked at *(P1)*. Each such action is confirmed
     first, with its count.
   - Needs Review gets "Select all shown" only, never "all matching".
+- **Amended by Feature 013 (US-65), 2026-12-10.** Delete for all
+  matching photos is built now, not on 2027-02-26, by the organizer's
+  decision, and stays the owner's alone. The owner types the count back
+  before anything is deleted *(Feature 013 P13)*. Only photos counted
+  and still matching when their turn comes are deleted. Photos waiting
+  for review are not in the Library, so they are not included.
 
 ### US-14: Fast one-at-a-time triage
 

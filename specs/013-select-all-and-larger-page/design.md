@@ -33,7 +33,11 @@ place, dated 2026-12-05, in the spec it changes.
   at a time (P1).
 - **Principles 4 and 5.** Nothing recurring, nothing to operate.
 - **Deploy order** (`PROJECT.md`). **No migration.** Nothing changes
-  in the database, so there is no ordering to get wrong.
+  in the database, so there is no ordering to get wrong. *Re-checked
+  2026-12-10 for Phase B:* it needs none either. Every deletion path is
+  already the owner's alone in the database (§7f), and a deletion has
+  to go through the Storage API, which a database function cannot call
+  (§7a).
 
 ## 1. What the code does today (read 2026-12-05, `src/` at `5a7ab39`)
 
@@ -246,9 +250,18 @@ Co-approvers keep "Select all shown" and every bulk action on a page.
   write the same filtered update by hand, as it already lets them
   update photos by id. A forwarded link is `CONSTITUTION.md` row 8's
   risk, unchanged here. P2 guards honest slips.
-- Until Feature 009 Phase 5 adds the page's `role` (its T5.3), only the
+- ~~Until Feature 009 Phase 5 adds the page's `role` (its T5.3), only the
   owner can open the event page, so the control simply renders. T5.3
-  gains this omission (§13).
+  gains this omission (§13).~~ *Corrected 2026-12-10:* Feature 009
+  Phases 3-5 are live, so co-approvers open this page. The server page
+  decides the role with `roleForEvent()`: the owner is
+  `events.organizer_id = auth.uid()`, and anyone else is an approver
+  only if they hold a place. `ManageEventView` passes `owner` and
+  `canDelete` to `PhotoManager`, both `role === "owner"`. Phase A
+  gates on `owner`, and a layout row checks a co-approver gets no
+  offer.
+- **Delete is the exception to "not a security boundary".** Deleting is
+  refused to everyone but the owner by the database itself (§7f).
 
 Feature 008 §7's "the owner or a reviewer removes day 1's photographs"
 becomes the owner, or the owner's own devices under the fallback (Q3).
@@ -411,40 +424,500 @@ feature rewrites both loaders anyway, so it moves them.
   `refreshCounts`.
 - The append keeps `mergeLoaded`'s rule: only rows not already held.
 
-## 7. Delete all matching: Phase B (US-65) — P10
+## 7. Delete all matching: Phase B (US-65) — P10, P13, P14
 
-**When:** built in the gap between the sessions, **by Fri
-2027-02-26**, with the bulk download (Feature 008 W1), and used at the
-retention date (~2027-03-21). **Not** in January, and not needed for
-S1. Until it is live, and if it never is, the retention deletion uses
-Feature 008 §8c's no-code path, which D10 rehearses.
+> **Rewritten 2026-12-10 (planner role), against `main` at `592f282`.**
+> **The organizer decided on 2026-12-10:**
+> - build Phase B now, not after the S1 review;
+> - P10 stays owner-only;
+> - T4.10 ships in the same push;
+> - deploy if the cold review passes.
+>
+> The planner holds the deploy until Feature 012 T9.4 has passed
+> (tasks T6.5). The 2026-12-05 text was right about the order of
+> deletion and the owner-only rule. It changes here in seven places:
+> - it read by `(created_at, id)`; it now reads by `id`, with Feature
+>   014's walk (B2);
+> - it deleted "exactly what was read"; it now leaves alone what
+>   stopped matching (B3);
+> - one OK confirmed it; the count is now typed back (B4, P13);
+> - it did not mention the TV; the question now names it (B5);
+> - it did not say pending photos are outside it (B6);
+> - it did not say how the server refuses a co-approver (B1, §7f);
+> - it left reporting and recovery loose (B7-B9).
+>
+> Feature 008 §8c's no-code path stays the fallback for the retention
+> date.
 
-- **Owner only**, omitted for co-approvers (Feature 009 §0a).
-- **It acts on exactly what was confirmed.** Deletion is irreversible,
-  and `deletePhotos` needs each photo's paths. So it first reads every
-  matching row: `fetchMatchingRows` pages through the Library's set by
-  `(created_at, id)`, 500 rows a page, each page with its own count,
-  until a page holds all its count (the same stop rule as Feature 014
-  §2b, robust to any row cap). Then it confirms **that** number:
-  "Permanently delete 812 photos (Status: Rejected)? Their original
-  files are deleted too. This cannot be undone." Then it calls
-  `deletePhotos` on those rows. A photo that came to match after the
-  read is not deleted.
-- **`deletePhotos` gains an optional progress callback**, called after
-  each chunk of 50 with (done, total). Nothing else in it changes: its
-  order (original, display copy, row, each confirmed gone), its
-  breaker and its sweep stay exactly as Feature 006 T3.6 left them.
-- **While it runs:** the selection row shows "Deleting… 150 of 812",
-  every Library control is disabled, and leaving the page raises the
-  browser's own leave-page prompt (a `beforeunload` handler, only
-  while running). An interrupted run is safe by construction: no row
-  goes before its files.
-- **After:** failures are reported through the existing delete notice,
-  grouped by reason; the sections reload and counts refresh (§4e).
+**When:** built 2026-12-10, deployed after Feature 012 T9.4 passes. It
+is used at the retention date (~2027-03-21), and whenever the owner
+wants to clear a filtered set, such as every rejected photo. It is not
+needed for S1. If it is not live, or fails, the retention deletion uses
+Feature 008 §8c's no-code path.
 
-**P10 is a planner's call, and the organizer can drop it at the S1
-review (02-12)**, when W1 is specced. Dropping it changes nothing for
-S1.
+### 7a. What the code does today (read 2026-12-10, `main` at `592f282`)
+
+- **Who is the owner.** The server page decides it with
+  `roleForEvent()` (`src/lib/approver/access.ts`):
+  - the owner is `events.organizer_id === user.id`;
+  - an approver is anyone else holding a place in `event_approvers`;
+  - anyone else gets `notFound()`.
+
+  `ManageEventView` passes `canDelete` and `owner` to `PhotoManager`,
+  both `role === "owner"`. Every Delete control is in the Library and
+  sits behind `canDelete`. "Select all matching" is behind `owner`
+  (`offerAllMatching`, `allMatchingActions(f, owner)`, which returns
+  `[]` for anyone else).
+- **What the database refuses.** These are the policies Phase B relies
+  on. It adds none.
+
+  | Request a deletion makes | Policy | Who may |
+  |---|---|---|
+  | `photos` DELETE | "organizers delete photos on their events" (`20260913000000`) | owner, by identity, `to authenticated` |
+  | `storage.objects` DELETE, bucket `photos` | `20260921000000` | owner, by identity |
+  | `storage.objects` SELECT, bucket `photos` (`remove()` needs it) | `20261005000000` | owner, by identity |
+  | `storage.objects` DELETE and SELECT, bucket `originals` | `20261201000000` | owner, by identity |
+  | `photo_originals` SELECT | `20261201000000` | owner, by identity; nothing for `anon` |
+  | `owner_objects_present()`, `orphan_originals()` | `20261202000000` | execute for `authenticated` only; raise 42501 unless the caller owns the event |
+
+  None of them uses `can_moderate_event()`. An anonymous co-approver
+  session carries the `authenticated` role but never the organizer's
+  uid, so it matches none (`PROJECT.md`, Access control rule 2).
+  `test/db/cases.sql` already proves most of this for a co-approver.
+  §7h adds a case for the requests Phase B makes, for every kind of
+  caller.
+- **How deletion removes files: `deletePhotos`**
+  (`src/components/manage/deletePhotos.ts`, Feature 006 T3.6). Chunks
+  of 50. For each chunk, in order:
+  1. read the reservations (`photo_originals`);
+  2. remove the originals, confirming any `remove()` did not report
+     with `objectsPresent()`;
+  3. remove the display copies, probing any `remove()` did not report
+     at the public endpoint;
+  4. delete the rows, only for photos whose files are confirmed gone.
+
+  Then, once, however the run ended, the orphan sweep for each event.
+
+  It stops early when:
+  - the reservation read fails;
+  - Storage returns an error;
+  - an original or a display copy is refused;
+  - five probes in a row are inconclusive.
+
+  Every photo ends up in `deletedIds` or in `failures` with a reason.
+  A database function cannot do this instead: deleting a
+  `storage.objects` row does not delete the stored bytes, so files must
+  go through the Storage API, from the owner's session.
+- **How the Library reloads: `reloadFirstPages()`.** It reads the
+  Library's first page (through `narrowToLibrary`, under
+  `filtersRef.current`) and the slideshow section's first page, in
+  parallel. It replaces both sections' items and counts, resets
+  `libraryExhaustedGen`, and bumps both epochs, so the reloaded cards
+  ignore clicks for 400 ms (P7). The top-up (Feature 011 T4.6, Feature
+  012) refills an emptied section by itself, and `mergeLoaded` keeps
+  that harmless next to a reload.
+- **`reconcileAfterDelete(ids)`** drops the ids from all three
+  sections and every selection, from the phone's "On the TV" tiles
+  (`reconcileDeleted`) and the now row (`goneNow`), and schedules a
+  count refresh. The page's realtime subscription is filtered, so it
+  probably receives no deletions (`PROJECT.md`, Realtime). The page
+  learns of its own deletions from `deletedIds`, not from an echo.
+- **How the screens learn of a deletion.** A slideshow's refresh
+  (Feature 014) reads its member ids every 30 s while visible, gives up
+  on a refresh after 25 s, and applies a removed id through Feature
+  011's rotation. A photo deleted while on the TV leaves at that
+  refresh. Until then, a screen that reaches it shows a blank slide:
+  `Slideshow.tsx` has no image-error handling. This is true of a single
+  deletion today, and Phase B does not change it. Members' phones drop
+  a deleted tile at their next refresh or when tapped
+  (`decidePhoto` reads back "gone").
+- **All matching today.** `allMatching` state, `allMatchingActive`
+  (derived from the filters), `matchingBusy`, `bulkAllMatching()`
+  (count with `countMatching`; stop if `filtersRef.current !== f`;
+  `confirm`; `decideMatching`; notice; clear; reload). `SelectionRow`
+  draws the row, at a fixed 52 px. The T4.10 residual is still open:
+  `filtersRef` changes only at the search's 350 ms commit.
+
+### 7b. Decisions (planner, 2026-12-10)
+
+Each takes the safer option for an irreversible action. None needs the
+organizer, because none takes anything away from what they asked for.
+
+- **B1. Owner-only is enforced by the database, and the page only
+  hides.** The page offers Delete in the all-matching row only when
+  `owner && canDelete` (both `role === "owner"`). The server already
+  refuses everyone else at every step (§7a). There is no new policy,
+  and no migration. §7h proves the refusals, request by request, for
+  a co-approver, a session holding no place, another account and a
+  guest, with the owner as the contrast. The live check of the same
+  thing as a real co-approver stays Feature 009 T5.4 and T6.1,
+  unchanged.
+- **B2. Read the rows by `id`, with Feature 014's walk.**
+  `fetchMatchingRows` pages through `narrowToLibrary` (event first)
+  with `.select("*", { count: "exact" })`, `.order("id")`,
+  `.limit(500)` and `.gt("id", last)` after the first page. Its rules
+  are `pagedMembers`' (`src/lib/slideshow/membership.ts`), copied, not
+  shared, so Feature 014's live module is not edited in this push:
+  - a page holding at least its own count ends the walk (the count
+    includes `id >`, so it counts what is left);
+  - an empty page ends it only when its count is 0, and fails it
+    otherwise;
+  - a missing or non-finite count fails it;
+  - an id that does not advance fails it;
+  - more than `ceil(count / first page's length) + 1` pages fails it.
+
+  *Why `id` and not `(created_at, id)`:* it is a single unique key, it
+  needs no `or()` cursor, and its stop rule is already proven live. The
+  order of deletion does not matter.
+- **B3. Each group is re-checked just before it is deleted.**
+  `deletePhotos` gains an optional `stillMatching(ids)` hook, called
+  with each chunk's ids before that chunk's first step. The caller
+  answers with `matchingIds()`: the same filters, event first,
+  `.in("id", ids)`.
+  - Ids it leaves out are not touched, and are reported as left alone.
+  - A failed check keeps that chunk and the rest, and ends the run, as
+    a failed reservation read does.
+
+  *Why:* the person confirmed, say, "every rejected photo". If a
+  co-approver restores one during a two-minute run, deleting it would
+  destroy a photo someone has just decided to keep.
+
+  *The window that remains:* the second or so between the check and
+  that chunk's files going. A precondition on the row step would not
+  close it, because the files are already gone by then, and it would
+  leave a broken image. Accepted.
+
+  *Cost:* one small read per 50 photos.
+- **B4. The count is typed back (P13).** The question is a
+  `window.prompt`: §4e's sentence, then "Type 812 to delete them." The
+  answer counts only if it is that number. Spaces and commas are
+  ignored, so "1,800" counts for 1800.
+  - Cancel changes nothing and says nothing.
+  - Anything else changes nothing and says "Nothing was deleted: the
+    number typed didn't match."
+  - Both keep the all-matching selection.
+
+  *Why:* one slip of the filters ("Any day" for Friday) and one OK
+  would destroy a whole event, originals included, beyond recovery.
+  Typing the number forces it to be read. Page-level Delete (at most
+  48 photos) keeps its plain `confirm`.
+- **B5. The question names the TV.** When some of the rows are approved
+  and on the TV, it adds: "12 of them are on the TV now. Take them off
+  the TV first if the room is watching." This is because of §7a's blank
+  slide. At the retention date no TV is running and the sentence does
+  not appear.
+- **B6. Photos waiting for review are not included.** The Library
+  excludes pending photos, and "all matching" is the Library's set.
+  Widening it would bring "all matching", with a destructive action,
+  into Needs review, which this feature keeps free of it. So "every
+  photo of an event" means every photo in the Library.
+  - At the retention date, Needs review should already be empty
+    (Feature 008 T6b.2 empties event 1's queue by 02-12).
+  - If it is not, the owner decides what is left, 48 at a time with
+    "Select all shown", or uses the no-code path, which deletes
+    everything.
+- **B7. What is locked while it runs.** Every control in the Library is
+  disabled:
+  - the search box and the four selects;
+  - Select / Done;
+  - the selection row's buttons;
+  - "N new · Show" and Load more;
+  - every card button and selection box.
+
+  Every Delete control on the page is in the Library, so this also
+  stops a second deletion. Needs review and the slideshow section stay
+  live: a decision on a photo the run has just deleted reads back
+  "gone", as today.
+
+  A `beforeunload` handler is added for the run only, and calls
+  `preventDefault()`. *Accepted:* an in-app link (Review one at a time,
+  the header) does not raise it. The run carries on in the tab and
+  finishes, and its report is lost. That is safe, because no row goes
+  before its files. A second run started after coming back is safe
+  too: an already-gone file probes "absent", and an already-gone row
+  counts as deleted.
+- **B8. Afterwards, the selection always ends.** This holds whether the
+  run succeeded, partly failed, or threw. A destructive selection does
+  not stay armed. Failed photos still match, so a retry is "Select all
+  shown", then "Select all N matching", then Delete, once the cause is
+  fixed. The notice says so.
+- **B9. Progress.** `deletePhotos` gains an optional
+  `onProgress(done, total)`. `done` is the photos handled so far,
+  deleted, failed or left alone, so it equals the chunk's end. It is
+  called once for each chunk that reaches the end of its row step,
+  including a chunk the re-check emptied. It is not called for a chunk
+  that ended the run before its row step (a failed re-check or
+  reservation read, or a Storage error). The row shows "Deleting… 0 of
+  812" from the start, then each call's figures.
+- **B10. Rows are deleted by id, with no event filter.** `deletePhotos`
+  deletes `.in("id", ids)`, as it always has. The ids were read under
+  `event_id = eventId`, and are uuids. `PROJECT.md`'s "name the event
+  first" governs a **filtered** write, and this is not one. The read
+  and the re-check both name the event first.
+- **B11. The T4.10 guard covers both all-matching actions.** One
+  function, `setAllMatchingNow(v)`, is the only way all matching starts
+  or ends. It writes a ref and the state in the same handler.
+  `bulkAllMatching` and the new `deleteAllMatching` capture the ref at
+  the click. After their first await, the count or the read, they stop
+  quietly, with no dialog and no write, if either of these has changed:
+  - `allMatchingRef.current`, which closes the search's 350 ms gap;
+  - `filtersRef.current`, T4.9's check, which stays.
+
+### 7c. The flow (`deleteAllMatching` in `PhotoManager.tsx`)
+
+1. Return at once unless all matching is active, nothing else is running
+   (`matchingBusy`, the run state) and `owner && canDelete`.
+2. Capture `f = filters` and `sel = allMatchingRef.current`. Clear both
+   notices. Set `matchingBusy`.
+3. `read = await fetchMatchingRows(supabase, eventId, f)`.
+4. If `filtersRef.current !== f` or `allMatchingRef.current !== sel`,
+   stop: no prompt, nothing deleted (B11).
+5. `!read.ok`: decision notice "Couldn't read those photos. Check your
+   connection and try again. Nothing was deleted." Keep the selection.
+6. No rows: "None of the matching photos is left to delete."
+7. `typed = prompt(deleteConfirmation(n, describeFilters(f, dayLabel),
+   onTv))`, where `n = rows.length` and `onTv` counts rows that are
+   approved and `in_slideshow`. If `typed === null`, stop. If
+   `!typedCount(typed, n)`, stop with the B4 notice.
+8. Run state `{ done: 0, total: n }`, which locks the Library (B7),
+   arms the leave-page prompt, and shows the progress in the row.
+9. `deletePhotos(supabase, rows, { onProgress, stillMatching: (ids) =>
+   matchingIds(supabase, eventId, f, ids) })`, inside a `try`. A throw
+   gives the delete notice "Delete stopped unexpectedly. Refresh the
+   page to see what was removed.", with its message, as `runDelete`
+   does.
+10. `await reloadFirstPages()`, then
+    `reconcileAfterDelete(result.deletedIds)` for the tiles, the now
+    row and selections. Reload first, so the grid does not flash
+    empty. Then `void refreshCounts()`.
+11. Report (§7e). End all matching and clear the page selection through
+    `setAllMatchingNow(null)` (B8). Clear the run state and
+    `matchingBusy`, in a `finally`.
+
+### 7d. `deletePhotos`' options
+
+```ts
+export type DeleteOptions = {
+  /** After each chunk that reached its row step: photos handled so far, and the total (§7b B9). */
+  onProgress?: (done: number, total: number) => void;
+  /**
+   * Before each chunk's first step: which of these ids may still be deleted, or null
+   * when that could not be checked (§7b B3). Ids left out are not touched and are
+   * returned in `skippedIds`. null keeps this chunk and the rest, with
+   * REASON_MATCH_NOT_CHECKED, and ends the run; the sweep still runs. An empty set
+   * makes no request for that chunk.
+   */
+  stillMatching?: (ids: string[]) => Promise<Set<string> | null>;
+};
+export async function deletePhotos(supabase, photos, opts?: DeleteOptions): Promise<DeleteResult>;
+// DeleteResult gains `skippedIds?: Set<string>`, present only when `stillMatching` was given.
+export const REASON_MATCH_NOT_CHECKED =
+  "Could not check that this photo still matches your filters, so it was kept. " +
+  "Nothing was lost or changed. Try again.";
+```
+
+Nothing else changes: the four steps, the breaker, the stop rules, the
+sweep, every reason's wording, and the result for a call with no
+options. Every photo ends up in exactly one of `deletedIds`, `failures`
+and `skippedIds`.
+
+### 7e. What the owner is told
+
+- **Nothing failed:** the decision notice says
+  `describeDeleteMatching(...)`:
+  - "Deleted 812 photos."
+  - "Deleted 811 photos. 1 had changed or gone since you confirmed, and
+    was left alone." (and "were" for more than one)
+- **Anything failed:** the delete notice (red, persistent, in the
+  Library), and no decision notice:
+  - summary: "Deleted 790 of 812 photos. 22 could not be deleted; the
+    reasons are below. Once the cause is fixed, select them again and
+    delete.", followed by the left-alone sentence if any were;
+  - reasons: `summarizeFailures`, grouped, most common first, as
+    today.
+
+### 7f. Security: who can delete, in the page and on the server
+
+- **The page.** Delete appears in the all-matching row only for the
+  owner (`allMatchingActions(f, true)` ends with `"delete"`, and the
+  page also requires `canDelete`). A co-approver never sees "Select all
+  matching" (P2), so never reaches it. Every per-card and page-level
+  Delete is already omitted for them (Feature 009 T5.3). A guest cannot
+  open the page at all.
+- **The server.** Suppose a co-approver crafts each request from the
+  console:
+  - the read succeeds, because they may already read every photo of
+    their event (Feature 009);
+  - the reservations read returns nothing, so no original is touched;
+  - `remove()` on either bucket deletes nothing;
+  - the probe then finds the file present and keeps the row;
+  - a direct `DELETE` on `photos`, by ids or by event, matches nothing;
+  - the two functions raise 42501.
+
+  A guest (`anon`) gets nothing from any `to authenticated` policy, has
+  no privilege on `photo_originals`, and cannot execute either function.
+  A session holding no place, or another account, is in the
+  co-approver's position without even the read.
+- **What proves it:** §7h's `test:db` case, written first and seen
+  passing on the current policies. Then a temporary permissive DELETE
+  policy is seen to break it, and is removed (US-66: "a check of
+  behaviour that already exists SHALL be seen failing against a
+  deliberate breakage").
+
+### 7g. Recovery: the Library, the slideshow section and the TV
+
+- **The owner's page:** step 10 reloads both sections and refreshes
+  counts. The reloaded cards ignore clicks for 400 ms. An emptied
+  Library says "Approved and rejected photos will show up here."
+- **The TV and other screens:** at their next refresh, which runs every
+  30 s while the screen is visible, so within about a minute even if
+  one refresh hangs and is abandoned at 25 s (§7a). A blank slide for a
+  deleted photo is possible until then. B5 warns about it.
+- **Members' phones:** at their own refresh, as for any deletion.
+- **Storage:** freed as each chunk's files go. The orphan sweep runs
+  once at the end, per event. At the retention date the upload windows
+  are long closed, so no original can land after the sweep: a direct
+  upload is re-checked when it completes (`PROJECT.md`, "An object can
+  land after its check").
+
+### 7h. Verification (supersedes §9's Phase B lines)
+
+**Unit tests (`npm test`), written first and seen failing** (tasks T6.1
+says how each fails):
+
+- `library.test.ts`:
+  - **`allMatchingActions`:** the owner gets `"delete"`, last, under
+    every filter combination, and a co-approver never does. This
+    replaces the case "does not offer Delete before Phase B".
+  - **`fetchMatchingRows`, against `modelSupabase`** with two events,
+    pending rows, and 1,200 Library rows for this event:
+    - every row comes back, each once, under a row cap of 1,000 and of
+      300;
+    - none is pending, and none is from the other event;
+    - with "Rejected" and a day set, exactly the rows `matchesLibrary`
+      accepts;
+    - zero matching gives `{ ok: true, rows: [] }`.
+  - **`fetchMatchingRows`, against `fakeSupabase`:**
+    - call shape: `eq("event_id")` first, `select("*", { count:
+      "exact" })`, `order("id")`, `limit(500)`, and `gt("id", last)`
+      from page 2;
+    - a page with a null count, a read error, an empty page whose count
+      is above 0, and an id that does not advance each give `{ ok:
+      false }`.
+  - **`matchingIds`:** the subset that still matches, with the event
+    first. A read error gives null.
+  - **`deleteConfirmation`:** the exact text:
+    - with `onTv` 0, 1 and 12;
+    - with "is"/"are" and "it"/"them";
+    - ending in "Type N to delete them.".
+  - **`typedCount`:** these count for 60: "60", " 60 ". "1,800" counts
+    for 1800. These do not: "59", "6O", "", null, "60 photos".
+  - **`describeDeleteMatching`:** all deleted; 1 and 2 left alone;
+    some failed; failed and left alone; 1 photo.
+- `deletePhotos.test.ts`, against `fakeSupabase`:
+  - **`onProgress`, 120 photos:** called with (50, 120), (100, 120),
+    (120, 120), in order. Each call comes after that chunk's row
+    delete in the call log.
+  - **`onProgress`, early stops:** a Storage error in chunk 1 gives no
+    call. A refusal in chunk 1 gives exactly one call, (50, 120).
+  - **`stillMatching`, the order:** called with each chunk's ids, before
+    that chunk's reservation read.
+  - **`stillMatching`, ids left out:** they appear in no Storage call,
+    in no row delete, and not in `failures`; they are in `skippedIds`.
+  - **`stillMatching`, an empty set:** no request for that chunk, and
+    the next chunk still runs.
+  - **`stillMatching`, null:** the chunk and the rest fail with
+    `REASON_MATCH_NOT_CHECKED`, with no Storage or row call for them,
+    and the sweep still runs.
+  - **Accounting:** every photo is in exactly one of `deletedIds`,
+    `failures` and `skippedIds`.
+  - **No options:** the result has no `skippedIds` key, and **every
+    existing case passes unchanged.**
+
+**`test:db` (`test/db/cases.sql`; a new case, no migration):**
+
+- One case, "Feature 013 T6.1: every request deleting all matching
+  makes is refused to all but the owner".
+- Fixtures as they are: `E1` owned by `O`, `t.seed_members()` giving
+  `A` a place, `X` an anonymous session with none, `N` an account with
+  none, `t.visitor()`. One reserved original is seeded in `E1`'s
+  folder: `t.seed_object('originals', t.reserve('p_rejected'), 10)`.
+- For each of `A`, `X`, `N` and the visitor:
+  - `delete from public.photos where id in (p_shown, p_hidden,
+    p_rejected) returning 1` deletes 0 rows;
+  - `delete from public.photos where event_id = E1 returning 1` deletes
+    0 rows;
+  - `delete from storage.objects where bucket_id = 'photos' and name =
+    E1/p1.jpg returning 1` deletes 0 rows;
+  - `delete from storage.objects where bucket_id = 'originals'
+    returning 1` (the seeded original): 0 rows;
+  - `select count(*) from public.photo_originals` is 0 for `A`, `X` and
+    `N`, and `permission denied` for the visitor;
+  - `select public.orphan_originals(E1)` and
+    `public.owner_objects_present('photos', array[E1/p1.jpg])` raise
+    (42501 for `A`, `X`, `N`; `permission denied` for the visitor).
+- After `t.reset()`, every row, object and reservation is still there.
+- Then, as `O`, in the order `deletePhotos` uses:
+  - `photo_originals` reads 1 row;
+  - the original deletes 1 row;
+  - `E1/p1.jpg` deletes 1 row;
+  - the three photos rows by id delete 3 rows;
+  - `orphan_originals(E1)` answers without raising.
+
+  So the case cannot pass on fixtures that hold nothing.
+- If a refusal in this harness is `permission denied` rather than 0
+  rows, that is also a refusal. Record which, and assert that.
+- **Breakage, by hand, not committed:** add `create policy t_break on
+  public.photos for delete to authenticated using (true)` at the top of
+  the case. The `A` row assertion must fail. Then the same `to anon`:
+  the visitor's must fail. Remove both. Record both failures.
+
+**The fake (`test/layout/net.ts`):**
+
+- `GET /rest/v1/photo_originals` answers from an optional
+  `scenario.originals` (default `[]`).
+- `DELETE /storage/v1/object/{photos|originals}`, body `{ prefixes }`:
+  - answers `[{ name }]` for each name still present, and marks it
+    removed;
+  - a photos object is present until removed, and an original while it
+    is in `scenario.originals` and not removed;
+  - recorded in `net.requests`, with the body;
+  - `net.failStorageRemove(on)` answers 500.
+- `DELETE /rest/v1/photos?id=in.(...)`, with `select=id` and
+  `return=representation`:
+  - removes those rows from `scenario.db`, and answers their ids;
+  - **with no `id` filter it is a 400**, the event lock's delete half;
+  - `net.holdPhotoDeletes()` holds the **next** such request only,
+    until released, and can be armed again.
+- `POST /rest/v1/rpc/orphan_originals` answers `[]`.
+- **A guard row in `guard.spec.ts`** for each route, seen red first:
+  the lock's 400, the remove answer, and the one-shot hold.
+- No public-endpoint probe is needed, because `remove()` reports every
+  present name. A row that triggers a probe is a finding, not a route
+  to add.
+
+**Layout rows (`test/layout/select.spec.ts`, desktop, `curation`;
+"Rejected" gives 60 rows, 48 shown), written red:**
+
+| Row | Requirement |
+|---|---|
+| **Amended row** "…offers Remove and Reject only, with the note (P1)": the owner's buttons are now exactly `["Select all shown", "Take off TV", "Reject", "Delete", "Clear"]`; Approve, Put back on TV and Restore still absent | US-63, US-65 |
+| Under "Rejected", all matching offers Delete only (with Select all shown and Clear) | US-65 |
+| A co-approver (`role=approver`): no offer after Select all shown, and no button named Delete anywhere in the Library section (extends the existing co-approver row) | US-65, B1 |
+| The prompt names 60, "(Rejected)", "Their original files are deleted too", "This cannot be undone" and "Type 60 to delete them."; dismissing it sends no reservations read, no Storage call, no photos DELETE; the selection stays | US-65 (P13) |
+| Typing "59": nothing deleted, "Nothing was deleted: the number typed didn't match.", the selection stays | US-65 (P13) |
+| Under the default filters (280 matching, 147 on the TV): the prompt contains "147 of them are on the TV now."; under "Rejected" it has no such sentence | US-65 (B5) |
+| Accepting with "60": the matching read starts with `event_id=eq.`; two chunks; with the second chunk's DELETE held, the row shows "Deleting… 50 of 60", the search, the four selects, Select/Done and every card button in the Library are disabled, and a cancelable `beforeunload` dispatched on `window` is `defaultPrevented`; released, the result is "Deleted 60 photos.", the 60 rows are gone from the fake, the 30 pending and every other row are not, and `beforeunload` is no longer prevented | US-65 (B7, B9) |
+| A rejected row added to the fake after the read (with the first DELETE held) is in no Storage body, no DELETE and no re-check answer, and is still in the fake afterwards | US-65 |
+| One of the second chunk's rows set to approved while the first DELETE is held: its path is in no Storage body, its id in no DELETE; the result is "Deleted 59 photos. 1 had changed or gone since you confirmed, and was left alone." | US-65 (B3) |
+| One photo with a reservation: its `originals` remove comes before the `photos` remove of its chunk, and both before the photos DELETE | US-65 |
+| `failStorageRemove()`: no photos DELETE; the red notice says "Deleted 0 of 60 photos.…" with one grouped reason naming the Storage error, and the not-attempted reason for the rest | US-65 (B8) |
+| The matching read answered 500 (`failListReads`): "Couldn't read those photos.…", no prompt, nothing deleted, the selection stays | US-65 |
+| Afterwards: one first-page read each for the Library and the slideshow section, counts refreshed, the all-matching selection ended, and a click on a reloaded card at ~100 ms ignored | US-65, P7 |
+| A filter changed while the matching read is held (`holdListReads(/limit=500/)`): no prompt, no deletion request | US-65 (B11) |
+| **T4.10, Delete:** hold the matching read, click Delete, type one letter in the search, release within 100 ms: no prompt, no deletion request | US-65 (B11) |
+
+The phone rows stay as they are: nothing is added below `lg`.
 
 ## 8. Interfaces
 
@@ -488,9 +961,29 @@ export function describeMatching(a: MatchingAction, confirmed: number, changed: 
 
 /** The earliest and latest Library photo, as local days (§2b). */
 export function fetchLibraryDays(supabase: Db, eventId: string): Promise<{ ok: true; days: string[] } | { ok: false }>;
-/** Phase B: every matching row, paged with a per-page count (§7). */
+/** Phase B: every matching row, paged by id with a per-page count (§7b B2). */
 export function fetchMatchingRows(supabase: Db, eventId: string, f: LibraryFilters): Promise<{ ok: true; rows: Photo[] } | { ok: false }>;
 ```
+
+> **Added 2026-12-10 (Phase B, §7):** in `library.ts`:
+> ```ts
+> export const MATCHING_PAGE = 500;
+> /** Which of these ids still match, event first; null when the read fails (§7b B3). */
+> export function matchingIds(supabase: Db, eventId: string, f: LibraryFilters, ids: string[]): Promise<Set<string> | null>;
+> /**
+>  * The prompt (B4, B5): confirmMatching("delete", count, filters); then, when onTv > 0,
+>  * a space and "N of them are on the TV now. Take them off the TV first if the room is
+>  * watching." ("1 of them is …", "Take it off …" for one); then "\n\nType N to delete them."
+>  */
+> export function deleteConfirmation(count: number, filters: string, onTv: number): string;
+> /** Whether the typed answer is the count; spaces and commas ignored (B4). */
+> export function typedCount(typed: string | null, count: number): boolean;
+> /** The result sentence (§7e). */
+> export function describeDeleteMatching(a: { confirmed: number; deleted: number; skipped: number; failed: number }): string;
+> ```
+> `allMatchingActions(f, owner)` ends with `"delete"` for the owner under
+> every filter. `describeMatching` keeps its `"delete"` branch unused;
+> deletion reports through `describeDeleteMatching`.
 
 `narrowToLibrary`'s type parameter stands for supabase-js's filter
 builder; the implementer types it from the installed library.
@@ -524,8 +1017,18 @@ export function offerAllMatching(a: { owner: boolean; selected: number; shown: n
 ```
 
 **`src/components/manage/deletePhotos.ts`** (Phase B):
-`deletePhotos(supabase, photos, opts?: { onProgress?: (done: number,
-total: number) => void })`.
+`deletePhotos(supabase, photos, opts?: DeleteOptions)`, with
+`onProgress` and `stillMatching`; see §7d (amended 2026-12-10, which
+added `stillMatching`, `skippedIds` and `REASON_MATCH_NOT_CHECKED`).
+
+**`SelectionRow.tsx`** (Phase B): a `"danger"` tone for an all-matching
+action button, and a way to show "Deleting… N of M" in place of the
+count, with every button disabled, at the same 52 px.
+
+**`PhotoManager.tsx`** (Phase B, T4.10): `allMatchingRef` and
+`setAllMatchingNow`, the only writer of all matching (§7b B11);
+`deleteAllMatching` (§7c); the run state, which locks the Library and
+arms `beforeunload` (B7).
 
 **`src/components/manage/constants.ts`:** `NEEDS_REVIEW_PAGE_SIZE =
 48`, `LIBRARY_PAGE_SIZE = 48`.
@@ -573,9 +1076,11 @@ new control sits in a plain wrapper hidden below `lg` (`PROJECT.md`,
 - `keyset.test.ts`: `beforeCursorFilter`.
 - `decisionRule.test.ts`: `settled` at 399 and 400 ms; null.
 - `selection.test.ts`: `selectShown`; `offerAllMatching`.
-- Phase B: `fetchMatchingRows` with the model capped at 1,000 rows and
+- Phase B: *superseded 2026-12-10 by §7h*, which keeps these cases and
+  adds the re-check, the typed count, the sentences and a `test:db`
+  case. ~~`fetchMatchingRows` with the model capped at 1,000 rows and
   at 300 (it gets every row either way; a missing count is a failure);
-  `deletePhotos`' progress calls, against `fakeSupabase`.
+  `deletePhotos`' progress calls, against `fakeSupabase`.~~
 
 `src/test/modelSupabase.ts` gains top-level `gte`, `lt` and `gt`,
 `ilike` with Postgres's escapes, `update(…, { count })`, and an
@@ -596,10 +1101,12 @@ PostgREST does.
   on more than the provider would return, and that is a finding.
 - `holdImages` and `failImages` take an optional path pattern, so a
   row can hold or fail some cards' images.
-- Phase B: `GET /rest/v1/photo_originals` (empty), the Storage
+- Phase B: *superseded 2026-12-10 by §7h* (the same routes, plus a
+  delete lock, a one-shot hold and a Storage failure switch).
+  ~~`GET /rest/v1/photo_originals` (empty), the Storage
   `remove` call, `DELETE /rest/v1/photos` by ids, and
   `rpc/orphan_originals` (empty), enough for one small end-to-end
-  deletion.
+  deletion.~~
 
 ### 9c. Layout rows (`npm run test:layout`), written red
 
@@ -628,7 +1135,7 @@ projects unless stated.
 | A search containing `%` and `_` sends them escaped | US-63 (P11) |
 | Slideshow section and Library (both sorts): cards removed in the database without realtime, then "Load more" shows every remaining card, none skipped | US-64 (P8) |
 | Phones: no "Select all", no day control, no selection row; Feature 010's rows unchanged | US-60 |
-| **Phase B:** Delete offered for all matching to the owner only; the confirmation names the exact count and "cannot be undone"; cancel sends nothing; accepting deletes the 60 counted rows in two chunks with "Deleting… 50 of 60" shown, and a row that came to match after the count is not deleted | US-65 |
+| **Phase B:** *superseded 2026-12-10 by §7h's table.* ~~Delete offered for all matching to the owner only; the confirmation names the exact count and "cannot be undone"; cancel sends nothing; accepting deletes the 60 counted rows in two chunks with "Deleting… 50 of 60" shown, and a row that came to match after the count is not deleted~~ | US-65 |
 
 **Red first:** each row is run against today's code and its failure
 recorded before the code is written. The two hazard rows (P6) fail
@@ -645,6 +1152,20 @@ back with "Select all shown" and "Add to slideshow". Note any stall on
 the laptop (§4f). This is S1's day-3 procedure, run once before S1
 relies on it; nothing is asked of the organizer outside the dry run.
 
+*Added 2026-12-10 (P14).* Phase B is now expected to be live by the
+staff weekend, so **D10 uses it first**. On the dry-run event, after
+anything wanted has been retrieved:
+1. reject whatever is still waiting, with "Select all shown" in Needs
+   review, so that every photo is in the Library (B6);
+2. in the Library, on "Any day": "Select all shown", then "Select all N
+   matching", then Delete, then type the count;
+3. in the dashboard, check that event's folder is empty in both buckets;
+4. the no-code path clears anything left, then deletes the event.
+
+Anything left after step 2 is a finding for the planner. This adds to
+the owner check in T6.5, which is a small set on test data: D10 is the
+first use at the volume of a real weekend.
+
 ### 9e. What is not checked before S1
 
 The real day-3 volume on the live project, and a co-approver's view
@@ -657,7 +1178,9 @@ of the controls until Feature 009 T5.3 adds its scenario.
   and a read-only Library (Feature 004 US-16).
 - **Co-approvers** (after Feature 009 T5.3): "Select all shown" and
   every page-level bulk action, as today; no "Select all matching"
-  (P2); no Delete of any kind (Feature 009 §0a).
+  (P2); no Delete of any kind (Feature 009 §0a). *Phase B, 2026-12-10:*
+  the database refuses them each deletion request whatever the page
+  shows (§7f).
 
 ## 11. Provisional defaults
 
@@ -675,9 +1198,11 @@ of the controls until Feature 009 T5.3 adds its scenario.
 | P7 | All-matching actions are confirmed with the count and filters; results counted by the server; both sections reload; reloaded cards ignore clicks for 400 ms | No confirmation, as today's page-level bulk actions | Hundreds of photos and the TV at once | Planner's call |
 | P8 | Slideshow and Library "Load more" by keyset (Feature 009 T1.13) | Keep offsets until after the course | These loaders are rewritten here anyway; the shared filter makes it about half a day | Planner's call |
 | P9 | One filtered write for Remove and Reject, its expected status in its filter, the event first | Fetch every id and write by id | One request, no row cap, acts on what matches now, which is the safe direction | Planner's call |
-| P10 | Delete all matching, owner only, built in the gap by 02-26 | Not built; the no-code path (Feature 008 §8c) | Retention deletion is one person's job; the no-code path stays the fallback | Planner's call; the organizer may drop it at the S1 review (02-12) |
+| P10 | Delete all matching, owner only, ~~built in the gap by 02-26~~ built now | Not built; the no-code path (Feature 008 §8c) | Retention deletion is one person's job; the no-code path stays the fallback | **Decided 2026-12-10 by the organizer:** build now, owner-only, T4.10 in the same push, deploy if the cold review passes (held until Feature 012 T9.4 passes, T6.5) |
 | P11 | The name search matches literally | Wildcards as today | A bulk action keyed on a name must not catch other names | Planner's call |
 | P12 | Day-3 curation rehearsed once on the dry-run event, inside D7 | No rehearsal: first used on S1's day 3 | Three minutes inside a sitting that already exists | Planner's call |
+| P13 | *Added 2026-12-10.* Delete all matching asks the owner to **type the count** back (`window.prompt`), and names the photos on the TV (§7b B4, B5) | One OK, as page-level Delete | A slipped filter and one OK would destroy a whole event, originals included, beyond recovery; typing forces the number to be read. Page-level Delete (≤48) keeps `confirm` | Planner's call |
+| P14 | *Added 2026-12-10.* With Phase B live before the staff weekend, **D10 uses it first** on the dry-run event, then the owner checks both buckets' folders for that event are empty in the dashboard, then the no-code path clears anything left and deletes the event (Feature 008 §12c, amended) | D10 as written: no-code path only, so the first use at volume is the retention date | The dry-run event is disposable, holds a real weekend's photos and originals, and is being deleted anyway; minutes of the owner's time inside D10 | Planner's call |
 
 **Put to the organizer in plain words:**
 
@@ -713,7 +1238,7 @@ December, it can start then. Phase B in the gap, by 02-26.
 | Cold review and rework | 1.0 |
 | **Phase A** | **5.5 (1.1 lane-weeks)** |
 | P12's rehearsal | minutes of the owner's time, inside D7 |
-| Phase B: rows read, confirmation, progress, leave-page prompt, `deletePhotos`' callback, tests, fake routes, one end-to-end row, review | 2.25 (0.45 lane-weeks), **in the gap, not before the cutoff** |
+| Phase B: rows read, confirmation, progress, leave-page prompt, `deletePhotos`' callback, tests, fake routes, one end-to-end row, review | 2.25 (0.45 lane-weeks), **in the gap, not before the cutoff**. *Re-estimated 2026-12-10, built now:* **~2.75**, for the re-check (B3), the typed count (P13), the `test:db` case and T4.10 |
 | Organizer input (P1, P2) | ~5 minutes |
 
 **Smallest form of Phase A, for the checkpoint: about 3.5 lane-days.**
@@ -771,6 +1296,21 @@ feature (`CONSTITUTION.md`).
 Deliberately **not** amended: **`CONSTITUTION.md`** (no reach or cost
 change); **Feature 010**, whose phone layout is untouched; **Feature
 011**, which already handles a run of removals.
+
+**Amendments made 2026-12-10, when Phase B was brought forward** (§7),
+each dated in place:
+
+| Spec | What changes |
+|---|---|
+| `specs/004` requirements US-13; design §2's Feature 013 box | Phase B built now; deletes only rows confirmed and still matching; the count typed back |
+| `specs/006` design §3c, "Deleting (T3.6)" | `deletePhotos` gains two optional hooks (§7d); with neither, nothing changes |
+| `specs/008` design §5b box, §8c box, §12c (D10), §15f (K4 row), §15g (the 12-05 table); tasks K4 | Phase B brought forward; D10 uses it first (P14); the no-code path stays the fallback |
+| `specs/009` tasks T5.3 | Its "Delete all matching" approver row is written by this feature (T6.3) |
+| `specs/PROJECT.md` "Bulk actions on photos nobody has looked at"; "Automated checks" | A bulk delete acts on rows read, counted, typed back and re-checked, never on a filter; the fake's delete lock |
+
+Not amended: `CONSTITUTION.md`. Phase B shortens persistence and
+widens no reach. Its row 4 (retention) is not decided by a tool that
+makes deleting easier.
 
 ## 14. Deliberately not designed here
 

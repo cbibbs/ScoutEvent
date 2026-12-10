@@ -829,6 +829,18 @@ once, bulk download's selection included.*
   control rule 2; Feature 009 §6). The owner holds two events at once
   for the course, and RLS alone would let an unfiltered write reach
   both.
+- **A bulk deletion never deletes by a filter.** *Added 2026-12-10
+  (Feature 013 §7, Phase B).*
+  - It reads the rows first, event first, and names their count.
+  - The owner types that count back.
+  - It deletes those rows by id, through `deletePhotos`, each group
+    re-checked against the filter just before its files go.
+  - A row that came to match after the read is never deleted, and one
+    that stopped matching is left alone.
+
+  The reason: a filtered `DELETE` would remove rows before their files,
+  the order "Where the data lives" forbids. It would also act on
+  whatever matches at that moment, not on what the owner confirmed.
 
 ## Automated checks
 
@@ -892,3 +904,10 @@ gets closer to the provider in two ways, and records one more thing:
   without an `id` already is.
 - **Image requests are logged** as they arrive, so a row can say which
   photos were fetched ahead.
+
+*Added 2026-12-10 (Feature 013 Phase B, specced, not built).* The fake
+answers deletion: Storage `remove()` for both buckets, `photo_originals`
+and `orphan_originals`. A `photos` DELETE without an `id` filter is a
+400, the event lock's delete half. `test:db` gains one case that walks
+each request a deletion makes, as a co-approver, a session holding no
+place, another account and a visitor, with the owner as the contrast.

@@ -726,7 +726,8 @@ free plan. It is not designed here.
 >   for cause look the same in the data as photos curated off it.
 > - **Retention deletion** gets "Delete all matching" in the gap
 >   (Feature 013 Phase B, by 02-26); the no-code path in §8c stays the
->   fallback.
+>   fallback. *Brought forward 2026-12-10 by the organizer: built now
+>   (Feature 013 §7).*
 > - **Thumbnails** stay W4.
 
 Crucially, a grid of 48 thumbnails that a human scans, deselects the
@@ -1126,6 +1127,20 @@ fallback and should be written into the run book as such.
 > S1 review (02-12). **The no-code path above stays the plan's
 > fallback** and is what D10 rehearses; nothing in the retention step
 > depends on Phase B.
+>
+> **Amended 2026-12-10 (Feature 013 §7, P14).** The organizer decided
+> to build Phase B now. It is deployed after Feature 012 T9.4 passes,
+> and the owner checks it on test data (Feature 013 T6.5).
+> - **It covers the Library only.** Photos still waiting for review are
+>   not included, so at R the queue must already be empty (T6b.2 empties
+>   event 1's by 02-12), or what is left is decided first.
+> - **It deletes only what is still matching.** The owner types the
+>   count back, and each group is re-checked against the filters before
+>   it is deleted.
+> - **Retrieve first.** Bulk download (W1) must have run before it is
+>   used at R, because originals go with the photos.
+> - **The no-code path stays the fallback.** D10 now uses Phase B first
+>   and the no-code path after it (§12c, D10).
 
 ### 8d. The window is an input, not a policy
 
@@ -1691,7 +1706,7 @@ real phones, the real network and real people at once before S1.
 | D7 | **The owner's controls work under real conditions.** Stop, then Resume, from the owner's phone: does the QR vanish and return on the TV without a reload? Raise the photo limit. Delete a junk photograph and **confirm its original is gone as well** | Deletion covering originals (§15c) |
 | D8 | **The owner's session holds.** The owner signed in on the laptop the day before (§12b). It is still signed in on Sunday | Nothing new |
 | D9 | **The announcement works.** Staff given only the announcement text, as participants will be, can scan, upload and keep the page open long enough for the original to finish, without help. Note every point where someone asked a question | The hand-out (T6.8) |
-| D10 | **Deletion of an event, by the no-code path.** After the weekend, the dry-run event is retrieved by hand if wanted, then cleared in the order §8c gives: objects in every store, then the event. This rehearses the retention step and the pre-downgrade step on a small scale | Nothing new |
+| D10 | **Deletion of an event, by the no-code path.** After the weekend, the dry-run event is retrieved by hand if wanted, then cleared in the order §8c gives: objects in every store, then the event. This rehearses the retention step and the pre-downgrade step on a small scale. *Amended 2026-12-10 (Feature 013 P14):* if Feature 013 Phase B is live, the owner uses it first: reject what is still waiting, then delete all matching in the Library on "Any day", then check that the event's folder is empty in both buckets in the dashboard. Only then does the no-code path clear anything left and delete the event. Anything left after delete-all goes to the planner (Feature 013 §9d) | Nothing new; Phase B if live |
 
 **Use a separate dry-run event**, configured exactly as event 1 will
 be. Event 1 then starts the course empty, and the staff's test
@@ -2169,7 +2184,7 @@ order they yield (§15g).
 | K1 | Outstanding live checks: Feature 007 T5.3, T5.4, T5.6 and the T6.5 orphan case; Feature 004 T5.2. No code | ✓ | ✓ | 01-15 | tasks T1.3-T1.6 |
 | K2 | Guest-page slideshow link: **Keep**, with its requirement written (US-27). No code | **Done 2026-11-30** (Q2; Feature 001 US-3) | (C11) | — | §6 |
 | K3 | Keep-alive | — | ✓ | 12-18 if decided by 12-04, else 01-15 | F001 §7 (deferred item); new small spec |
-| K4 | Select-all matching a filter, and a larger review page. Makes day-3 recency curation (§7) and bulk clean-up practical. *Specced 2026-12-05:* a day filter, "Select all matching" that only takes photos off the screen (owner only, P1-P2 to confirm), "Select all shown" and pages of 48. **Phase A ~5.5 lane-days, smallest form ~3.5.** Delete-all is Phase B, ~2.25 lane-days in the gap. Cut: day-3 curation impractical, S1's loop towards an hour by day 3 | ✓ 01-15 (Phase A); Phase B 02-26 | → S2 (02-26) | as shown | **F013** (§5b) |
+| K4 | Select-all matching a filter, and a larger review page. Makes day-3 recency curation (§7) and bulk clean-up practical. *Specced 2026-12-05:* a day filter, "Select all matching" that only takes photos off the screen (owner only, P1-P2 to confirm), "Select all shown" and pages of 48. **Phase A ~5.5 lane-days, smallest form ~3.5.** Delete-all is Phase B, ~2.25 lane-days in the gap. Cut: day-3 curation impractical, S1's loop towards an hour by day 3. *Phase A live 2026-12-06. Phase B brought forward 2026-12-10 by the organizer (~2.75 lane-days), deployed after F012 T9.4* | ✓ 01-15 (Phase A); Phase B 02-26 | → S2 (02-26) | as shown | **F013** (§5b) |
 | K5 | Bounded slideshow poll: egress on Free, venue-wifi load with many phones on both. *Specced 2026-12-05:* ids-only refresh paged past the 1,000-row cap, quiet while hidden, abandoned after 25 s. Builds after C26. **~3.5 lane-days, smallest form ~1.5.** Cut: raise "Max rows" above the photo limit instead (no code) | ✓ 01-15 | → S2 | as shown | **F014** (§2b-i) |
 | K6 | Review queue preloads the next photograph. *Specced 2026-12-05:* one image ahead and the next batch at two left; decision rule unchanged. **~2.25 lane-days.** Cut: slower review on venue wifi, no safety loss | ✓ 01-15 | → S2 | as shown | **F015** (§5a) |
 | K7 | Realtime channel merge, **only if** T0.3 says channels count and Q2 says many phones | — | conditional, 01-15 | as shown | §4 |
@@ -2351,6 +2366,9 @@ possible if the slip is visible by ~01-08.
 >   for the 1,000-row cap.
 > - **Phase B is not in that window.** It competes in February with
 >   W1 and S1's fixes, and the no-code path is its fallback.
+>   *Superseded 2026-12-10:* the organizer brought Phase B forward. It
+>   is built in December (~2.75 lane-days), so February loses it and
+>   January is not touched.
 > - **The order put to the organizer at 01-08 is unchanged:** K6, then
 >   K5, then K4. What each cut loses, from the specs:
 >   - **K6:** slower review on venue wifi (§5a: up to 33 instead of 12
