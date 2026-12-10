@@ -772,7 +772,7 @@ loosening):
         (holds, progress, locking, reservations, failures) cannot show their
         own later assertions until T6.4 runs them. No row needed a
         public-endpoint probe so far.
-- [ ] T6.4 **Wiring** (design §7b B1, B3-B8, B10, B11, §7c, §7e; US-65).
+- [x] T6.4 **Wiring** (design §7b B1, B3-B8, B10, B11, §7c, §7e; US-65).
       Builds on T4.10's `setAllMatchingNow`.
       1. **`SelectionRow`:** a `"danger"` tone, and the progress state:
          "Deleting… N of M" in place of the count, every button
@@ -800,6 +800,43 @@ loosening):
       - **breakage:** with `stillMatching` not passed, the
         "stopped matching" row fails; with the typed check skipped,
         the "typing 59" row fails. Restore each.
+
+      **Done 2026-12-10.**
+      - *Built:* `SelectionRow`'s `"danger"` tone and `progress` state
+        ("Deleting… N of M", all buttons disabled, 52 px unchanged); the
+        Delete action (`owner && canDelete`, last); `deleteAllMatching`
+        (§7c's steps, B11 guard after the read, reload before
+        `reconcileAfterDelete`, selection always ended in the end path);
+        the run state, which disables the search, the four selects,
+        Select / Done, the row's buttons, Load more, "N new · Show" and
+        every card button and selection box in the Library; a
+        `beforeunload` listener in an effect keyed on the run.
+      - *Rows:* all of §7h's rows, T4.10's two included, and every Phase A
+        row and `approver-views.spec.ts` row, are green: `select.spec.ts`
+        and `approver-views.spec.ts` at desktop-1280, 78 passed, first run
+        after wiring.
+      - *Diff checks:* Delete is gated on `owner && canDelete` (the
+        `.filter` in the all-matching actions, and a guard at the top of
+        `deleteAllMatching`); `.from("photos").delete(` appears only in
+        `deletePhotos.ts` (`ApproverPanel`'s delete is on
+        `event_approver_links`); nothing deletes by a filter (ids only);
+        `beforeunload` is added only in the effect while a run is on, and
+        its cleanup always removes it; `setAllMatching(` appears only
+        inside `setAllMatchingNow`.
+      - *Breakage, each seen failing, then restored:* `stillMatching` not
+        passed: "a photo of the second chunk restored meanwhile" failed;
+        typed check skipped (`false &&`): "typing 59" failed; T4.10's Delete
+        guard with the ref comparison removed: "T4.10, Delete" failed.
+      - *Observation, for the planner:* "a rejected photo added after the
+        read" passed with `stillMatching` removed too, as it can never
+        enter any chunk (the ids are those read). It guards the read, not
+        the hook; the second-chunk row is the hook's.
+      - *Final runs, quiet machine, one at a time, 2026-12-10:*
+        `npm run lint` clean; `npm run build` clean (TypeScript step
+        passed, no `/fixtures` route); `npm test` **814 passed (38 files)**;
+        `npm run test:db` **125 passed, 0 failed**;
+        `npx playwright test --trace off` (all five projects) **1238
+        passed, 692 skipped, 0 failed**.
 - [ ] T6.5 **Green, cold review, deploy, then the owner's check**
       (US-65, US-66; design §7).
       1. **Everything green**, on a quiet machine: `npm run lint`;
