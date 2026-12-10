@@ -41,6 +41,8 @@ A product owner's few minutes on real devices are expensive. Make them count:
 
 - **Read the code for the exact on-screen words** (search the components for button and heading text). Quote them in **bold**. A step that names a button that doesn't exist wastes the session.
 - **Each step is one action and one observable expectation.** "Tap **Replace link** and confirm" pairs with "the phone's page now gives a 404". Never "check it works".
+- **Clean-up is never part of a step.** Putting test data back (for example "then put the photo back") goes on its own line after the step, starting **Then tidy up**, so a step never reads as two tests.
+- **Name the device for every action** ("on the phone", "on the laptop"), and check that the screen you send them to can do it on that device. Some screens are read-only on phones.
 - **Ask for numbers where they matter:** seconds until something appears or leaves, counts shown.
 - **For data, ask for exported text, not screenshots:** query results as CSV (JSON for long or messy values), pasted into the chat. Give read-only queries only, run them against a local copy first, and say which result decides what.
 - **Group steps into short sections,** 4-8 steps each. Give each a time estimate and a **Setup** line: which devices, signed in as whom, which test data.
