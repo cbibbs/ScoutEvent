@@ -1020,6 +1020,26 @@ loosening):
       Then tick this task and Feature 008's K4 for Phase B. Not ticked
       on the deploy alone: the owner's check is part of done.
 
+      *Cold review, 2026-12-10 (planner's record).*
+      - **Round 1** (`592f282..2e9c221`): **Go**, with no product
+        defect.
+        - 14 of 15 policy breakages turned the `test:db` case red. The
+          one that stayed green, a permissive storage DELETE with no
+          SELECT, is still blocked by RLS and is pinned by Feature 009
+          T2.6.
+        - Against `592f282`, exactly the 15 new and amended rows fail.
+        - Its findings became T6.4b.
+      - **Round 2** (`4322770..36751c8`, tip `04dd80d`): **Go.**
+        - The "afterwards" row passed 40 of 40.
+        - Each new B8 row goes red under its mutation, and the page
+          bound bites.
+        - The `started` hardening changes only one thing: the selection
+          now also ends if the reload throws.
+      - **The reviewer's counts at `04dd80d`:** lint and build clean (no
+        `/fixtures` route); `npm test` 815; `test:db` 125; Playwright
+        1244 passed, 701 skipped, 0 failed.
+      - **Deploy: held.** Push only after Feature 012 T9.4 (T2-T8)
+        passes, as above. Not pushed yet.
 ## Records
 
 - [x] **Amendments, made while writing this feature** (design §13),
