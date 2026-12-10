@@ -928,6 +928,13 @@ loosening):
         `npx playwright test --trace off` **1244 passed, 701 skipped, 0
         failed**.
 
+      *Planner ruling, 2026-12-10, on the build's one open point:* an
+      empty read is not a run, so it **keeps** the selection, as §7c
+      step 5 does for a cancel or a mistype. The code already does
+      this; leave it as built. The brief's "pin B8 on the empty read"
+      meant its notice, no prompt and no deletion, which the row pins.
+      No row is needed for keeping the selection.
+
 - [ ] T6.5 **Green, cold review, deploy, then the owner's check**
       (US-65, US-66; design §7).
       1. **Everything green**, on a quiet machine: `npm run lint`;
