@@ -1131,7 +1131,7 @@ verified by the organizer**, not when it is merged. IDs match §15f.
       01-15, cutoff 01-20. Needs T5.10 first.
 - [ ] K3 **[Free] Not built: Pro decided 2026-11-30.** Keep-alive (new small spec; F001 §7's deferred item).
       Live 12-18 if decided by 12-04, else 01-15.
-- [ ] C25 "Load more" design review (F012, added 2026-12-03):
+- [x] C25 "Load more" design review (F012, added 2026-12-03):
       - the laptop's Needs review grid tops up when it empties, and
         "Load more" shows whenever more photographs are waiting;
       - the tests that close F009 T1.3, T1.6, T1.7 and T1.9;
@@ -1148,6 +1148,9 @@ verified by the organizer**, not when it is merged. IDs match §15f.
       *2026-12-10:* Phase 5R went live on 12-07 (`d28a6a3`), and Merge
       B the same day (`bfd7042`). The live app code is now `cbe18a2`.
       This box stays open until F012 T9.4's owner check passes.
+      *Ticked 2026-12-10:* F012 T9.4 passed: T1-T8, step 4's
+      negative check included. F012 T9.5 (the dry-run hand-off) is
+      still to do.
 - [x] C26 Slideshow steady advance (F011): the TV holds the photograph
       on screen instead of jumping when photographs are approved,
       removed or refreshed. **[both] Specced 2026-12-01; live 01-15

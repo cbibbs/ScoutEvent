@@ -2414,7 +2414,7 @@ event-update counter. Leave all of them alone (design §4c).
       - It reads nothing else and writes nothing else.
       - Its header says it touches production on purpose (§7g). Nothing
         runs it automatically.
-- [ ] T9.4 **Deploy, then the owner's five-minute check** (P14; design
+- [x] T9.4 **Deploy, then the owner's five-minute check** (P14; design
       §7g).
       - Push to `main`. Confirm a Production deployment reached a
         terminal state.
@@ -2454,7 +2454,44 @@ event-update counter. Leave all of them alone (design §4c).
         two policies, `tv-now: members receive` (SELECT,
         `{authenticated}`) and `tv-now: the owner sends` (INSERT,
         `{authenticated}`). Deployed with `bfd7042`.
-      - **Checklist T4 (step 2), 2026-12-11: pass** (organizer). They
+      - **The live check, 2026-12-10, about 17:28-17:41 UTC: all
+        passed. T9.4 is ticked.**
+        - **Where:** the organizer's MacBook with Chrome (the TV,
+          signed in, opened with Open TV view) and their phone, on
+          Manage. The event was "Live Review Test 2" (`337e2d6d…`). Live
+          app code `cbe18a2`. Reloaded TV first, then phone.
+        - **The steps:**
+          - **T1:** the migration, confirmed by its effect (above).
+          - **T2:** the now row appears and shows "Now" with the photos
+            before it (§7g step 1).
+          - **T3:** "Now" moves right and wraps, matching the TV.
+          - **T4:** tapping "Now" takes it off the TV at once; the slot
+            reads "Off the TV" (step 2, below).
+          - **T5:** closing the TV's tab: "The TV isn't reporting"
+            within about 25 s (step 3).
+          - **T6:** reopening with Open TV view brings the row back.
+          - **T7:** the TV's tab hidden for 30 s: "isn't reporting",
+            then recovery on return (step 5, P16).
+          - **T8:** step 4, the negative check (below).
+        - **Step 4,** run by Claude from the build container at
+          17:39:30-17:40:07 UTC. The script was
+          `test/live/tv-now-negative.mjs` at `2792672`, the same code as
+          the round-4 and round-5 Go. The public URL and the anon key
+          came from the site's JS bundle (role `anon` checked).
+          - The public join was `SUBSCRIBED`.
+          - **(a)** The private join, on its own client, gave
+            `CHANNEL_ERROR` "Unauthorized: You do not have permissions
+            to read from this Channel topic". The socket was connected,
+            no close was seen, and it was a separate channel.
+          - **(c)** It listened 30,009 ms and received 0 reports; the
+            public channel stayed `SUBSCRIBED`.
+          - **(b)** It sent one report naming `32cc7599…` at about
+            17:40:06. The organizer watched the phone: **nothing
+            changed**.
+          - `RESULT: PASS (a) (c)`, exit 0.
+        - **The container's network carried the realtime socket.**
+          §7g's open question is answered: yes.
+      - **Checklist T4 (step 2), 2026-12-10: pass** (organizer). They
         tapped the slot marked "Now", and it left the TV at once. They
         put it back from the laptop. The phone's Library reads "Open
         on a computer for the full library", as designed: Feature 010
