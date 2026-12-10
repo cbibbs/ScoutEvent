@@ -853,7 +853,7 @@ loosening):
          phone row "no Select all, no day control, no selection row"
          (`select.spec.ts` ~1139) pins that, so Delete all matching
          cannot appear there.
-- [ ] T6.4b **Round-1 review findings (planner role, 2026-12-10).**
+- [x] T6.4b **Round-1 review findings (planner role, 2026-12-10).**
       The review was a Go at `2e9c221`, with no product defect. Build
       these before the push, because the deploy is held anyway, then
       send the delta to the same reviewer for a round 2.
@@ -894,6 +894,39 @@ loosening):
       - the five commands: lint, build (TypeScript step passes, no
         `/fixtures` route), `npm test`, `npm run test:db` and `npx
         playwright test --trace off`.
+
+      **Done 2026-12-10.**
+      1. *Deflake:* before the change the row failed 1 of 40 at
+         desktop-1280 (`--repeat-each=40`, 4 workers). The HEAD-count
+         assertion now uses `expect.poll`; **40 of 40 pass**.
+      2. *B8 rows* (three, in "US-65"): success (a late rejected photo keeps
+         the Library non-empty; "All N matching" has ended, no Delete, the
+         row offers only "Select all shown"), throw (Storage answers 200 with
+         `{}` through a test-local `page.route`, so `deletePhotos` throws;
+         the red notice shows; selection ended; nothing deleted) and empty
+         read (notice, no prompt, no deletion request). Mutations, each
+         seen red then restored: ending the selection only on a failure or a
+         throw turns the success row red; ending it only when the run did
+         not throw turns the throw row red.
+      3. *B2's page bound:* a unit case in `library.test.ts`; with
+         `if (page >= maxPages) return { ok: false };` removed it fails (1
+         failed, 66 passed), restored 67 passed.
+      4. *Hardening:* the final `setLibrarySelected` and
+         `setAllMatchingNow(null)` moved into the `finally`, guarded by a
+         `started` flag set when the run begins, so a cancelled, mistyped or
+         unreadable attempt still keeps its selection (the existing rows
+         for those stay green). `select.spec.ts` and
+         `approver-views.spec.ts` at desktop-1280: 81 passed.
+      - **Unclear, left as built:** the "empty read" row pins only the
+        notice, no prompt and no deletion. Design §7c step 6 does not say
+        whether the selection ends or stays (step 5 says "keep"), and an
+        empty read is not a run. The code keeps it (as before); the row
+        does not assert it. Planner to decide.
+      - *Final runs, quiet machine, one at a time:* lint clean; build clean
+        (TypeScript step passed, no `/fixtures` route); `npm test` **815
+        passed (38 files)**; `npm run test:db` **125 passed, 0 failed**;
+        `npx playwright test --trace off` **1244 passed, 701 skipped, 0
+        failed**.
 
 - [ ] T6.5 **Green, cold review, deploy, then the owner's check**
       (US-65, US-66; design §7).

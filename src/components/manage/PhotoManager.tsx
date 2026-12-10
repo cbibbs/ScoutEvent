@@ -1265,6 +1265,9 @@ export function PhotoManager({
     setDecisionNotice(null);
     setDeleteNotice(null);
     setMatchingBusy(true);
+    // Set once the owner has confirmed and the run starts: from then on the selection
+    // ends however this function ends, a throw in the reload included (B8).
+    let started = false;
     try {
       const read = await fetchMatchingRows(supabase, eventId, f);
       // The selection or the filters changed while it was read: stop, quietly (B11).
@@ -1285,6 +1288,7 @@ export function PhotoManager({
         setDecisionNotice("Nothing was deleted: the number typed didn't match.");
         return;
       }
+      started = true;
       setDeleteRun({ done: 0, total: rows.length });
       let result: Awaited<ReturnType<typeof deletePhotos>> | null = null;
       try {
@@ -1314,10 +1318,13 @@ export function PhotoManager({
         }
       }
       void refreshCounts();
-      // The selection always ends, whatever happened (B8).
-      setLibrarySelected(new Set());
-      setAllMatchingNow(null);
     } finally {
+      // The selection always ends after a run, whatever happened (B8). A run that never
+      // started (cancelled, mistyped, unreadable) keeps it, so a retry is one click.
+      if (started) {
+        setLibrarySelected(new Set());
+        setAllMatchingNow(null);
+      }
       setDeleteRun(null);
       setMatchingBusy(false);
     }

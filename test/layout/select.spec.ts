@@ -1037,7 +1037,8 @@ test.describe("US-65: delete all matching (Phase B)", () => {
     await expect(page.getByRole("alert").getByText("Deleted 60 photos.", { exact: true })).toBeVisible();
     await expect.poll(() => libraryListReads(net).length - libReads).toBe(1);
     await expect.poll(() => slideshowListReads(net).length - tvReads).toBe(1);
-    expect(heads(net).length).toBeGreaterThan(headReads);
+    // The count refresh is started without being awaited, so it may not be recorded yet.
+    await expect.poll(() => heads(net).length).toBeGreaterThan(headReads);
     await expect(page.getByText("Library · 0", { exact: true })).toBeVisible();
     await expect(lib(page).getByText("Approved and rejected photos will show up here.")).toBeVisible();
     await expect(toolbar(lib(page))).toHaveCount(0);
@@ -1048,6 +1049,69 @@ test.describe("US-65: delete all matching (Phase B)", () => {
     await off.click();
     await page.waitForTimeout(150);
     expect(net.patches(), "nothing is decided 100 ms into the reloaded cards' life").toHaveLength(0);
+  });
+
+  test("B8, success: after a run whose filter still matches something, all matching has ended and Delete is not armed", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await pickAll(page, { status: "rejected", count: 60 });
+    const hold = net.holdPhotoDeletes();
+    answer(page, "60");
+    await deleteButton(page).click();
+    await expect.poll(() => photosDeletes(net).length).toBe(1);
+    // A rejected photo arrives after the read: it is not deleted, and it still matches.
+    net.scenario.db.push({
+      ...net.scenario.db.find((p) => p.status === "rejected")!,
+      id: "zz-late-b8",
+      storage_path: `${FIXTURE_EVENT_ID}/landscape-9998.svg`,
+    });
+    hold();
+    await expect(page.getByRole("alert").getByText("Deleted 60 photos.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Library · 1", { exact: true })).toBeVisible();
+    await expect(lib(page).getByAltText(/./)).toHaveCount(1);
+    await expect(toolbar(lib(page)).getByText(/matching selected/)).toHaveCount(0);
+    await expect(toolbar(lib(page)).getByText(/\d+ selected/)).toHaveCount(0);
+    await expect(deleteButton(page)).toHaveCount(0);
+    await expect(toolbar(lib(page)).getByRole("button")).toHaveText(["Select all shown"]);
+    expect(photosDeletes(net)).toHaveLength(2);
+  });
+
+  test("B8, throw: when the run throws, it says so, nothing more is deleted, and all matching has ended", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await pickAll(page, { status: "rejected", count: 60 });
+    // Storage answers 200 with something that is not a list: `deletePhotos` throws on it.
+    await page.route("**/storage/v1/object/photos", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: "{}" }),
+    );
+    answer(page, "60");
+    await deleteButton(page).click();
+    await expect(
+      lib(page).getByRole("alert").getByText("Delete stopped unexpectedly. Refresh the page to see what was removed.", { exact: true }),
+    ).toBeVisible();
+    await expect(toolbar(lib(page)).getByText(/matching selected/)).toHaveCount(0);
+    await expect(deleteButton(page)).toHaveCount(0);
+    expect(photosDeletes(net)).toHaveLength(0);
+    expect(net.scenario.db.filter((p) => p.status === "rejected")).toHaveLength(60);
+  });
+
+  test("an empty read: it says none is left, shows no prompt, and deletes nothing", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await pickAll(page, { status: "rejected", count: 60 });
+    // Everything the Library showed has gone before the read.
+    for (let i = net.scenario.db.length - 1; i >= 0; i--) {
+      if (net.scenario.db[i].status === "rejected") net.scenario.db.splice(i, 1);
+    }
+    let dialogs = 0;
+    page.on("dialog", (d) => {
+      dialogs++;
+      void d.dismiss();
+    });
+    await deleteButton(page).click();
+    await expect(
+      page.getByRole("alert").getByText("None of the matching photos is left to delete.", { exact: true }),
+    ).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(dialogs).toBe(0);
+    nothingDeleteRelated(net);
   });
 
   test("a filter changed while the matching read is held: no prompt, no deletion request", async ({ page, net }) => {

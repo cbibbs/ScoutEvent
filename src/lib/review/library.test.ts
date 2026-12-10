@@ -523,6 +523,20 @@ describe("fetchMatchingRows, against the fake (§7b B2)", () => {
     expect(callsOf(queries[1], "gt")).toEqual([["id", "p0499"]]);
   });
 
+  it("fails a walk that runs past its page bound, instead of reading on (B2)", async () => {
+    // The first page of 500 with 900 left allows ceil(900 / 500) + 1 = 3 pages. Each later page
+    // holds one more row and a count that never lets it end; a fourth would answer "none left".
+    const one = (n: number) => [lib(`p${String(1000 + n).padStart(4, "0")}`)];
+    const { client, queries } = createFakeSupabase([
+      { data: rowsOf(0, 500), count: 900 },
+      { data: one(1), count: 899 },
+      { data: one(2), count: 898 },
+      { data: [], count: 0 },
+    ]);
+    expect(await fetchMatchingRows(asDb(client), "e1", F())).toEqual({ ok: false });
+    expect(queries).toHaveLength(3);
+  });
+
   const failure = async (results: Parameters<typeof createFakeSupabase>[0]) => {
     const { client } = createFakeSupabase(results);
     return fetchMatchingRows(asDb(client), "e1", F());
