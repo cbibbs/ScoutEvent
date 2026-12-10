@@ -1713,7 +1713,11 @@ real phones, the real network and real people at once before S1.
 
 **Use a separate dry-run event**, configured exactly as event 1 will
 be. Event 1 then starts the course empty, and the staff's test
-photographs are deleted the following week (D10). Staff photographs are
+photographs are deleted the following week (D10).
+*Decided 2026-12-10 by the organizer:* event 1 is a **new** event,
+created after the dry run and before the S1 freeze (Mon 2027-02-01).
+The existing "Wood Badge 2027" test event, which holds test photos, is
+not reused (tasks T6.11). Staff photographs are
 still photographs of identifiable people (principle 2).
 
 **If something is not ready by the cutoff:**

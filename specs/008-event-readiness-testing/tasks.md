@@ -749,6 +749,18 @@ in front of them.
       **Nobody pushes to `main` in 2027, person or agent, until this box
       is ticked.** No sign-in is needed, so the 2-an-hour email budget
       is untouched (design §12b).
+- [ ] T6.11 **[both] Create event 1, the course's event, as a new
+      event, after the dry run and before Mon 2027-02-01** (the S1
+      freeze). Owner: the organizer. *Added 2026-12-10, the organizer's
+      decision* (design §12c's box).
+      - Configure it exactly as the dry-run event was (§12c): its
+        upload window covering S1, its `photo_limit` (§3a), moderation
+        on, the quality setting, the interval, and a reviewer link
+        with places set to staff + 2.
+      - Don't reuse the "Wood Badge 2027" test event, which holds test
+        photos.
+      - Afterwards, check that it is empty: Needs review, On the TV
+        and the Library all read 0.
 - [ ] T6.5 **E−7 days (2027-01-29)**: wake the project; confirm the
       guest page, slideshow and sign-in all serve.
 - [ ] T6.6 **E−1 day (2027-02-04)**: confirm still awake; full

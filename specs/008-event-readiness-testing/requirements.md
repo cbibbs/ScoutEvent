@@ -389,6 +389,12 @@ the day.
   silently refused it, which on the morning of the course is a live
   failure with no visible cause. THE PROJECT SHALL test this at the
   number of people who will actually sign in.
+  *Amended 2026-12-10 (the organizer's decision; CONSTITUTION row 6;
+  design W7):* **deferred until after the course.** Only the owner
+  signs in before or during it, and co-approvers join by link. The test
+  "at the number of people who will actually sign in" is the owner's
+  own timed sign-in (tasks T6.1). The false "link sent" stays a known
+  issue until then, and the run book (T6.4) says so.
 - THE PROJECT SHALL produce a run book covering the pre-event wake,
   the settings that must be set for an event of this size, the
   during-course monitoring step, and what to do when each foreseeable

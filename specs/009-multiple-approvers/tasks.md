@@ -699,7 +699,7 @@ reviews, and their presence live is confirmed. Rounds so far:
       widths; a refused claim shows no success and no navigation. The
       "sign-in refused" and "claim refused" classifications are also in the
       unit tests. **Seen red** with the stub, as above.
-- [ ] T3.3a **An account session is refused without being disturbed**
+- [x] T3.3a **An account session is refused without being disturbed**
       (design §5b): no sign-out, no place taken, and one of two
       messages — "this is your event, here is how to manage it" if the
       account owns it, otherwise an explanation naming the private
@@ -718,6 +718,11 @@ reviews, and their presence live is confirmed. Rounds so far:
       that last row; restored. The page's own server-side ownership check
       (`event_approver_links` read under the owner policy) is what the live
       pass must confirm, as the owner and as a different organizer.
+      *Ticked 2026-12-10.* The owner case passed live in T3.8 item 1
+      (12-06). **The organizer decided on 2026-12-10** to accept the
+      automated half for the *different organizer* case, so no second
+      account will be made (CONSTITUTION row 6: nobody but the owner
+      needs an account before the course).
 - [x] T3.4 Re-opening a current link while already holding a place
       returns to the event and consumes nothing (US-33).
       **Done 2026-12-05 (the page half).** A holder pressing on a full link
@@ -911,6 +916,9 @@ reviews, and their presence live is confirmed. Rounds so far:
       **Not done:** item 2 (a *different* organizer account, which needs
       a second account), the idle-over-an-hour repeat, and item 6 (the
       optional console checks).
+      *2026-12-10:* item 2 is closed by the organizer's decision to
+      accept the automated half (T3.3a). The idle-over-an-hour repeat
+      and item 6 remain.
 
       Note on B4, "images are shown in reverse order on my phone from what
       the slideshow is displaying". Decided as Feature 012's list order
