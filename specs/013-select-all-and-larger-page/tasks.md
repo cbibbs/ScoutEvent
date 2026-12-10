@@ -935,7 +935,7 @@ loosening):
       meant its notice, no prompt and no deletion, which the row pins.
       No row is needed for keeping the selection.
 
-- [ ] T6.5 **Green, cold review, deploy, then the owner's check**
+- [x] T6.5 **Green, cold review, deploy, then the owner's check**
       (US-65, US-66; design §7).
       1. **Everything green**, on a quiet machine: `npm run lint`;
          `npm run build`, with no `/fixtures` route in its output;
@@ -1045,9 +1045,60 @@ loosening):
         (only spec and skill commits since). Production deployment
         `8449053980` reached `success`. The site returns 200, and
         `/fixtures/manage` returns 404. No migration.
-      - **The owner's check (step 4)** is section D of the organizer's
-        live checklist. *Outstanding:* this box and Feature 008's K4
-        for Phase B tick when it passes.
+      - **The owner's check (step 4), 2026-12-10, 17:49-18:18 UTC:
+        passed. This box is ticked.**
+        - **Setup:** a throwaway event, "Delete Test"
+          (`delete-test-fcfdd9`), and the organizer's MacBook with
+          Chrome. At the organizer's request, Claude did the
+          preparation and step 1 from the build container (a one-off,
+          test data only):
+          - uploaded 60 numbered junk images through the guest link;
+          - claimed a co-approver link in a headless browser;
+          - approved all 60 in Needs review, so they were on the TV.
+        - **1. Co-approver: passed (Claude).** Library, "On the TV:
+          Yes", Select, "Select all shown" with all 48 loaded and 12
+          beyond: 48 selected. The bar offered only Take off TV, Put
+          back on TV and Clear. There was no "Select all … matching"
+          and no Delete on the page.
+        - **2. Owner sees Delete: passed on the third attempt.** The
+          product was fine both times; the step was unclear:
+          - *First attempt:* the organizer used the **On the TV
+            section's** bar, which only ever offers Take off TV.
+          - *Second attempt:* in the Library they had pressed Load more,
+            so all 60 were shown. "Select all shown" then gave "60
+            selected", with no all-matching offer, because nothing lay
+            beyond. Delete was the **page-level** one, with its plain
+            "Delete 60 photo(s) permanently?". They cancelled.
+          - *Third attempt:* reloaded, 48 shown, "Select all 60
+            matching": the row offered Take off TV, Reject and Delete.
+          - *For any future run of this check:* say "the Library's own
+            bar" and "don't press Load more".
+        - **3-4. The typed count: passed** (59 refused, then 60).
+          **5. Recovery: passed,** confirmed independently by Claude.
+          The co-approver view read Needs review, On the TV and Library
+          all 0, with the empty-Library sentence, and the public TV page
+          read "Waiting for the first photo…" with no images.
+        - **Design feedback from the organizer, for the planner:**
+          T6.6.
+- [ ] T6.6 **Follow-ups from the owner's check (planner, to be
+      planned; raised 2026-12-10).** None blocks, and none is decided
+      yet. The organizer prioritizes.
+      1. **"Done", the Select toggle, doesn't say that it ends the
+         selection.** The organizer's note on step 2: "The checkbox with
+         'Done' isn't clear that it takes off the select all. We need to
+         revisit that design."
+      2. **Two different things are both called "On the TV":** the
+         section near the top, and the Library's filter. Each has its
+         own dark selection bar. The first attempt at step 2 used the
+         wrong one.
+      3. **The page-level Delete vs the all-matching Delete.** Once
+         every matching photo is loaded, the all-matching offer
+         disappears. The owner then gets the page-level Delete, which
+         asks only OK or Cancel, for any number of photos. Design §7b B4
+         kept that plain confirm on purpose. Revisit whether a large
+         page-level delete should also ask for the typed count, or
+         whether the two paths should look different.
+
 ## Records
 
 - [x] **Amendments, made while writing this feature** (design §13),

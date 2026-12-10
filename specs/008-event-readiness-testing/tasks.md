@@ -1171,6 +1171,9 @@ verified by the organizer**, not when it is merged. IDs match §15f.
       `7a2452c`). Phase B was brought forward by the organizer. It is
       built now, deployed after F012 T9.4 passes, and then checked by
       the owner (F013 T6.5).
+      *2026-12-10, later:* Phase B is live (`a14d6eb`), and the owner's
+      check passed (F013 T6.5). Phase B's part is done. The box stays
+      open for Phase A's hand-off (F013 T5.4).
 - [x] K5 Bounded slideshow poll (new spec, design §2b-i). **[Pro] 01-15;
       [Free] 02-26.**
       *Specced 2026-12-05 as **Feature 014**.* Builds after C26. If cut,
