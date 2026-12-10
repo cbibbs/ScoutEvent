@@ -853,6 +853,48 @@ loosening):
          phone row "no Select all, no day control, no selection row"
          (`select.spec.ts` ~1139) pins that, so Delete all matching
          cannot appear there.
+- [ ] T6.4b **Round-1 review findings (planner role, 2026-12-10).**
+      The review was a Go at `2e9c221`, with no product defect. Build
+      these before the push, because the deploy is held anyway, then
+      send the delta to the same reviewer for a round 2.
+      1. **Deflake the "afterwards" row** (`select.spec.ts` ~1040). It
+         failed 2 of 40 runs on unmodified code: the count refresh is
+         `void`-started and may not be recorded yet. Use
+         `await expect.poll(() => heads(net).length).toBeGreaterThan(
+         headReads)`, as the Phase A sibling's wait does. It must pass
+         40 of 40 at desktop-1280.
+      2. **Pin B8 on the success path, the throw path and the empty
+         read.**
+         - **Success path:** after a successful run whose filter
+           still matches something, "All N matching" has ended, and
+           Delete is not armed. The row needs a scenario where the
+           Library is not empty afterwards.
+         - **Throw path** (§7c step 9).
+         - **Empty read:** "None of the matching photos is left to
+           delete.".
+         - **Mutation:** ending the selection only on failures must
+           turn the success row red.
+      3. **Pin B2's page bound.** A unit case must go red when
+         `if (page >= maxPages) return { ok: false };` is removed.
+      4. **Hardening, product code:** move the run's final
+         `setAllMatchingNow(null)` into the `finally`, so B8 holds even
+         if the reload throws. It must not change any other behaviour,
+         and the existing rows must stay green.
+      5. **Spec only, done here:**
+         - `PROJECT.md`'s "(Feature 013 Phase B, specced, not built)"
+           stays as history; the push records the live commit.
+         - T6.5 step 4's progress wording is reworded.
+         - **For the organizer:** `CONSTITUTION.md` row 4 says "no
+           deletion path beyond clicking each photo", which will be
+           untrue once Phase B ships. It is the organizer's document,
+           so they are asked rather than the row edited.
+
+      **Verify:**
+      - each new case or row red first, under its mutation;
+      - the five commands: lint, build (TypeScript step passes, no
+        `/fixtures` route), `npm test`, `npm run test:db` and `npx
+        playwright test --trace off`.
+
 - [ ] T6.5 **Green, cold review, deploy, then the owner's check**
       (US-65, US-66; design §7).
       1. **Everything green**, on a quiet machine: `npm run lint`;
@@ -923,8 +965,10 @@ loosening):
               TV now, and asks to type 60. Type 59: "Nothing was
               deleted…", and nothing changes.
            4. **A small filtered set deleted, with progress.** Click
-              Delete again and type 60. The row shows "Deleting… 50 of
-              60", then "Deleted 60 photos.".
+              Delete again and type 60. The row shows "Deleted 60
+              photos.". ("Deleting… 50 of 60" may flash by too fast to
+              read with 60 photos. The layout row pins it. *Reworded
+              2026-12-10, T6.4b.*)
            5. **The Library and the TV recover.** The Library and "On
               the TV" counts reach 0 and the Library says "Approved and
               rejected photos will show up here.". Within about a minute
