@@ -1039,7 +1039,15 @@ loosening):
         `/fixtures` route); `npm test` 815; `test:db` 125; Playwright
         1244 passed, 701 skipped, 0 failed.
       - **Deploy: held.** Push only after Feature 012 T9.4 (T2-T8)
-        passes, as above. Not pushed yet.
+        passes, as above.
+      - **Pushed 2026-12-10, after Feature 012 T9.4 passed.** `main`
+        is `a14d6eb`; the code is identical to the reviewed `36751c8`
+        (only spec and skill commits since). Production deployment
+        `8449053980` reached `success`. The site returns 200, and
+        `/fixtures/manage` returns 404. No migration.
+      - **The owner's check (step 4)** is section D of the organizer's
+        live checklist. *Outstanding:* this box and Feature 008's K4
+        for Phase B tick when it passes.
 ## Records
 
 - [x] **Amendments, made while writing this feature** (design §13),
