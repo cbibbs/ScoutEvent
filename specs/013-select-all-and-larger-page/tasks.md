@@ -837,6 +837,19 @@ loosening):
         `npm run test:db` **125 passed, 0 failed**;
         `npx playwright test --trace off` (all five projects) **1238
         passed, 692 skipped, 0 failed**.
+- [x] T6.4a **Planner rulings on the build's notes (2026-12-10).**
+      1. **Two more existing unit cases change by design.** They are
+         "offers Remove and Reject under the default filters" and "hides
+         both for Rejected, and Remove for 'In slideshow: No'"
+         (`allMatchingActions`). Both pin exact action lists, so each
+         gains `"delete"`. Appending `"delete"` and nothing else is
+         right. They join the "changes by design" list.
+      2. **The row "a rejected photo added after the read" guards the
+         read, not the `stillMatching` hook.** That photo is never in a
+         chunk. The "restored meanwhile" row covers the hook. Both
+         stay.
+      3. **Phase B's rows are desktop-only, by design.** The Library's
+         all-matching actions are a computer task (Feature 010).
 - [ ] T6.5 **Green, cold review, deploy, then the owner's check**
       (US-65, US-66; design §7).
       1. **Everything green**, on a quiet machine: `npm run lint`;
