@@ -113,7 +113,9 @@ come back by itself.
   photo is taken off the TV or rejected, THE SYSTEM SHALL let that
   screen learn of it as soon as the live update arrives. *(P2. Design
   §4b says why this differs by screen; it is inferred from the
-  provider's documentation and not yet observed.)*
+  provider's documentation ~~and not yet observed~~.)* *Observed
+  2026-12-06 (tasks T4.3): within a second or two on the signed-in
+  TV, and at the next refresh on a signed-out screen.*
 - WHEN a photo has left the slideshow, THE SYSTEM SHALL NOT show it
   again on that screen unless it joins the slideshow again. In
   particular, a background refresh that was already under way when the

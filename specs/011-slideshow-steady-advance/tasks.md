@@ -17,6 +17,11 @@ than by 01-08.** Feature 012's TV reporter (C25's Merge B) follows T2.2
 and changes the same file. If this is not merged by **Mon 01-11**,
 Feature 012 builds the reporter on today's `Slideshow.tsx`, and this
 change rebases onto it.
+*History, noted 2026-12-10:* the January dates above did not happen.
+This feature went live on 2026-12-05 (`3b7c43c`), passed the owner's
+check on 2026-12-06 (T4.3), and its follow-ups went live as `e499c73`
+the same day. The 01-11 fallback became moot on 12-07 (Feature 008
+design §15e).
 
 **How verification works here.** Phase 1 is test-first: the reducer's
 tests are written before its behaviour and seen failing, as Feature 009
@@ -134,13 +139,24 @@ changes before T1.1.
       requirements US-9; Feature 008 requirements US-28, design §2b-i,
       §7, §12c, §15e, §15f and §15g, and tasks T6.4 and the build-items
       list; Feature 010 design §6; `PROJECT.md`, Realtime.
-- [ ] T3.1 **Settle design §1c from T4.3's observation.** If the
+- [x] T3.1 **Settle design §1c from T4.3's observation.** If the
       signed-in TV dropped a pulled photo at once and the signed-out
       phone within ~30 s, replace "inferred" with "observed" and the
       date in design §1c and in `PROJECT.md`'s Realtime bullet. If not,
       correct §1c's table, the `PROJECT.md` bullet, the Feature 010 §6
       amendment and the Feature 002 US-9 note to what was seen, and
       re-check P2. Not code.
+      **Done 2026-12-10 (planner role).** The first branch's condition
+      held: A6's second run had the signed-in TV drop the photo within a
+      second or two, and the signed-out screen dropped it at its next
+      refresh (T4.3; Feature 014 T5.4). Recorded as "observed
+      2026-12-06" in design §1c (a box under the table) and §4b,
+      requirements US-51, and `PROJECT.md`'s Realtime bullet. The same
+      note went into Feature 002 US-9, Feature 010 design §6 and Feature
+      001 design §6, which also said "not yet observed". **Not
+      observed:** the Deleted column. A5's deletion passed within ~30 s,
+      but which path delivered it was not recorded, so that column stays
+      inferred. P2 needs no change.
 
 ## Phase 4 — Verify and ship
 
@@ -148,10 +164,14 @@ changes before T1.1.
       `npm test`. Record the counts. A case that cannot pass is a spec
       problem: stop and fix the spec, do not loosen the assertion.
       **Done 2026-12-05**, after T5.1's rows were added (counts are the final ones). `npm run lint` clean. `npm run build` passes; its route list has no `/fixtures` route. `npm test` 376 passed in 21 files (308 before this feature, +68). `npm run test:db` 115 passed, 0 failed. `npm run test:layout`, all five projects: **579 passed, 261 skipped, 0 failed** (re-run after T4.2a, which added row 7; the 578/257 above were before it) (before T5.1's rows: 572 passed, 233 skipped; the six new rows run on desktop-1280 only and skip on the other four projects). The 10 ✘ lines in the list reporter are `guard.spec.ts`'s two expected-failure rows per project, which count as passed.
-- [ ] T4.2 **Cold review**, by the `reviewer` agent, of the diff against
+- [x] T4.2 **Cold review**, by the `reviewer` agent, of the diff against
       this spec, briefed with the spec and the diff and **not** the
       implementer's account (`CLAUDE.md`). Record each round's findings
       and fixes here.
+      *Ticked 2026-12-10 (spec housekeeping). Its condition was met on
+      2026-12-05: two rounds recorded below, both Go, round 1's findings
+      fixed in T4.2a, and round 2's residuals carried in T4.2b (done).
+      The box had been left open by oversight.*
       **Round 1, 2026-12-05 (`a920500..17c0b0c`): Go.**
       - No defect in the reducer or the wiring. Every mutation tried was
         caught. Rows 1-5 fail against the old `Slideshow.tsx` exactly as
@@ -393,7 +413,11 @@ changes before T1.1.
       **Two things found while writing it, neither a spec problem:** (a) the realtime fake delivers a DELETE only when its `old_record` carries `event_id`, because the filter is applied to it; a DELETE with just an id, which is all the default replica identity gives, is not delivered, which is design §1c's reading made visible. So row 2 takes a photo off with an UPDATE (what a signed-in screen is told) rather than a DELETE. (b) The `hydrated` helper in `helpers.ts` waits on a button or link, and the slideshow has neither, so the row waits on the `<img>`'s React props instead.
 ## Conditional — only if T0.1 overturns P1
 
-- [ ] T6.1 **Hold, then show ahead of the rotation** (design §3c, as
+- [ ] T6.1 **Moot, not to be done** *(marked 2026-12-10)*: this branch
+      runs only if T0.1 overturned P1, and P1 was confirmed on
+      2026-12-01 (T0.1; design §10). The box stays open because nothing
+      was built.
+      **Hold, then show ahead of the rotation** (design §3c, as
       amended at T0.1), test-first, after T1.6: a photo that joins is
       not shown before its hold ends; is shown at the first advance
       after; comes up again at its place; a held photo that leaves is

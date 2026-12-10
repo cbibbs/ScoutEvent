@@ -226,7 +226,8 @@ Supabase client:
 > (Feature 008 §2b-i); and for a signed-out screen it is the **only**
 > way a removal arrives, because realtime does not send a screen the
 > change that takes a row out of its view (Feature 011 §1c, inferred
-> from the provider's documentation, not yet observed).
+> from the provider's documentation, ~~not yet observed~~ *observed
+> 2026-12-06, Feature 011 T4.3*).
 
 > **Amended by Feature 014 (K5), 2026-12-05; specced, not built.**
 > Step 1's list and step 4's re-fetch were silently cut at 1,000 rows,

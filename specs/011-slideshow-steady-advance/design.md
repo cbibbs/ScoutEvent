@@ -76,7 +76,9 @@ passes them to `Slideshow` as `initialPhotos`.
 ### 1c. What a screen is told live, and what it is not
 
 This is inferred from the provider's documentation (Supabase,
-"Postgres Changes", read 2026-12-01), not observed here. Feature 002
+"Postgres Changes", read 2026-12-01), ~~not observed here~~. *Observed
+2026-12-06 for the two update columns; see the box below the table
+(T3.1).* Feature 002
 T5.1 recorded the open-screen removal path as unverified, and nobody
 has checked it since. Two documented facts:
 
@@ -105,6 +107,20 @@ facts fall. Task T4.3 observes which they are, and T3.1 corrects this
 table and `PROJECT.md` if they differ. Feature 008 §4's remark that the
 projector "receives and discards every pending insert and every
 rejection" is true only of a signed-in projector.
+
+> **Observed 2026-12-06 (T4.3, steps A2 and A6; Feature 014 T5.4).
+> Recorded 2026-12-10 (T3.1).** The table holds where it was tested.
+> - **Taken off the TV, signed in:** live. On the TV opened with "Open
+>   TV view" from the owner's browser, the photo left within a second
+>   or two. Read live, that tab's `realtime.subscription` rows ran as
+>   `authenticated` with the owner's `sub`.
+> - **Taken off the TV, signed out:** not sent. A private window (role
+>   `anon`) dropped it only at its next refresh, up to the full 30 s.
+> - **Deleted:** still inferred. The optional delete step (A5) passed,
+>   with the photo gone from both screens within ~30 s, but which path
+>   delivered it was not recorded.
+>
+> P2 stands, and so does "design every removal around the refresh".
 
 ### 1d. Timing
 
@@ -315,7 +331,7 @@ never writes, and the laptop is already signed in. *Alternative:* a
 signed-out TV, accepting up to 30 s on the screen the whole room
 watches. Provisional because it is an instruction to the organizer, and
 because its speed rests on §1c's reading of the documentation until
-T4.3 observes it.
+T4.3 observes it. *(T4.3 observed it on 2026-12-06: §1c's box.)*
 
 > **Amended 2026-12-05, from T4.2's cold review (planner role; T4.2a).**
 > "Skipped until it answers" had no bound when a request **never**

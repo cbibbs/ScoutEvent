@@ -67,7 +67,8 @@ in the slideshow, without ever deleting anything I might want later.
     learns of a removal from its 30-second background refresh, not
     live. A screen in the owner's signed-in browser, which the course
     TV is, does learn live. *Inferred from the provider's
-    documentation; Feature 011 T4.3 observes it.* Either way, once a
+    documentation; Feature 011 T4.3 observes it.* *Observed
+    2026-12-06 (Feature 011 T4.3 and design §1c's box).* Either way, once a
     screen knows, a removed photo that is on screen is cut at once,
     and a refresh already under way cannot bring it back (Feature 011
     US-51). The open-tab path was left unverified by this feature's

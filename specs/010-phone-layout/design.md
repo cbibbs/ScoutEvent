@@ -841,7 +841,8 @@ scenario.
 > change that takes a photo out of its view, and probably sends no
 > deletions at all, so such a screen learns from the 30-second refresh
 > (Feature 011 §1c, inferred from the provider's documentation and to
-> be observed at Feature 011 T4.3). Deletion reaches even the signed-in
+> be observed at Feature 011 T4.3; *observed for updates on
+> 2026-12-06, §1c's box*). Deletion reaches even the signed-in
 > TV only by the refresh. If Feature 011's P1 is overturned (a new
 > photo shown about 90 s after approval), a mistaken approval reaches
 > the TV in about 90 s rather than somewhere in the next pass; the

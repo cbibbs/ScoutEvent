@@ -24,8 +24,8 @@ wins.
 | Auth | Supabase Auth: email magic link for owners, **anonymous sign-in for co-approvers** | Owners sign in by email. A co-approver claiming an approver link gets a silent anonymous session, so RLS still keys on a real `auth.uid()` (Feature 009 design §1d). Guests never authenticate. **Anonymous sessions carry the `authenticated` role**, so any policy written `to authenticated` applies to them — the `events` write policy therefore carries an `is_anonymous` guard (Feature 009 §1e), without which anyone holding the public anon key could create events |
 | Database | Supabase Postgres | RLS is the access control layer; the browser talks to it directly |
 | Display photos | Supabase Storage | 1600px/2560px copies — every screen reads these. **Public-read today; decided to become a private bucket read through signed URLs** (Feature 006 design §6, `CONSTITUTION.md` decision 1). Not yet built |
-| Original photos | Cloudflare R2, private bucket — **or, on a paid Supabase plan, a private Supabase bucket** | Specced in Feature 006. **Pro's database half (`20261201000000`) is merged, applied and verified live (2026-12-01, Feature 006 T3P.19). Its client half, and a second migration it needs (`20261202000000`), are specced (Feature 006 §3c) and not built.** R2 is not built, and is gated on an unanswered billing question (T0.1). Chosen for free egress, not capacity, and only for originals — see that design's §1a for why display copies did not follow. **Amended 2026-11-30:** the same rule gives a plan-dependent answer. On Pro, originals belong in a private Supabase bucket, owner-only, failing closed whenever the project is not on a paid plan. R2 stays the only free-plan route. **The Wood Badge course builds the private Supabase bucket**: Pro was decided 2026-11-30 (`CONSTITUTION.md` row 7; Feature 006 §1a, "on a paid plan"; Feature 008 §15c, §15j) |
-| Realtime | Supabase Realtime (postgres_changes); **Broadcast on one private channel per event** for the TV's "now showing" report (Feature 012, specced 2026-12-03, not built) | Postgres Changes are always paired with a polling fallback. The Broadcast report stores nothing, so it has none and warns instead; see "Realtime" below |
+| Original photos | Cloudflare R2, private bucket — **or, on a paid Supabase plan, a private Supabase bucket** | Specced in Feature 006. **Pro's database half (`20261201000000`) is merged, applied and verified live (2026-12-01, Feature 006 T3P.19).** ~~**Its client half, and a second migration it needs (`20261202000000`), are specced (Feature 006 §3c) and not built.**~~ *Corrected 2026-12-10:* both are live. `20261202000000` applied on 2026-12-01. The client half reached `main` the same day after its cold review (Feature 006 T3.9), and was first exercised live on 2026-12-02 against `2ed82a6` (T3.10). The budget stays at 0 until Feature 008 T6.9, so no original has been kept yet. R2 is not built, and is gated on an unanswered billing question (T0.1). Chosen for free egress, not capacity, and only for originals — see that design's §1a for why display copies did not follow. **Amended 2026-11-30:** the same rule gives a plan-dependent answer. On Pro, originals belong in a private Supabase bucket, owner-only, failing closed whenever the project is not on a paid plan. R2 stays the only free-plan route. **The Wood Badge course builds the private Supabase bucket**: Pro was decided 2026-11-30 (`CONSTITUTION.md` row 7; Feature 006 §1a, "on a paid plan"; Feature 008 §15c, §15j) |
+| Realtime | Supabase Realtime (postgres_changes); **Broadcast on one private channel per event** for the TV's "now showing" report (Feature 012, specced 2026-12-03, ~~not built~~; *corrected 2026-12-10:* live since 2026-12-07 as `bfd7042`, and the live app code is now `cbe18a2`. Who may send and receive is not yet checked on the live project, Feature 012 T9.4) | Postgres Changes are always paired with a polling fallback. The Broadcast report stores nothing, so it has none and warns instead; see "Realtime" below |
 | QR codes | `qrcode.react` | Renders locally, no API call, no rate limit |
 | Fonts | Fraunces and Work Sans, **bundled woff2** via `next/font/local` (from DEPLOY-1) | No build-time download. `next/font/google` is banned by lint; see "Builds must not depend on the network" |
 | Image compression | `browser-image-compression` | Runs in the guest's browser before upload |
@@ -289,7 +289,8 @@ across every feature and should keep holding:
    tried it.
 5. **A realtime channel that members act on is private, and its
    policies follow rules 2 and 4's split.** *Added 2026-12-03 (Feature
-   012 §4b; specced, not built).* The TV's "now showing" report travels
+   012 §4b; ~~specced, not built~~ live since 2026-12-07 as `bfd7042`,
+   corrected 2026-12-10).* The TV's "now showing" report travels
    on `tv-now:<event id>`, a **private** Broadcast channel. The provider
    checks a join against policies on its `realtime.messages` table:
    - **Receive** is membership, `can_moderate_event()`, as for reading
@@ -308,6 +309,10 @@ across every feature and should keep holding:
      reports only when their phone reconnects (within about an hour).
    - As rule 4 says, the policies' effect is checked on the live project
      (Feature 012 T9.4), not assumed from the SQL.
+     *Status 2026-12-10:* the two policies were confirmed present by
+     effect on 2026-12-07 (T9.4's migration check). Their effect, who
+     can send and who can receive, is not yet checked: T9.4's steps 1-5
+     are still open.
 
 ## Reach changes made outside a feature
 
@@ -429,7 +434,7 @@ check whether its conclusion depended on it before reusing it (Feature
 | Supabase anonymous sign-ins | **30 per hour per IP address**, adjustable (Authentication → Rate Limits) | Checked against the provider's auth documentation on 2026-11-30 (Feature 009 T0.2). Per IP, so everyone on the venue's one shared connection (Feature 007 §1) shares it. Feature 009 needs one sign-in per co-approver per device, so 2-4 staff use a small fraction. Don't test it by exhausting it on the live project |
 | Supabase monthly active users | Free 50,000; Pro 100,000 (then $0.00325 each) | Checked 2026-11-30 (Feature 009 T0.4). **The documentation doesn't say whether anonymous users count.** Its rule ("distinct users who sign in or refresh their token") implies they do. Not a constraint either way: a handful of co-approvers plus the owner |
 | Supabase project pause | after 7 idle days | Wake it before an event |
-| Supabase Pro, for comparison | $25/mo: 250GB egress, 100GB storage, no pause | Not taken. **Pending decision for the February 2027 course** — see the open-decisions table in `CONSTITUTION.md` (row 7) and Feature 008 §11, which sets the criteria, the thresholds and the 2026-11-20 deadline. Money resolves egress, storage and the idle pause; it does **not** resolve moderation throughput, slideshow recency at 1500 photos, the absence of bulk download, or the auth-email rate limit. **Re-planned 2026-11-30:** the 11-20 deadline was missed. **Decided 2026-11-30: taken for the Wood Badge course**, from Fri 2027-01-22 to ~2027-03-22, at ~$49-75, downgrading once storage is under 1 GB (`CONSTITUTION.md` row 7; Feature 008 §11e, §15j). It also decides **where the required originals live** (row above, "Original photos") |
+| Supabase Pro, for comparison | $25/mo: 250GB egress, 100GB storage, no pause | *Corrected 2026-12-10: this row's opening was stale. Pro is **decided, upgrading Fri 2027-01-22, not yet taken** (the decision is at the end of this cell). The struck text is kept as history.* ~~Not taken. **Pending decision for the February 2027 course**~~ — see the open-decisions table in `CONSTITUTION.md` (row 7) and Feature 008 §11, which sets the criteria, the thresholds and the 2026-11-20 deadline. Money resolves egress, storage and the idle pause; it does **not** resolve moderation throughput, slideshow recency at 1500 photos, the absence of bulk download, or the auth-email rate limit. **Re-planned 2026-11-30:** the 11-20 deadline was missed. **Decided 2026-11-30: taken for the Wood Badge course**, from Fri 2027-01-22 to ~2027-03-22, at ~$49-75, downgrading once storage is under 1 GB (`CONSTITUTION.md` row 7; Feature 008 §11e, §15j). It also decides **where the required originals live** (row above, "Original photos") |
 | R2 storage | 10GB | ~2,500 originals. **Unverified and gating**: whether a payment method is required inside the free allowance, and whether the ceiling refuses writes or bills silently (Feature 006 T0.1). If it bills silently, Archive mode is cut rather than moved to Supabase |
 | R2 egress | unmetered | The reason it was chosen |
 | Vercel bandwidth | 100GB/mo (Hobby) | Far above need |
@@ -707,7 +712,8 @@ provider's documentation:
   - Inserted cards take the 400 ms settle rule.
 - **A subscriber is not told when a row leaves its view.** Added
   2026-12-01 (Feature 011 design §1c), **read from the provider's
-  documentation, not yet observed here**. Postgres Changes "authorizes
+  documentation, ~~not yet observed here~~** *and observed for updates
+  on 2026-12-06 (note below)*. Postgres Changes "authorizes
   every event against each subscriber", so an update that takes a row
   out of what the subscriber may read is not sent to it: a signed-out
   slideshow is never told a photo was rejected or taken off the TV,
@@ -719,8 +725,20 @@ provider's documentation:
   **design every removal around the poll.** It is the only path that
   reaches every screen, so its interval is the removal bound, and a
   poll made cheaper must still be able to report that a row has gone
-  (Feature 008 §2b-i). Feature 011 T4.3 observes this; correct this
-  paragraph from what it finds.
+  (Feature 008 §2b-i). ~~Feature 011 T4.3 observes this; correct this
+  paragraph from what it finds.~~
+  *Observed 2026-12-06 (Feature 011 T4.3, steps A2 and A6; Feature 014
+  T5.4); recorded here 2026-12-10 (Feature 011 T3.1).*
+  - **Updates behave as written.** On the TV opened from the owner's
+    signed-in browser, a photo taken off the TV left within a second or
+    two, by realtime. Its live `realtime.subscription` rows carried the
+    `authenticated` role and the owner's `sub`. On a signed-out screen
+    (a private window, role `anon`) it left only at the next refresh, up
+    to the full 30 s.
+  - **Deletions are still inferred.** The optional delete step (A5)
+    passed: the photo was gone from both screens within ~30 s. Which
+    path removed it was not recorded.
+  - So the rule above stands: design every removal around the poll.
   *Added 2026-12-05 (Feature 014; live 2026-12-05 as `a9869f0`):* the slideshow's
   poll keeps that ability with a smaller answer. It reads the ids in
   the slideshow, paged past the row cap (Free-tier limits), fetches
@@ -730,7 +748,8 @@ provider's documentation:
   abandoned**, because one poll runs at a time and a hung one would
   otherwise stop every later removal on a signed-out screen.
 - **Broadcast for state that is not stored.** *Added 2026-12-03 (Feature
-  012 §4a-§4d; specced, not built).* The TV's "now showing" report is a
+  012 §4a-§4d; ~~specced, not built~~ live since 2026-12-07 as `bfd7042`,
+  corrected 2026-12-10).* The TV's "now showing" report is a
   Broadcast message on a private channel. It writes no row, so **there
   is nothing to poll, and it is the one subscription without a polling
   fallback**. In place of the poll:
@@ -777,8 +796,9 @@ and the organizer's laptop is busy running the TV.
   includes status lines: a "Refreshing…" or "Couldn't refresh" message
   must never push the list down.
   *Extended 2026-12-03 (Feature 012).* The refresh rule and the empty
-  grid's top-up are built in its Merge A; the now row is Merge B, not
-  yet built. There are now
+  grid's top-up are built in its Merge A; the now row is Merge B, ~~not
+  yet built~~ *live since 2026-12-07 as `bfd7042` (corrected
+  2026-12-10)*. There are now
   three ways content can change under a tap, each with its own rule:
   - **Content that changes by itself** (the "On the TV now" row) keeps
     each item in its own place while it is shown, and is the same size
@@ -790,7 +810,7 @@ and the organizer's laptop is busy running the TV.
   - **A grid that refills itself** does so only when it is empty, so
     nothing already shown moves. The new cards ignore decisions for
     400 ms.
-  - *Added 2026-12-05 (Feature 013; Phase A live 2026-12-06 as `a225dca`), for the desktop
+  - *Added 2026-12-05 (Feature 013; Phase A live 2026-12-06 as `a225dca`, and its latest round as `7a2452c` the same day, corrected 2026-12-10), for the desktop
     grids:* **a card that slides** because another left or joined its grid
     (joined: Feature 011 T4.5/T4.7), for
     any reason including the person's own decision, ignores clicks on
@@ -874,7 +894,9 @@ synthetic data, a store of its own, and no path to the live project.
 Never point a check at production to save setting one up.
 
 *Added 2026-12-03 (Feature 012 §7).* The realtime fake is built in
-Merge A; the policy cases come with Merge B. Two things
+Merge A; the policy cases come with Merge B. *(2026-12-10: Merge B is
+live since 2026-12-07, so the stub and its policy cases are in
+`test:db`. The live check below, T9.4, is still open.)* Two things
 reach further without breaking that rule.
 - **`test:layout` gains a realtime fake** on the socket itself
   (`test/layout/realtime.ts`). It is **silent by default**, so no
@@ -893,7 +915,7 @@ reach further without breaking that rule.
   provider's enforcement. That check uses a one-off script run by hand,
   never by a command in this table.
 
-*Added 2026-12-05 (Features 013-015; the row cap built with Feature 014, live 2026-12-05; the rest specced, not built).* The fake
+*Added 2026-12-05 (Features 013-015; the row cap built with Feature 014, live 2026-12-05; ~~the rest specced, not built~~; corrected 2026-12-10: the event lock was built with Feature 013 Phase A and the image log with Feature 015, both live 2026-12-06).* The fake
 gets closer to the provider in two ways, and records one more thing:
 - **The row cap.** Every `photos` read returns at most 1,000 rows, its
   count unaffected, as the provider does by default (Free-tier limits).
