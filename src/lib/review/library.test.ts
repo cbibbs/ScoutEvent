@@ -291,17 +291,18 @@ describe("allMatchingActions (P1, P2)", () => {
   });
 
   it("offers Remove and Reject under the default filters", () => {
-    expect(allMatchingActions(F(), true)).toEqual(["removeFromSlideshow", "reject"]);
+    expect(allMatchingActions(F(), true)).toEqual(["removeFromSlideshow", "reject", "delete"]);
   });
 
   it("hides both for Rejected, and Remove for 'In slideshow: No'", () => {
-    expect(allMatchingActions(F({ status: "rejected" }), true)).toEqual([]);
-    expect(allMatchingActions(F({ status: "rejected", slideshow: "yes" }), true)).toEqual([]);
-    expect(allMatchingActions(F({ slideshow: "no" }), true)).toEqual(["reject"]);
-    expect(allMatchingActions(F({ status: "approved", slideshow: "no" }), true)).toEqual(["reject"]);
+    expect(allMatchingActions(F({ status: "rejected" }), true)).toEqual(["delete"]);
+    expect(allMatchingActions(F({ status: "rejected", slideshow: "yes" }), true)).toEqual(["delete"]);
+    expect(allMatchingActions(F({ slideshow: "no" }), true)).toEqual(["reject", "delete"]);
+    expect(allMatchingActions(F({ status: "approved", slideshow: "no" }), true)).toEqual(["reject", "delete"]);
     expect(allMatchingActions(F({ status: "approved", slideshow: "yes" }), true)).toEqual([
       "removeFromSlideshow",
       "reject",
+      "delete",
     ]);
   });
 

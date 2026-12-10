@@ -659,7 +659,7 @@ loosening):
         row (expected 0, got 3)`. The same `to anon`: **failed** with
         `visitor: a DELETE by ids deletes no photos row (expected 0, got
         1)`. Both removed; 125 passed, 0 failed again.
-- [ ] T6.2 **Implement the modules** (design §7b B2-B5, B9, §7d, §7e).
+- [x] T6.2 **Implement the modules** (design §7b B2-B5, B9, §7d, §7e).
       - In `library.ts`, the five functions. `fetchMatchingRows` follows
         `pagedMembers`' rules (`src/lib/slideshow/membership.ts`)
         exactly, with `narrowToLibrary` first and pages of 500.
@@ -674,6 +674,29 @@ loosening):
       - `npm run lint` and `tsc` are clean;
       - **breakage:** with the `stillMatching` filtering removed, the
         "ids left out" case fails. Restore it. Record each.
+
+      **Done 2026-12-10.**
+      - `fetchMatchingRows` (`pagedMembers`' rules copied, `membership.ts`
+        untouched), `matchingIds`, `deleteConfirmation`, `typedCount`,
+        `describeDeleteMatching`; `allMatchingActions` ends with
+        `"delete"` for the owner; `deletePhotos`' two hooks and
+        `skippedIds` (present only when `stillMatching` was given).
+      - `npm test`: **814 passed, 0 failed (38 files)**, so every T6.1
+        case is green. `tsc` and `npm run lint` clean.
+      - **Existing `deletePhotos` cases: none changed** (the diff of
+        `deletePhotos.test.ts` removes no line).
+      - **Spec gap, found here and fixed minimally:** design §7h and T6.3's
+        "changes by design" list name only the replaced case "does not offer
+        Delete before Phase B". Two other `allMatchingActions` cases pin
+        exact lists that now gain `"delete"` ("offers Remove and Reject under
+        the default filters"; "hides both for Rejected, and Remove for 'In
+        slideshow: No'", which expected `[]` / `["reject"]` and now expects
+        `["delete"]` / `["reject", "delete"]`). They cannot stay as written
+        next to the replaced case. Each edit only appends `"delete"`; no
+        assertion was loosened. Planner to add them to the list.
+      - **Breakage:** with the `if (…) allChunk = allChunk.filter(still)`
+        line removed, 3 cases failed ("ids left out", "an empty set", the
+        accounting case). Restored; 814 passed.
 - [ ] T6.3 **The fake, its guard rows, and the layout rows, written
       red** (design §7h; US-65, US-66).
       1. **Fake routes** in `test/layout/net.ts`, as §7h lists them:

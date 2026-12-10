@@ -244,9 +244,10 @@ export async function deletePhotos(
   photos: Photo[],
   opts?: DeleteOptions,
 ): Promise<DeleteResult> {
-  void opts; // Feature 013 §7d: wired in T6.2.
   const deletedIds = new Set<string>();
   const failures: DeleteFailure[] = [];
+  // Present in the result only when a stillMatching hook was given (§7d).
+  const skippedIds = opts?.stillMatching ? new Set<string>() : undefined;
   const fail = (batch: Photo[], reason: string, fileDeleted = false) => {
     for (const p of batch) failures.push({ id: p.id, reason, fileDeleted });
   };
@@ -254,8 +255,27 @@ export async function deletePhotos(
   const breakerTripped = () => consecutiveUnknown >= MAX_CONSECUTIVE_UNKNOWN;
 
   for (let start = 0; start < photos.length; start += CHUNK_SIZE) {
-    const allChunk = photos.slice(start, start + CHUNK_SIZE);
+    let allChunk = photos.slice(start, start + CHUNK_SIZE);
     const rest = () => photos.slice(start + CHUNK_SIZE);
+
+    // 0. Feature 013 §7b B3: of this chunk, only what still matches the caller's
+    // filters. An id left out is not touched. A check that could not be made keeps
+    // this chunk and the rest, and ends the run (the sweep still runs).
+    if (opts?.stillMatching) {
+      const still = await opts.stillMatching(allChunk.map((p) => p.id));
+      if (still === null) {
+        fail(allChunk, REASON_MATCH_NOT_CHECKED);
+        fail(rest(), REASON_MATCH_NOT_CHECKED);
+        break;
+      }
+      for (const p of allChunk) if (!still.has(p.id)) skippedIds!.add(p.id);
+      allChunk = allChunk.filter((p) => still.has(p.id));
+      if (allChunk.length === 0) {
+        // Nothing of this chunk to do, and it counts as handled (§7b B9).
+        opts.onProgress?.(Math.min(start + CHUNK_SIZE, photos.length), photos.length);
+        continue;
+      }
+    }
 
     // 1. Reservations.
     const { data: reservations, error: reservationError } = await supabase
@@ -447,6 +467,10 @@ export async function deletePhotos(
       }
     }
 
+    // The chunk reached the end of its row step (§7b B9). A chunk that ended the
+    // run before this point (a failed check or read, a Storage error) is not reported.
+    opts?.onProgress?.(Math.min(start + CHUNK_SIZE, photos.length), photos.length);
+
     // An original that could not be confirmed gone (refused, denied or
     // unknown) will recur on every remaining chunk: stop.
     if (stopAfterChunk) {
@@ -479,7 +503,12 @@ export async function deletePhotos(
   const eventIds = [...new Set(photos.map((p) => p.event_id))];
   const sweep = eventIds.length > 0 ? await sweepOrphans(supabase, eventIds) : undefined;
 
-  return sweep ? { deletedIds, failures, sweep } : { deletedIds, failures };
+  return {
+    deletedIds,
+    failures,
+    ...(sweep ? { sweep } : {}),
+    ...(skippedIds ? { skippedIds } : {}),
+  };
 }
 
 // Deletes, for each event, every object in its `originals` folder that no
