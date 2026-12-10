@@ -9,6 +9,9 @@ still learn that a photo has left the slideshow. At the **Fri
 2027-01-08 capacity checkpoint** it is second in the cut order put to
 the organizer, after K6 (Feature 008 §15g). Design §10 gives its cost
 and what is lost if it is cut.
+*History, noted 2026-12-10:* live on 2026-12-05. The 01-08 cut order
+was withdrawn on 2026-12-07, with nothing left to cut (Feature 008
+design §15e).
 
 ## Problem
 

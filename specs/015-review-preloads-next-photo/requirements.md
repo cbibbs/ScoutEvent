@@ -6,6 +6,9 @@ Builds on Features 004, 009 and 010. Plan item **F008 K6** (Feature
 **Fri 2027-01-08 capacity checkpoint** it is **first** in the cut order
 put to the organizer (Feature 008 §15g). Design §8 gives its cost and
 what is lost if it is cut.
+*History, noted 2026-12-10:* live on 2026-12-06. The 01-08 cut order
+was withdrawn on 2026-12-07, with nothing left to cut (Feature 008
+design §15e).
 
 It is grounded in Feature 008 §5a, which puts a reviewer at about 3
 seconds a photo when the image is already on screen and about 8 when

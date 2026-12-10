@@ -845,7 +845,11 @@ course (design §1a, "on a paid plan").
       match only** (`organizer_id = auth.uid()`, as `20261005000000`),
       never `can_moderate_event()`. Verify that a co-approver session
       is refused both, once Feature 009 exists.
-- [ ] T3P.5 `attach_photo_original()`'s path guard names this bucket's
+- [ ] T3P.5 **Superseded 2026-12-01, not to be built** *(label moved to
+      the front 2026-12-10, so the open box isn't read as work
+      outstanding)*. The reservation replaced the path guard (T3P.13-
+      T3P.15).
+      `attach_photo_original()`'s path guard names this bucket's
       path shape. Upload sequencing (T3.3) writes to this bucket with the
       guest's anonymous client. No route handler.
       **Superseded 2026-12-01** (design §3b): the path guard is now the
@@ -1259,7 +1263,14 @@ implementer's.
           observes whether completion is re-checked at all, and records
           the answer in A16.
         - Tick when T3P.25 is live and T6.9 step 6b is recorded.
-- [ ] T3P.22 **Small follow-ups** (T3P.18 findings 4 and 5). None blocks.
+- [x] T3P.22 **Small follow-ups** (T3P.18 findings 4 and 5). None blocks.
+      *Ticked 2026-12-10: its own condition, "T3P.24 and T3P.26 are
+      done", has held since 2026-12-01.* All four folds were checked:
+      - the harness case "a missing budget row refuses" is in
+        `test/db/cases.sql`;
+      - `display_bytes` is optional in `types.ts`;
+      - design §7 says bulk download filters by status;
+      - `PROJECT.md`'s policy table notes the INSERT policy's name.
       - Add a harness case for a missing budget row; a probe shows it
         fails closed.
       - `types.ts:42` types `display_bytes` as required, but it is
@@ -2047,6 +2058,11 @@ applies.
       as the measured residual risk an event carries on a bad network,
       so the decision to live with it is made against numbers.
 - [ ] T5.6 Redeploy to production.
+      *Stale, noted 2026-12-10:* since 2026-11-30 every push to `main`
+      deploys (`PROJECT.md`, "Migrations and deploy order"). There is no
+      separate redeploy step. What is built of this feature is live:
+      the client half since 2026-12-01 (T3.9, T3.10). The box stays
+      open because Phase 2, Phase 4 and the R2 path are not built.
 
 ## Depends on / pairs with
 

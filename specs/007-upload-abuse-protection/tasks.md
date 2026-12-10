@@ -39,7 +39,12 @@ where applicable, verified) — per `specs/CONSTITUTION.md`.
       event'`, `'uploads are paused for this event'` and `'event photo
       limit reached'` — so the client's error mapping works against the
       live function rather than only against the migration file.
-- [ ] T1.4 Set a `file_size_limit` on the `photos` bucket so oversized
+- [x] T1.4 *Ticked 2026-12-10 (spec housekeeping): its own text below
+      shows it done on 2026-09-21. The method changed to T7.4's, and the
+      limit was verified live under T1.3 as `8388608`. Whether an
+      oversized file is actually refused is a separate check, T5.3
+      (Feature 008 T1.5), and still open.*
+      Set a `file_size_limit` on the `photos` bucket so oversized
       objects are refused by the storage layer, not only by the browser
       (design §3). **Superseded by T7.4**: `storage.buckets` is an
       ordinary table, so this is now an `update storage.buckets set
@@ -117,6 +122,9 @@ where applicable, verified) — per `specs/CONSTITUTION.md`.
       confirmed live.
 - [ ] T5.3 Confirm the storage `file_size_limit` refuses an oversized
       object … Blocked on T1.4.
+      *Stale, noted 2026-12-10:* no longer blocked. T1.4 was done on
+      2026-09-21 (above). The check is scheduled as Feature 008 T1.5
+      (K1, by 2027-01-15).
 - [ ] T5.4 With a slideshow open, disable moderation and confirm the QR
       disappears within a poll without a reload … Still only the
       *initial render* is confirmed live (this round re-confirmed the
@@ -134,7 +142,15 @@ where applicable, verified) — per `specs/CONSTITUTION.md`.
 - [ ] T5.6 Confirm the guest sees the "event is full" message rather
       than a generic failure, and that it offers no retry. Not done —
       blocked on T1.3.
+      *Stale, noted 2026-12-10:* no longer blocked. T1.3 was done on
+      2026-09-21. The check is scheduled as Feature 008 T1.3 (K1, by
+      2027-01-15).
 - [ ] T5.7 Redeploy to production. Deliberately not done.
+      *Stale, noted 2026-12-10:* since 2026-11-30 every push to `main`
+      deploys (`PROJECT.md`, "Migrations and deploy order"). This
+      feature's code has been in every Production deploy since then.
+      There is no separate step left. The box stays open because it was
+      never done as written.
 
 ## Phase 6 — Review rework (all found reviewing 72d8e3a)
 

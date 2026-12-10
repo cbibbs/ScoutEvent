@@ -10,6 +10,10 @@ that is built but unverified says so in its own text instead.
 the staff weekend**, whatever Q8 decides. Most likely built 01-04 to
 01-15, before C25. If the staff weekend falls before 01-15, this moves
 ahead of Feature 009 Phases 3-5 (Feature 008 §15e).
+*History, noted 2026-12-10:* it was built in December instead. Live
+2026-12-02 as `2ed82a6`, with the owner's phone check passed the same
+day (T5.3), before C25 and before Feature 009 Phases 3-5. Its later
+batches (T5.6, T5.7) are live too.
 
 **How verification works here.** Phase 1 builds the automated layout
 check (design §7) first and runs it against today's screens, where most
@@ -374,11 +378,23 @@ design §8). If T0.1 overturns one, change the spec before the code.
 
 ## Phase 5 — Verify and ship
 
-- [ ] T5.1 **Everything green:** `npm run lint`, `npm run build`,
+- [x] T5.1 **Everything green:** `npm run lint`, `npm run build`,
       `npm test`, and `npm run test:layout` on all five projects.
       Record the counts and where the screenshots are. A row that cannot
       pass is a spec problem: stop and fix the spec (design §3-§4), do
       not loosen the assertion.
+      *Ticked 2026-12-10 (spec housekeeping): its condition has been met
+      since 2026-12-02, and the counts were recorded, but not under this
+      box.*
+      - **Before the review:** at `eab2992` (T3.10), `test:layout` had
+        325 passed and 0 failed, `npm test` 246, `test:db` 115, and lint
+        and build were clean.
+      - **On the merged tree:** at `2ed82a6` (T5.2 round 2), 386 layout
+        rows on all five projects, 0 failing; 250 unit tests, 115 db
+        tests; lint and build clean.
+      - **Screenshots:** one per scenario per project, saved to
+        `test-results/layout/` (design §7c; T1.3). They are run
+        artifacts and not committed.
 > **T5.2 round 1, 2026-12-01: No-go.** One blocking defect and one to fix
 > with it. Neither is a regression against production, which has no
 > decision rule at all.

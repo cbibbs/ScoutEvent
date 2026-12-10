@@ -68,6 +68,11 @@ where applicable, verified) — per `specs/CONSTITUTION.md`.
       at a time) still need an authenticated in-browser pass — no login
       session was available in the sandbox that implemented this.
 - [ ] T5.3 Redeploy to production.
+      *Stale, noted 2026-12-10:* since 2026-11-30 every push to `main`
+      deploys (`PROJECT.md`, "Migrations and deploy order"), and this
+      feature's code has been in every Production deploy since then.
+      There is no separate step left. T5.2's live check is scheduled as
+      Feature 008 T1.6 (K1).
 
 ## Deferred (see design §5 — not part of this feature)
 

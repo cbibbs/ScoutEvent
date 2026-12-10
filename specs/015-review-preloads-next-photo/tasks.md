@@ -14,6 +14,11 @@ one does.
 cut order (K6, then K5, then K4) put to the organizer (Feature 008
 §15g). Cutting it loses speed, not safety (design §8). Record the
 organizer's decision here.
+*History, noted 2026-12-10:* there is no decision to record. This
+feature went live on 2026-12-06 as `294b945`, and its T5.7 follow-up as
+`7a2452c`. The 01-08 cut order was withdrawn on 2026-12-07, because
+K4's Phase A, K5 and K6 were all live, leaving nothing to cut (Feature
+008 design §15e, the 01-08 row).
 
 **How verification works here** (design §6):
 

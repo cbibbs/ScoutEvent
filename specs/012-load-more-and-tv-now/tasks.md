@@ -19,7 +19,10 @@ ships as two merges, each with its own cold review:
   - Phase 8 follows Feature 011's T2.2. If Feature 011 is not merged by
     **Mon 2027-01-11**, build Phase 8 on today's `Slideshow.tsx`
     instead (design §4i).
-  - Most likely built 01-04 to 01-15.
+  - Most likely built 01-04 to 01-15. *(History, noted 2026-12-10:
+    Merge B was built in December and went live on 2026-12-07 as
+    `bfd7042`. The live app code is now `cbe18a2`. T9.4 is still
+    open.)*
 
   **Re-planned 2026-12-07** (design §4i's and §9's boxes):
   - **Phase 5R comes first and ships on its own**: Feature 011 T4.8,

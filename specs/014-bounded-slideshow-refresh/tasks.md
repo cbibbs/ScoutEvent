@@ -18,6 +18,11 @@ If it is cut, design §11's no-code mitigation applies: raise "Max
 rows" above the event's photo limit before S1. If time is short but it
 is not cut, its smallest form is §2b's paging alone (~1.5 lane-days).
 Record the organizer's decision here.
+*History, noted 2026-12-10:* none of this applies now. This feature went
+live on 2026-12-05 as `a9869f0` (T5.3), and its live observation is
+recorded (T5.4). The 01-08 cut order was withdrawn on 2026-12-07,
+because K4's Phase A, K5 and K6 were all live by 12-06, leaving nothing
+to cut (Feature 008 design §15e, the 01-08 row).
 
 **How verification works here** (design §10):
 

@@ -20,7 +20,10 @@ where applicable, verified) — per `specs/CONSTITUTION.md`.
       `host`, giving `http://localhost:3000/e/wood-badge-8a1dcb`) and
       with spoofed `x-forwarded-proto`/`x-forwarded-host` (correctly
       takes precedence).
-- [ ] T1.2 Derive the guest URL client-side as `{origin}/e/{slug}`
+- [ ] T1.2 **Superseded, not to be done** *(label moved to the front
+      2026-12-10, so the open box isn't read as work outstanding)*.
+      Phase 5 fix 1 replaced it.
+      Derive the guest URL client-side as `{origin}/e/{slug}`
       using the `ShareLinks` origin pattern; render no QR until origin
       is known (design §1). **Superseded, not done** — this is the
       pattern design §1 was rewritten to explicitly forbid (it's the
@@ -97,6 +100,10 @@ where applicable, verified) — per `specs/CONSTITUTION.md`.
       bottom-right, white/opaque, no collision with a long name.
 - [ ] T4.5 Redeploy to production. Deliberately skipped — instructed not
       to deploy.
+      *Stale, noted 2026-12-10:* since 2026-11-30 every push to `main`
+      deploys (`PROJECT.md`, "Migrations and deploy order"), and this
+      feature's code has been in every Production deploy since then.
+      There is no separate step left.
 
 ## Phase 5 — Review fixes (2026-09-17)
 

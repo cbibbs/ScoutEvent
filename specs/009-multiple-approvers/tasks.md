@@ -214,12 +214,24 @@ Deployable on its own. Nothing here depends on Phases 2-5.
       handling the displayed photo being decided elsewhere. The
       subscription is the fast path; T1.2's precondition remains the
       guarantee. Design §8 (US-36, fourth clause).
-- [ ] T1.11 Verify Phase 1 with **two browser sessions as the same
+- [x] T1.11 Verify Phase 1 with **two browser sessions as the same
       owner** (which is possible today, and is the only concurrency
       test runnable before Phase 3): decide the same photo from both,
       confirm first-wins and the second is told; decide ~15 photos in
       one while the other pages, and confirm no pending photo is
       skipped. Record what was and was not covered.
+      *Ticked 2026-12-10 (spec housekeeping) on the record below.* This
+      was live run 1, 2026-11-30: laptop and phone, both signed in as
+      the owner.
+      - **Covered live:** first-wins, with the second session told,
+        three ways (queue live, queue stale, grid stale).
+      - **Not covered live:** "~15 in one while the other pages", along
+        with T1.3, T1.7 and T1.9. Phones had no grid. The status block
+        below records this.
+      - **Why the box can close:** by the organizer's decision that day,
+        there is no manual run 2. Those paths got automated rows, each
+        seen failing under a named breakage. T1.6's row is the "other
+        pages" case. All were ticked on 2026-12-03.
 - [x] T1.12 Build, lint, deploy. Confirm single-reviewer review is
       unchanged in feel: approve/reject/skip, keyboard shortcuts,
       exit-to-grid, and the empty-queue state.
@@ -340,7 +352,7 @@ Known gaps, accepted for now and none blocking:
   dropped from it, which closes a related gap: a photo not yet held,
   decided mid-request, could come back as a waiting card.
 
-- [ ] T1.13 **Slideshow and Library "Load more" still page with
+- [x] T1.13 **Slideshow and Library "Load more" still page with
       `.range()`**, so they have the same skipped-row defect as Needs
       Review had: a row decided between pages shifts the window. T1.6
       named only Needs Review, and design §7a's "same defect, same fix"
@@ -358,6 +370,12 @@ Known gaps, accepted for now and none blocking:
       sections move to keyset paging there, with the shared Library
       filter. This box is ticked when Feature 013's US-64 rows pass and
       its Phase A is live (its T5.3), not before.
+      *Ticked 2026-12-10: both hold.* The US-64 rows (slideshow, Library
+      newest, Library oldest) pass, and no `.range(` is left on
+      `photos` reads in `PhotoManager.tsx` or the server page (Feature
+      013 T4.1). Phase A went live on 2026-12-06 as `a225dca` (Feature
+      013 T5.3). Its later round, `7a2452c`, kept the full run at 0
+      failed.
 
 ## Phase 2 — The migration (the ten predicates)
 
