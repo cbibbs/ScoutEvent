@@ -591,7 +591,7 @@ loosening):
 - `approver-views.spec.ts`: its header comment ("Select all matching"
   is not built) is stale. Correct the comment only.
 
-- [ ] T6.1 **Tests first: unit cases and the security case** (design
+- [x] T6.1 **Tests first: unit cases and the security case** (design
       §7h; US-65, US-66; B1-B5, B9).
       1. **Skeletons.** In `library.ts`, add `MATCHING_PAGE`,
          `fetchMatchingRows`, `matchingIds`, `deleteConfirmation`,
@@ -627,6 +627,38 @@ loosening):
         failures and the passing run.
       - If any refusal shows as `permission denied` rather than 0 rows,
         record which, and assert that (§7h).
+
+      **Done 2026-12-10.**
+      - *Skeletons:* `MATCHING_PAGE`, `fetchMatchingRows`, `matchingIds`,
+        `deleteConfirmation`, `typedCount`, `describeDeleteMatching` (all
+        throw "not implemented"); `deletePhotos(…, opts?)` with
+        `DeleteOptions`, `skippedIds?` on the result and
+        `REASON_MATCH_NOT_CHECKED`, ignoring the options.
+      - *`npm test`, red:* baseline 783 passed (38 files). With the new
+        cases: **29 failed, 785 passed, 814 total**. Failures: 20 "not
+        implemented" (the library functions); `allMatchingActions` on its
+        assertion (`reject` where `delete` was expected); the new
+        `deletePhotos` cases on assertions (no `onProgress` calls, no
+        `skippedIds`, the hooks never called). No type or import error.
+        Three new `deletePhotos` cases pass today, as baselines: the two
+        "No options" cases, and "a Storage error in chunk 1 gives no
+        `onProgress` call" (true of code that never calls it). One old
+        case, "does not offer Delete before Phase B", is replaced as
+        listed.
+      - *`npm run test:db`:* the new case **passes** on the existing
+        policies (125 passed, 0 failed).
+      - *Which refusals are which:* for `A`, `X` and `N` every DELETE is 0
+        rows and `orphan_originals` / `owner_objects_present` raise 42501
+        (asserted as SQLSTATE 42501). For the visitor the DELETEs on
+        `photos` and `storage.objects` are **0 rows**, not an error, and
+        `photo_originals`, `orphan_originals` and `owner_objects_present`
+        are **`permission denied`**; each is asserted as it is.
+      - *Breakage, by hand, not committed:* `create policy t_break on
+        public.photos for delete to authenticated using (true)` at the top
+        of the case: **failed** with `A: a DELETE by ids deletes no photos
+        row (expected 0, got 3)`. The same `to anon`: **failed** with
+        `visitor: a DELETE by ids deletes no photos row (expected 0, got
+        1)`. Both removed; 125 passed, 0 failed again.
 - [ ] T6.2 **Implement the modules** (design §7b B2-B5, B9, §7d, §7e).
       - In `library.ts`, the five functions. `fetchMatchingRows` follows
         `pagedMembers`' rules (`src/lib/slideshow/membership.ts`)
