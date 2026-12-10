@@ -31,11 +31,16 @@ import {
 import {
   allMatchingActions,
   confirmMatching,
+  deleteConfirmation,
+  describeDeleteMatching,
   describeFilters,
   describeMatching,
   fetchLibraryDays,
+  fetchMatchingRows,
   libraryAfter,
+  matchingIds,
   narrowToLibrary,
+  typedCount,
   type MatchingAction,
 } from "@/lib/review/library";
 import { offerAllMatching, selectShown } from "@/lib/review/selection";
@@ -287,6 +292,16 @@ export function PhotoManager({
   };
   const allMatchingActive = allMatching !== null && allMatching.filters === filters;
   const [matchingBusy, setMatchingBusy] = useState(false);
+  // A deletion of all matching photos is running: how far, of how many (§7b B7, B9).
+  // It locks every Library control and arms the leave-page prompt.
+  const [deleteRun, setDeleteRun] = useState<{ done: number; total: number } | null>(null);
+  const deleteRunning = deleteRun !== null;
+  useEffect(() => {
+    if (!deleteRunning) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [deleteRunning]);
   // Every filter change clears the Library's selection, the page's and "all
   // matching", in the same update: until the re-read lands the grid still holds
   // the old cards, and a selection left over would offer page-level actions (Put back
@@ -1240,6 +1255,74 @@ export function PhotoManager({
     }
   }
 
+  // Delete every photo the Library's filters select (Feature 013 §7c). Read first,
+  // then the owner types the count back; `deletePhotos` removes originals, display
+  // copies and rows chunk by chunk, leaving alone what stopped matching since.
+  async function deleteAllMatching() {
+    if (!allMatchingActive || matchingBusy || deleteRun || !(owner && canDelete)) return;
+    const f = filters;
+    const sel = allMatchingRef.current;
+    setDecisionNotice(null);
+    setDeleteNotice(null);
+    setMatchingBusy(true);
+    try {
+      const read = await fetchMatchingRows(supabase, eventId, f);
+      // The selection or the filters changed while it was read: stop, quietly (B11).
+      if (filtersRef.current !== f || allMatchingRef.current !== sel) return;
+      if (!read.ok) {
+        setDecisionNotice("Couldn't read those photos. Check your connection and try again. Nothing was deleted.");
+        return;
+      }
+      const rows = read.rows;
+      if (rows.length === 0) {
+        setDecisionNotice("None of the matching photos is left to delete.");
+        return;
+      }
+      const onTv = rows.filter((p) => p.status === "approved" && p.in_slideshow).length;
+      const typed = window.prompt(deleteConfirmation(rows.length, describeFilters(f, dayLabel), onTv));
+      if (typed === null) return;
+      if (!typedCount(typed, rows.length)) {
+        setDecisionNotice("Nothing was deleted: the number typed didn't match.");
+        return;
+      }
+      setDeleteRun({ done: 0, total: rows.length });
+      let result: Awaited<ReturnType<typeof deletePhotos>> | null = null;
+      try {
+        result = await deletePhotos(supabase, rows, {
+          onProgress: (done, total) => setDeleteRun({ done, total }),
+          stillMatching: (ids) => matchingIds(supabase, eventId, f, ids),
+        });
+      } catch (e) {
+        setDeleteNotice({
+          summary: "Delete stopped unexpectedly. Refresh the page to see what was removed.",
+          reasons: [{ reason: e instanceof Error ? e.message : String(e), count: 1 }],
+        });
+      }
+      await reloadFirstPages();
+      if (result) {
+        if (result.deletedIds.size > 0) reconcileAfterDelete(result.deletedIds);
+        const summary = describeDeleteMatching({
+          confirmed: rows.length,
+          deleted: result.deletedIds.size,
+          skipped: result.skippedIds?.size ?? 0,
+          failed: result.failures.length,
+        });
+        if (result.failures.length > 0) {
+          setDeleteNotice({ summary, reasons: summarizeFailures(result.failures) });
+        } else {
+          setDecisionNotice(summary);
+        }
+      }
+      void refreshCounts();
+      // The selection always ends, whatever happened (B8).
+      setLibrarySelected(new Set());
+      setAllMatchingNow(null);
+    } finally {
+      setDeleteRun(null);
+      setMatchingBusy(false);
+    }
+  }
+
   // What the Needs review section shows (design §2c). The count is "not known"
   // until a server count has come back, whatever the placeholder holds.
   const view = needsReviewView({
@@ -1694,6 +1777,7 @@ export function PhotoManager({
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--color-ink-faint)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2"><circle cx="11" cy="11" r="7" /><path d="M21 21 L16.5 16.5" /></svg>
               <input
                 className="input w-[220px] py-2 pl-8 text-[13.5px]"
+                disabled={deleteRunning}
                 placeholder="Search by name…"
                 value={searchInput}
                 onChange={(e) => {
@@ -1707,6 +1791,7 @@ export function PhotoManager({
             <select
               className="select-chip appearance-none"
               aria-label="Uploaded"
+              disabled={deleteRunning}
               value={filters.day ?? ""}
               onFocus={() => void fetchDays()}
               onChange={(e) => changeFilters({ day: e.target.value || null })}
@@ -1720,6 +1805,7 @@ export function PhotoManager({
             </select>
             <select
               className="select-chip appearance-none"
+              disabled={deleteRunning}
               value={filters.status}
               onChange={(e) =>
                 changeFilters({ status: e.target.value as LibraryFilters["status"] })
@@ -1731,6 +1817,7 @@ export function PhotoManager({
             </select>
             <select
               className="select-chip appearance-none"
+              disabled={deleteRunning}
               value={filters.slideshow}
               onChange={(e) =>
                 changeFilters({ slideshow: e.target.value as LibraryFilters["slideshow"] })
@@ -1742,6 +1829,7 @@ export function PhotoManager({
             </select>
             <select
               className="select-chip appearance-none"
+              disabled={deleteRunning}
               value={filters.sort}
               onChange={(e) =>
                 changeFilters({ sort: e.target.value as LibraryFilters["sort"] })
@@ -1752,6 +1840,7 @@ export function PhotoManager({
             </select>
             <button
               type="button"
+              disabled={deleteRunning}
               onClick={() => {
                 setLibrarySelectMode((v) => !v);
                 setLibrarySelected(new Set());
@@ -1819,6 +1908,7 @@ export function PhotoManager({
                     setAllMatchingNow(null);
                   }}
                   busy={matchingBusy}
+                  progress={deleteRun}
                   offer={
                     !allMatchingActive &&
                     offerAllMatching({
@@ -1841,7 +1931,7 @@ export function PhotoManager({
                           count: library.count,
                           note: "To put photos on the TV, select them on the page.",
                           actions: allMatchingActions(filters, owner)
-                            .filter((a): a is "removeFromSlideshow" | "reject" => a !== "delete")
+                            .filter((a) => a !== "delete" || (owner && canDelete))
                             .map((a: MatchingAction) =>
                               a === "removeFromSlideshow"
                                 ? {
@@ -1849,11 +1939,17 @@ export function PhotoManager({
                                     tone: "primary" as const,
                                     onClick: () => void bulkAllMatching("removeFromSlideshow"),
                                   }
-                                : {
-                                    label: "Reject",
-                                    tone: "plain" as const,
-                                    onClick: () => void bulkAllMatching("reject"),
-                                  },
+                                : a === "reject"
+                                  ? {
+                                      label: "Reject",
+                                      tone: "plain" as const,
+                                      onClick: () => void bulkAllMatching("reject"),
+                                    }
+                                  : {
+                                      label: "Delete",
+                                      tone: "danger" as const,
+                                      onClick: () => void deleteAllMatching(),
+                                    },
                             ),
                         }
                       : null
@@ -1898,7 +1994,7 @@ export function PhotoManager({
               {filters.sort === "newest" && (
                 <div className="mb-3 flex h-8 items-center">
                   {(library.fresh?.length ?? 0) > 0 && (
-                    <button type="button" className="btn btn-outline btn-sm" onClick={() => void showNewLibrary()}>
+                    <button type="button" className="btn btn-outline btn-sm" disabled={deleteRunning} onClick={() => void showNewLibrary()}>
                       {library.fresh!.length} new · Show
                     </button>
                   )}
@@ -1922,6 +2018,7 @@ export function PhotoManager({
                       {librarySelectMode && (
                         <button
                           type="button"
+                          disabled={deleteRunning}
                           onClick={() => {
                             if (!cardReady("lib", photo.id)) return;
                             // Unticking a card ends "all matching": a filtered write
@@ -1955,7 +2052,7 @@ export function PhotoManager({
                       {photo.status === "approved" ? (
                         <>
                           <button
-                            disabled={busyIds.has(photo.id)}
+                            disabled={busyIds.has(photo.id) || deleteRunning}
                             onClick={() => {
                               if (!cardReady("lib", photo.id)) return;
                               void (photo.in_slideshow ? removeFromSlideshow(photo) : addToSlideshow(photo));
@@ -1966,7 +2063,7 @@ export function PhotoManager({
                           </button>
                           <div className="flex gap-2">
                             <button
-                              disabled={busyIds.has(photo.id)}
+                              disabled={busyIds.has(photo.id) || deleteRunning}
                               onClick={() => {
                                 if (cardReady("lib", photo.id)) void reject(photo);
                               }}
@@ -1976,7 +2073,7 @@ export function PhotoManager({
                             </button>
                             {canDelete && (
                               <button
-                                disabled={busyIds.has(photo.id)}
+                                disabled={busyIds.has(photo.id) || deleteRunning}
                                 onClick={() => {
                                   if (cardReady("lib", photo.id)) void deleteOne(photo);
                                 }}
@@ -1990,7 +2087,7 @@ export function PhotoManager({
                       ) : (
                         <>
                           <button
-                            disabled={busyIds.has(photo.id)}
+                            disabled={busyIds.has(photo.id) || deleteRunning}
                             onClick={() => {
                               if (cardReady("lib", photo.id)) void restore(photo);
                             }}
@@ -2000,7 +2097,7 @@ export function PhotoManager({
                           </button>
                           {canDelete && (
                             <button
-                              disabled={busyIds.has(photo.id)}
+                              disabled={busyIds.has(photo.id) || deleteRunning}
                               onClick={() => {
                                 if (cardReady("lib", photo.id)) void deleteOne(photo);
                               }}
@@ -2026,7 +2123,7 @@ export function PhotoManager({
                   </span>
                   <button
                     className="btn btn-outline btn-sm"
-                    disabled={loadingMore.has("library")}
+                    disabled={loadingMore.has("library") || deleteRunning}
                     onClick={loadMoreLibrary}
                   >
                     {loadingMore.has("library") ? "Loading…" : `Load ${LIBRARY_PAGE_SIZE} more`}

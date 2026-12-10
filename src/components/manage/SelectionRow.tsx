@@ -12,7 +12,7 @@ import type { ReactNode } from "react";
 export type MatchingActionButton = {
   label: string;
   onClick: () => void;
-  tone: "primary" | "plain";
+  tone: "primary" | "plain" | "danger";
 };
 
 export function SelectionRow({
@@ -23,6 +23,7 @@ export function SelectionRow({
   onClear,
   offer,
   allMatching,
+  progress,
   busy = false,
   children,
 }: {
@@ -37,6 +38,8 @@ export function SelectionRow({
   offer?: { count: number; onClick: () => void } | null;
   /** All matching photos are selected: only actions that take photos off the screen (P1). */
   allMatching?: { count: number; note: string; actions: MatchingActionButton[] } | null;
+  /** A deletion is running (Feature 013 §7b B9): "Deleting… N of M" in place of the count. */
+  progress?: { done: number; total: number } | null;
   busy?: boolean;
   /** The grid's page-level bulk actions, shown while a selection of cards exists. */
   children?: ReactNode;
@@ -62,7 +65,11 @@ export function SelectionRow({
       >
         Select all shown
       </button>
-      {allMatching ? (
+      {progress ? (
+        <span className="shrink-0 text-[13.5px] font-bold">
+          Deleting… {progress.done} of {progress.total}
+        </span>
+      ) : allMatching ? (
         <span className="shrink-0 text-[13.5px] font-bold">
           All {allMatching.count} matching selected
         </span>
@@ -102,7 +109,11 @@ export function SelectionRow({
               disabled={busy}
               onClick={a.onClick}
               className={`btn btn-sm shrink-0 ${
-                a.tone === "primary" ? "btn-primary" : "border border-white/35 bg-transparent text-white"
+                a.tone === "primary"
+                  ? "btn-primary"
+                  : a.tone === "danger"
+                    ? "bg-danger text-white"
+                    : "border border-white/35 bg-transparent text-white"
               }`}
             >
               {a.label}
