@@ -96,7 +96,7 @@ export async function openManage(
   opts: { waitHydrated?: boolean } = {},
 ): Promise<void> {
   const s = manageScenario(scenario);
-  net.scenario = { db: s.db, event: s.event as unknown as Record<string, unknown> };
+  net.scenario = { db: s.db, event: s.event as unknown as Record<string, unknown>, originals: s.originals };
   await page.goto(`/fixtures/manage?s=${scenario}`, { waitUntil: "domcontentloaded" });
   if (opts.waitHydrated !== false) await hydrated(page);
 }

@@ -697,7 +697,7 @@ loosening):
       - **Breakage:** with the `if (…) allChunk = allChunk.filter(still)`
         line removed, 3 cases failed ("ids left out", "an empty set", the
         accounting case). Restored; 814 passed.
-- [ ] T6.3 **The fake, its guard rows, and the layout rows, written
+- [x] T6.3 **The fake, its guard rows, and the layout rows, written
       red** (design §7h; US-65, US-66).
       1. **Fake routes** in `test/layout/net.ts`, as §7h lists them:
          - `photo_originals`;
@@ -723,6 +723,40 @@ loosening):
         failed, as T3.1 did;
       - **if any row needs a public-endpoint probe, stop:** that is a
         finding for the planner.
+
+      **Done 2026-12-10** (fake, guard rows, layout rows written; ticked
+      because its own Verify passed).
+      - *Fake* (`test/layout/net.ts`): `GET photo_originals` from
+        `scenario.originals`; Storage `remove` for both buckets (answers
+        the names still present, marks them removed; originals present only
+        while reserved), `failStorageRemove(on)`; photos DELETE by
+        `id=in.`, with the **delete lock** (400 with no `id=in.` filter),
+        the one-shot `holdPhotoDeletes()`, rows removed in place;
+        `rpc/orphan_originals` answers `[]`. `ManageScenario.originals?`,
+        passed through by `openManage`.
+      - *Guard rows* (`guard.spec.ts`, 7 rows), seen red first against stub
+        `holdPhotoDeletes`/`failStorageRemove` and no routes: **7 failed**
+        (501s on the unrecognised routes, the lock got no 400, the hold did
+        not hold); then green: 22 passed in desktop-1280.
+      - *Layout rows:* 13 in "US-65: delete all matching (Phase B)", the
+        amended P1 row, the co-approver row extended (no Delete anywhere in
+        the Library, no offer), the T4.10 bulk row (T4.10 step 1), and the
+        approver-views comment fixed.
+      - *Existing rows:* the whole desktop-1280 project run: **293 passed,
+        78 skipped, 15 failed**, and the 15 are exactly the new and amended
+        rows (13 Phase B, the amended P1 row, the T4.10 bulk row). No
+        existing row failed.
+      - *How each failed against the T6.2 code (no Delete in the row):* the
+        amended P1 row and "under Rejected" fail on `toHaveText`, the row
+        having no "Delete" button; the 11 Phase B rows that click Delete
+        time out waiting for that button; the T4.10 bulk row fails with
+        "no confirmation once all matching has ended: expected 0, received
+        1" (one dialog), which is T4.10's required red. **Baseline, passes
+        today:** the extended co-approver row (no Delete exists to find).
+      - *Limit of this record:* the rows that need the Delete button
+        (holds, progress, locking, reservations, failures) cannot show their
+        own later assertions until T6.4 runs them. No row needed a
+        public-endpoint probe so far.
 - [ ] T6.4 **Wiring** (design §7b B1, B3-B8, B10, B11, §7c, §7e; US-65).
       Builds on T4.10's `setAllMatchingNow`.
       1. **`SelectionRow`:** a `"danger"` tone, and the progress state:

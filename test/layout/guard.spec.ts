@@ -202,6 +202,98 @@ test.describe("network fake", () => {
     expect(await asked("wide-2.svg")).toBe(404);
   });
 
+  // Feature 013 T6.3 (design §7h): the fake's routes for deleting all matching.
+  const REST = `http://${FIXTURE_SUPABASE_HOST}/rest/v1`;
+  const STORAGE = `http://${FIXTURE_SUPABASE_HOST}/storage/v1/object`;
+  const json = { ...HEADERS, "content-type": "application/json" };
+  const removeFrom = (page: import("@playwright/test").Page, bucket: string, prefixes: string[]) =>
+    call(page, `${STORAGE}/${bucket}`, { method: "DELETE", headers: json, body: JSON.stringify({ prefixes }) });
+  const names = (r: Awaited<ReturnType<typeof call>>) =>
+    r.ok ? (JSON.parse(r.text) as { name: string }[]).map((o) => o.name) : null;
+  const deleteByIds = (page: import("@playwright/test").Page, ids: string) =>
+    call(page, `${REST}/photos?id=in.(${ids})&select=id`, {
+      method: "DELETE",
+      headers: { ...json, prefer: "return=representation" },
+    });
+
+  test("the delete lock: a photos DELETE with no id filter is 400 and removes nothing", async ({ page, net }) => {
+    const before = net.scenario.db.length;
+    const noId = await call(page, `${REST}/photos?event_id=eq.00000000-0000-4000-8000-0000000000e1`, {
+      method: "DELETE",
+      headers: { ...json, prefer: "return=representation" },
+    });
+    expect(noId.ok && noId.status).toBe(400);
+    const bare = await call(page, `${REST}/photos`, { method: "DELETE", headers: json });
+    expect(bare.ok && bare.status).toBe(400);
+    expect(net.scenario.db).toHaveLength(before);
+  });
+
+  test("a photos DELETE by ids removes those rows and answers their ids", async ({ page, net }) => {
+    const before = net.scenario.db.length;
+    const r = await deleteByIds(page, "p00001,p00002,nope");
+    expect(r.ok && r.status).toBe(200);
+    if (!r.ok) return;
+    expect(JSON.parse(r.text)).toEqual([{ id: "p00001" }, { id: "p00002" }]);
+    expect(net.scenario.db).toHaveLength(before - 2);
+    expect(net.scenario.db.some((p) => p.id === "p00001")).toBe(false);
+  });
+
+  test("holdPhotoDeletes holds the next DELETE only, and can be armed again", async ({ page, net }) => {
+    const asked = (ids: string) =>
+      page.evaluate(
+        async ({ url, headers }) =>
+          Promise.race([
+            fetch(url, { method: "DELETE", headers }).then((r) => r.status),
+            new Promise<string>((res) => setTimeout(() => res("held"), 400)),
+          ]),
+        { url: `${REST}/photos?id=in.(${ids})&select=id`, headers: { ...json, prefer: "return=representation" } },
+      );
+    const release = net.holdPhotoDeletes();
+    expect(await asked("p00001")).toBe("held");
+    expect(await asked("p00002")).toBe(200); // the hold was one-shot
+    release();
+    const again = net.holdPhotoDeletes();
+    expect(await asked("p00003")).toBe("held");
+    again();
+  });
+
+  test("Storage remove answers the names still present and marks them removed; originals follow scenario.originals", async ({ page, net }) => {
+    net.scenario.originals = [{ photo_id: "p00001", original_path: "ev/orig-1" }];
+    const reservation = await call(page, `${REST}/photo_originals?select=photo_id,original_path&photo_id=in.(p00001,p00002)`, {
+      headers: HEADERS,
+    });
+    expect(reservation.ok && JSON.parse(reservation.text)).toEqual([{ photo_id: "p00001", original_path: "ev/orig-1" }]);
+    expect(names(await removeFrom(page, "photos", ["ev/a.svg", "ev/b.svg"]))).toEqual(["ev/a.svg", "ev/b.svg"]);
+    expect(names(await removeFrom(page, "photos", ["ev/a.svg", "ev/c.svg"]))).toEqual(["ev/c.svg"]); // a is gone
+    expect(names(await removeFrom(page, "originals", ["ev/orig-1", "ev/not-reserved"]))).toEqual(["ev/orig-1"]);
+    expect(names(await removeFrom(page, "originals", ["ev/orig-1"]))).toEqual([]);
+    const bodies = net.requests.filter((q) => q.method === "DELETE" && q.path.includes("/storage/")).map((q) => q.body);
+    expect(bodies[0]).toEqual({ prefixes: ["ev/a.svg", "ev/b.svg"] });
+  });
+
+  test("with no originals in the scenario the reservation read is empty", async ({ page }) => {
+    const r = await call(page, `${REST}/photo_originals?select=photo_id,original_path&photo_id=in.(p00001)`, { headers: HEADERS });
+    expect(r.ok && JSON.parse(r.text)).toEqual([]);
+  });
+
+  test("failStorageRemove answers a Storage remove with 500, and failStorageRemove(false) ends it", async ({ page, net }) => {
+    net.failStorageRemove();
+    const r = await removeFrom(page, "photos", ["ev/a.svg"]);
+    expect(r.ok && r.status).toBe(500);
+    net.failStorageRemove(false);
+    expect(names(await removeFrom(page, "photos", ["ev/a.svg"]))).toEqual(["ev/a.svg"]);
+  });
+
+  test("the orphan sweep answers an empty list", async ({ page }) => {
+    const r = await call(page, `${REST}/rpc/orphan_originals`, {
+      method: "POST",
+      headers: json,
+      body: JSON.stringify({ p_event_id: "00000000-0000-4000-8000-0000000000e1" }),
+    });
+    expect(r.ok && r.status).toBe(200);
+    expect(r.ok && JSON.parse(r.text)).toEqual([]);
+  });
+
   // T5.6a item 5: the events update is checked for its id filter, like the
   // photos update is.
   test("an events update with no id filter is refused with 400", async ({ page, net }) => {

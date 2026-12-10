@@ -240,6 +240,8 @@ export type ManageScenario = {
    * rows use keep their old 8; this feature's own pass the real 48 (Feature 013 T4.7).
    */
   pageSize: number;
+  /** The `photo_originals` rows the fake database holds (Feature 013 §7h); none when absent. */
+  originals?: { photo_id: string; original_path: string }[];
 };
 
 function fixtureEvent(over: Partial<Event> = {}): Event {

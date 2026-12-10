@@ -8,9 +8,9 @@ import { manageScenario } from "../../src/test/layoutFixtures";
 // the real components. Hiding is cosmetic (design §5); these rows check the
 // controls are OMITTED, not disabled, and that the owner still has them.
 //
-// Not covered here, because the code does not exist yet: the "On the TV now"
-// row (Feature 012 Merge B) and "Select all matching" (Feature 013). Their
-// approver rows go with them.
+// Not covered here: the "On the TV now" row (Feature 012 Merge B) is covered by its
+// own rows. "Select all matching" and Delete all matching (Feature 013) are built;
+// their co-approver rows are in select.spec.ts ("not for a co-approver").
 
 const phone = () => isPhoneProject(test.info().project.name);
 

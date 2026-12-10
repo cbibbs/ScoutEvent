@@ -446,16 +446,19 @@ test.describe("US-63: all matching", () => {
     await expect(page.getByRole("button", { name: /matching/ })).toHaveCount(0);
     // And no Delete: the page-level actions are the co-approver's own.
     await expect(toolbar(lib(page)).getByRole("button", { name: "Delete" })).toHaveCount(0);
+    // US-65: nor anywhere else in the Library section, and no "Select all N matching" to reach one.
+    await expect(lib(page).getByRole("button", { name: "Delete" })).toHaveCount(0);
+    await expect(offer(lib(page))).toHaveCount(0);
   });
 
-  test("with all matching selected the row offers Remove and Reject only, with the note (P1)", async ({ page, net }) => {
+  test("with all matching selected the owner's row offers Remove, Reject and Delete, with the note (P1, US-65)", async ({ page, net }) => {
     await openManage(page, net, "curation");
     await pickAllMatching(page);
     await expect(allSelected(page, 280)).toBeVisible();
     const t = toolbar(lib(page));
-    await expect(t.getByRole("button")).toHaveText(["Select all shown", "Take off TV", "Reject", "Clear"]);
+    await expect(t.getByRole("button")).toHaveText(["Select all shown", "Take off TV", "Reject", "Delete", "Clear"]);
     await expect(t.getByText("To put photos on the TV, select them on the page.")).toBeVisible();
-    for (const name of ["Approve", "Put back on TV", "Restore", "Delete"]) {
+    for (const name of ["Approve", "Put back on TV", "Restore"]) {
       await expect(t.getByRole("button", { name: new RegExp(name) })).toHaveCount(0);
     }
   });
@@ -707,6 +710,23 @@ test.describe("US-63: all matching", () => {
     expect(net.patches()).toHaveLength(0);
   });
 
+  test("T4.10: typing in the search while the action's count is read cancels it: no dialog, no write", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await pickAllMatching(page);
+    let dialogs = 0;
+    page.on("dialog", (d) => {
+      dialogs++;
+      void d.dismiss();
+    });
+    const release = net.holdCountReads();
+    await toolbar(lib(page)).getByRole("button", { name: "Reject" }).click();
+    await lib(page).getByPlaceholder("Search by name…").pressSequentially("G");
+    release(); // inside the search's 350 ms commit
+    await page.waitForTimeout(600);
+    expect(dialogs, "no confirmation once all matching has ended").toBe(0);
+    expect(net.patches()).toHaveLength(0);
+  });
+
   test("T4.8: the offer counts loaded photos: with nothing forced to load, Select all shown then Select all N matching", async ({ page, net }) => {
     await openManage(page, net, "curation");
     await enterSelectMode(page);
@@ -767,6 +787,303 @@ test.describe("US-63: all matching", () => {
     const r = net.requests.find((x) => new URLSearchParams(x.query).get("uploader_name")?.startsWith("ilike."))!;
     expect(new URLSearchParams(r.query).get("uploader_name")).toBe("ilike.%50\\%\\_x%");
     await expect(page.getByText("Library · 0", { exact: true })).toBeVisible();
+  });
+});
+
+// ---------------------------------------------------------------------------
+
+test.describe("US-65: delete all matching (Phase B)", () => {
+  test.beforeEach(desktopOnly);
+
+  const rejectedIds = () => curationPhotos().rejected.map((p) => p.id).sort(); // 60: two chunks of 50 and 10
+
+  async function pickAll(page: Page, filter?: { status?: string; slideshow?: string; count: number }) {
+    await enterSelectMode(page);
+    if (filter?.status) await libraryControl(page, "rejected").selectOption(filter.status);
+    if (filter?.slideshow) await libraryControl(page, "yes").selectOption(filter.slideshow);
+    if (filter) await expect(page.getByText(`Library · ${filter.count}`, { exact: true })).toBeVisible();
+    await loadImages(lib(page));
+    await selectAllShown(lib(page)).click();
+    await offer(lib(page)).click();
+  }
+  const allSelected = (page: Page, n: number) => toolbar(lib(page)).getByText(`All ${n} matching selected`, { exact: true });
+  const deleteButton = (page: Page) => toolbar(lib(page)).getByRole("button", { name: "Delete", exact: true });
+
+  /** Answers the next dialog (null dismisses it) and records what it was. */
+  function answer(page: Page, typed: string | null) {
+    const seen: { type: string; message: string }[] = [];
+    page.once("dialog", (d) => {
+      seen.push({ type: d.type(), message: d.message() });
+      if (typed === null) void d.dismiss();
+      else void d.accept(typed);
+    });
+    return seen;
+  }
+
+  const photosDeletes = (net: Net) => net.requests.filter((r) => r.method === "DELETE" && r.path === "/rest/v1/photos");
+  const storageRemoves = (net: Net, bucket: string) =>
+    net.requests.filter((r) => r.method === "DELETE" && r.path === `/storage/v1/object/${bucket}`);
+  const prefixesOf = (r: { body: unknown }) => (r.body as { prefixes: string[] }).prefixes;
+  const reservationReads = (net: Net) => net.requests.filter((r) => r.path === "/rest/v1/photo_originals");
+  const matchingReads = (net: Net) =>
+    net.requests.filter((r) => r.method === "GET" && r.path === "/rest/v1/photos" && /[?&]limit=500(&|$)/.test(r.query));
+  const rechecks = (net: Net) =>
+    net.requests.filter(
+      (r) => r.method === "GET" && r.path === "/rest/v1/photos" && new URLSearchParams(r.query).get("id")?.startsWith("in."),
+    );
+  const nothingDeleteRelated = (net: Net) => {
+    expect(reservationReads(net), "no reservations read").toHaveLength(0);
+    expect(storageRemoves(net, "photos"), "no Storage call").toHaveLength(0);
+    expect(storageRemoves(net, "originals"), "no Storage call").toHaveLength(0);
+    expect(photosDeletes(net), "no photos DELETE").toHaveLength(0);
+  };
+  const beforeUnloadPrevented = (page: Page) =>
+    page.evaluate(() => {
+      const e = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+
+  test("under 'Rejected', all matching offers Delete only (with Select all shown and Clear)", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await pickAll(page, { status: "rejected", count: 60 });
+    await expect(allSelected(page, 60)).toBeVisible();
+    await expect(toolbar(lib(page)).getByRole("button")).toHaveText(["Select all shown", "Delete", "Clear"]);
+  });
+
+  test("the prompt names the count, the filters, the originals, 'cannot be undone' and the number to type; dismissing it sends nothing and keeps the selection", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await pickAll(page, { status: "rejected", count: 60 });
+    const seen = answer(page, null);
+    await deleteButton(page).click();
+    await expect.poll(() => seen.length).toBe(1);
+    expect(seen[0].type).toBe("prompt");
+    expect(seen[0].message).toContain("Permanently delete 60 photos (Rejected)?");
+    expect(seen[0].message).toContain("Their original files are deleted too");
+    expect(seen[0].message).toContain("This cannot be undone");
+    expect(seen[0].message).toContain("Type 60 to delete them.");
+    expect(seen[0].message, "none of the rejected are on the TV").not.toMatch(/on the TV now/);
+    await page.waitForTimeout(300);
+    nothingDeleteRelated(net);
+    await expect(allSelected(page, 60)).toBeVisible();
+  });
+
+  test("typing 59: nothing is deleted, it says why, and the selection stays", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await pickAll(page, { status: "rejected", count: 60 });
+    const seen = answer(page, "59");
+    await deleteButton(page).click();
+    await expect(page.getByRole("alert").getByText("Nothing was deleted: the number typed didn't match.", { exact: true })).toBeVisible();
+    expect(seen).toHaveLength(1);
+    await page.waitForTimeout(300);
+    nothingDeleteRelated(net);
+    await expect(allSelected(page, 60)).toBeVisible();
+    expect(net.scenario.db.filter((p) => p.status === "rejected")).toHaveLength(60);
+  });
+
+  test("under the default filters the prompt says 147 of the 280 are on the TV now", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await pickAll(page);
+    const seen = answer(page, null);
+    await deleteButton(page).click();
+    await expect.poll(() => seen.length).toBe(1);
+    expect(seen[0].message).toContain("Permanently delete 280 photos (Every photo in the Library)?");
+    expect(seen[0].message).toContain("147 of them are on the TV now. Take them off the TV first if the room is watching.");
+    expect(seen[0].message).toContain("Type 280 to delete them.");
+    await page.waitForTimeout(200);
+    nothingDeleteRelated(net);
+  });
+
+  test("accepting with 60: read by event, two chunks, progress, the Library locked, and a leave-page prompt only while it runs", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await pickAll(page, { status: "rejected", count: 60 });
+    expect(await beforeUnloadPrevented(page), "no prompt before a run").toBe(false);
+    const holdFirst = net.holdPhotoDeletes();
+    answer(page, "60");
+    await deleteButton(page).click();
+    await expect.poll(() => photosDeletes(net).length).toBe(1); // the first chunk's, held
+    await expect(toolbar(lib(page)).getByText("Deleting… 0 of 60", { exact: true })).toBeVisible();
+    const holdSecond = net.holdPhotoDeletes(); // armed after the first was taken: the second chunk's
+    holdFirst();
+    await expect(toolbar(lib(page)).getByText("Deleting… 50 of 60", { exact: true })).toBeVisible();
+    await expect.poll(() => photosDeletes(net).length).toBe(2);
+
+    // Locked: the search, the four selects, Select / Done, and every button in the Library.
+    await expect(lib(page).locator("input:not([disabled]), select:not([disabled])")).toHaveCount(0);
+    await expect(lib(page).locator("button:not([disabled])")).toHaveCount(0);
+    expect(await beforeUnloadPrevented(page), "the leave-page prompt while it runs").toBe(true);
+
+    holdSecond();
+    await expect(page.getByRole("alert").getByText("Deleted 60 photos.", { exact: true })).toBeVisible();
+    expect(await beforeUnloadPrevented(page), "and not after").toBe(false);
+
+    // What was read and sent.
+    const first = matchingReads(net)[0];
+    const keys = [...new URLSearchParams(first.query).keys()].filter((k) => k !== "select");
+    expect(keys[0], "the event is named first").toBe("event_id");
+    expect(photosDeletes(net)).toHaveLength(2);
+    expect(storageRemoves(net, "photos").map((r) => prefixesOf(r).length)).toEqual([50, 10]);
+    const gone = new Set(rejectedIds());
+    expect(net.scenario.db.some((p) => gone.has(p.id))).toBe(false);
+    expect(net.scenario.db.filter((p) => p.status === "pending")).toHaveLength(30);
+    expect(net.scenario.db).toHaveLength(310 - 60);
+  });
+
+  test("a rejected photo added after the read is in no Storage body, no DELETE and no re-check, and survives", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await pickAll(page, { status: "rejected", count: 60 });
+    const hold = net.holdPhotoDeletes();
+    answer(page, "60");
+    await deleteButton(page).click();
+    await expect.poll(() => photosDeletes(net).length).toBe(1);
+    const late = { ...net.scenario.db.find((p) => p.status === "rejected")!, id: "zz-late-1", storage_path: `${FIXTURE_EVENT_ID}/landscape-9999.svg` };
+    net.scenario.db.push(late);
+    hold();
+    await expect(page.getByRole("alert").getByText("Deleted 60 photos.", { exact: true })).toBeVisible();
+    const everything = JSON.stringify(net.requests.filter((r) => r.method !== "GET" || r.query.includes("id=in.")));
+    expect(everything).not.toContain("zz-late-1");
+    expect(everything).not.toContain("landscape-9999");
+    expect(rechecks(net).every((r) => !r.query.includes("zz-late-1"))).toBe(true);
+    expect(net.scenario.db.some((p) => p.id === "zz-late-1")).toBe(true);
+  });
+
+  test("a photo of the second chunk restored meanwhile is left alone, and the result says so", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await pickAll(page, { status: "rejected", count: 60 });
+    const hold = net.holdPhotoDeletes();
+    answer(page, "60");
+    await deleteButton(page).click();
+    await expect.poll(() => photosDeletes(net).length).toBe(1);
+    const restored = rejectedIds()[55]; // in the second chunk
+    net.scenario.db.find((p) => p.id === restored)!.status = "approved";
+    hold();
+    await expect(
+      page
+        .getByRole("alert")
+        .getByText("Deleted 59 photos. 1 had changed or gone since you confirmed, and was left alone.", { exact: true }),
+    ).toBeVisible();
+    const path = net.scenario.db.find((p) => p.id === restored)!.storage_path;
+    expect(JSON.stringify(storageRemoves(net, "photos").map((r) => r.body))).not.toContain(path);
+    expect(photosDeletes(net).every((r) => !r.query.includes(restored))).toBe(true);
+    expect(net.scenario.db.find((p) => p.id === restored)?.status).toBe("approved");
+  });
+
+  test("a photo with a reservation: its original goes first, then the display copy, then the row", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    const ids = rejectedIds();
+    const withOriginal = curationPhotos().rejected.find((p) => p.id === ids[3])!;
+    net.scenario.originals = [{ photo_id: withOriginal.id, original_path: `${FIXTURE_EVENT_ID}/orig-3` }];
+    await pickAll(page, { status: "rejected", count: 60 });
+    answer(page, "60");
+    await deleteButton(page).click();
+    await expect(page.getByRole("alert").getByText("Deleted 60 photos.", { exact: true })).toBeVisible();
+    const at = (pred: (r: (typeof net.requests)[number]) => boolean) => net.requests.findIndex(pred);
+    const reservation = at((r) => r.path === "/rest/v1/photo_originals");
+    const original = at((r) => r.method === "DELETE" && r.path === "/storage/v1/object/originals");
+    const display = at((r) => r.method === "DELETE" && r.path === "/storage/v1/object/photos");
+    const row = at((r) => r.method === "DELETE" && r.path === "/rest/v1/photos");
+    expect(reservation).toBeGreaterThan(-1);
+    expect(original).toBeGreaterThan(reservation);
+    expect(display).toBeGreaterThan(original);
+    expect(row).toBeGreaterThan(display);
+    expect(prefixesOf(storageRemoves(net, "originals")[0])).toEqual([`${FIXTURE_EVENT_ID}/orig-3`]);
+    expect(storageRemoves(net, "originals")).toHaveLength(1);
+  });
+
+  test("Storage failing: no photo is deleted, and the red notice groups the Storage error and the not-attempted rest", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await pickAll(page, { status: "rejected", count: 60 });
+    net.failStorageRemove();
+    answer(page, "60");
+    await deleteButton(page).click();
+    const notice = lib(page).getByRole("alert");
+    await expect(notice.getByText(/^Deleted 0 of 60 photos\./)).toBeVisible();
+    await expect(notice.getByText(/50 photos: Storage error: fixture: storage remove failed/)).toBeVisible();
+    await expect(notice.getByText(/10 photos: Not attempted/)).toBeVisible();
+    expect(photosDeletes(net)).toHaveLength(0);
+    expect(net.scenario.db.filter((p) => p.status === "rejected")).toHaveLength(60);
+    // The selection always ends (B8).
+    await expect(toolbar(lib(page)).getByText(/matching selected/)).toHaveCount(0);
+    await expect(page.getByRole("alert").getByText(/^Deleted \d+ photos\.$/)).toHaveCount(0);
+  });
+
+  test("the matching read failing: it says so, shows no prompt, deletes nothing, and the selection stays", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await pickAll(page, { status: "rejected", count: 60 });
+    net.failListReads();
+    let dialogs = 0;
+    page.on("dialog", (d) => {
+      dialogs++;
+      void d.dismiss();
+    });
+    await deleteButton(page).click();
+    await expect(
+      page.getByRole("alert").getByText("Couldn't read those photos. Check your connection and try again. Nothing was deleted.", { exact: true }),
+    ).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(dialogs).toBe(0);
+    nothingDeleteRelated(net);
+    await expect(allSelected(page, 60)).toBeVisible();
+  });
+
+  test("afterwards: one first-page read each for the Library and the slideshow, the counts refresh, all matching ended, and a reloaded card ignores a click at ~100 ms", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await pickAll(page, { status: "rejected", count: 60 });
+    const libReads = libraryListReads(net).length;
+    const tvReads = slideshowListReads(net).length;
+    const headReads = heads(net).length;
+    answer(page, "60");
+    await deleteButton(page).click();
+    await expect(page.getByRole("alert").getByText("Deleted 60 photos.", { exact: true })).toBeVisible();
+    await expect.poll(() => libraryListReads(net).length - libReads).toBe(1);
+    await expect.poll(() => slideshowListReads(net).length - tvReads).toBe(1);
+    expect(heads(net).length).toBeGreaterThan(headReads);
+    await expect(page.getByText("Library · 0", { exact: true })).toBeVisible();
+    await expect(lib(page).getByText("Approved and rejected photos will show up here.")).toBeVisible();
+    await expect(toolbar(lib(page))).toHaveCount(0);
+    // The slideshow section's cards were reloaded too: a click on one at ~100 ms is ignored.
+    const off = tv(page).getByRole("button", { name: "Take off TV" }).first();
+    await expect(off).toBeVisible();
+    await page.waitForTimeout(100);
+    await off.click();
+    await page.waitForTimeout(150);
+    expect(net.patches(), "nothing is decided 100 ms into the reloaded cards' life").toHaveLength(0);
+  });
+
+  test("a filter changed while the matching read is held: no prompt, no deletion request", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await pickAll(page, { status: "rejected", count: 60 });
+    let dialogs = 0;
+    page.on("dialog", (d) => {
+      dialogs++;
+      void d.dismiss();
+    });
+    const release = net.holdListReads(/limit=500/);
+    await deleteButton(page).click();
+    await expect.poll(() => matchingReads(net).length).toBe(1);
+    await libraryControl(page, "approved").selectOption("all");
+    release();
+    await page.waitForTimeout(600);
+    expect(dialogs).toBe(0);
+    nothingDeleteRelated(net);
+  });
+
+  test("T4.10, Delete: typing in the search while the matching read is held: no prompt, no deletion request", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await pickAll(page, { status: "rejected", count: 60 });
+    let dialogs = 0;
+    page.on("dialog", (d) => {
+      dialogs++;
+      void d.dismiss();
+    });
+    const release = net.holdListReads(/limit=500/);
+    await deleteButton(page).click();
+    await expect.poll(() => matchingReads(net).length).toBe(1);
+    await lib(page).getByPlaceholder("Search by name…").pressSequentially("G");
+    release(); // inside the search's 350 ms commit
+    await page.waitForTimeout(600);
+    expect(dialogs).toBe(0);
+    nothingDeleteRelated(net);
   });
 });
 

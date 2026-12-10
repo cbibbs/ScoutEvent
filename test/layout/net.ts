@@ -26,6 +26,11 @@ export type Scenario = {
   /** Other events the database holds: an `events` update must touch only the one it names. */
   otherEvents?: Record<string, unknown>[];
   failPhotoReads?: boolean;
+  /**
+   * The `photo_originals` rows the database holds (Feature 013 §7h): the reservations
+   * `deletePhotos` reads. Default none.
+   */
+  originals?: { photo_id: string; original_path: string }[];
 };
 
 export type RecordedRequest = {
@@ -156,6 +161,11 @@ export class Net {
   failEventUpdate = false;
   /** Makes `photos` updates fail with a 500 (Feature 013 §9c: "the error case keeps the selection"). */
   private failPhotoWritesOn = false;
+  /** Armed by holdPhotoDeletes; the next photos DELETE takes it (§7h). */
+  private deleteArm: { open: Promise<void> } | null = null;
+  private failStorageRemoveOn = false;
+  /** Storage objects `remove` has deleted, as "bucket:name". */
+  private removedObjects = new Set<string>();
   private localHost: string;
 
   constructor(baseURL: string) {
@@ -270,6 +280,25 @@ export class Net {
   /** Answers every `photos` update with a server error, changing nothing. */
   failPhotoWrites(on = true): void {
     this.failPhotoWritesOn = on;
+  }
+
+  /**
+   * The next `photos` DELETE by ids is held until the returned function is called, and
+   * only that one: later ones go through, and it can be armed again (Feature 013 §7h).
+   */
+  holdPhotoDeletes(): () => void {
+    let release!: () => void;
+    const gate = { open: new Promise<void>((res) => (release = res)) };
+    this.deleteArm = gate;
+    return () => {
+      release();
+      if (this.deleteArm === gate) this.deleteArm = null;
+    };
+  }
+
+  /** Answers every Storage `remove` (either bucket) with a 500, removing nothing; `false` ends it. */
+  failStorageRemove(on = true): void {
+    this.failStorageRemoveOn = on;
   }
 
   /** The page's script bundles are held until released: the page cannot hydrate. */
@@ -394,6 +423,33 @@ export class Net {
         if (method === "HEAD") return route.fulfill({ status: 200, headers });
         return route.fulfill({ status: 200, headers, json: page });
       }
+      if (method === "DELETE") {
+        // The delete lock (Feature 013 §7h), the event lock's other half: a photos
+        // DELETE must name its ids. With none, a real request would delete every
+        // photo the policies allow, in both of the owner's events.
+        if (!(url.searchParams.get("id") ?? "").startsWith("in.")) {
+          return route.fulfill({
+            status: 400,
+            headers: CORS,
+            json: { message: "fixture: photos delete without an id=in. filter" },
+          });
+        }
+        const gate = this.deleteArm;
+        this.deleteArm = null; // one-shot: later deletes go through
+        if (gate) await gate.open;
+        const { matched } = evaluate(this.scenario.db as unknown as Row[], url.searchParams);
+        const gone = new Set(matched.map((r) => r.id));
+        // In place: a test may hold a reference to the scenario's array.
+        for (let i = this.scenario.db.length - 1; i >= 0; i--) {
+          if (gone.has(this.scenario.db[i].id)) this.scenario.db.splice(i, 1);
+        }
+        const cols = selectedColumns(url.searchParams);
+        const out = matched.map((r) => (cols ? Object.fromEntries(cols.map((c) => [c, r[c]])) : r));
+        const wants = (req.headers()["prefer"] ?? "").includes("return=representation");
+        return wants
+          ? route.fulfill({ status: 200, headers: CORS, json: out })
+          : route.fulfill({ status: 204, headers: CORS });
+      }
       if (method === "PATCH") {
         if (this.failPhotoWritesOn) {
           return route.fulfill({ status: 500, headers: CORS, json: { message: "fixture: photos update failed" } });
@@ -421,6 +477,33 @@ export class Net {
           ? route.fulfill({ status: 200, headers, json: matched })
           : route.fulfill({ status: 204, headers });
       }
+    }
+
+    // Feature 013 §7h: the reservations `deletePhotos` reads, Storage's remove, and the sweep.
+    if (path === "/rest/v1/photo_originals" && method === "GET") {
+      const { page } = evaluate((this.scenario.originals ?? []) as unknown as Row[], url.searchParams);
+      return route.fulfill({ status: 200, headers: CORS, json: page });
+    }
+    const removeMatch = path.match(/^\/storage\/v1\/object\/(photos|originals)$/);
+    if (removeMatch && method === "DELETE") {
+      if (this.failStorageRemoveOn) {
+        return route.fulfill({
+          status: 500,
+          headers: CORS,
+          json: { message: "fixture: storage remove failed", statusCode: "500", error: "Internal" },
+        });
+      }
+      const bucket = removeMatch[1];
+      const reserved = new Set((this.scenario.originals ?? []).map((o) => o.original_path));
+      // As Storage does: it reports each name that was there, and nothing for one that was not.
+      const present = ((body as { prefixes?: string[] } | null)?.prefixes ?? []).filter(
+        (n) => !this.removedObjects.has(`${bucket}:${n}`) && (bucket === "photos" || reserved.has(n)),
+      );
+      for (const n of present) this.removedObjects.add(`${bucket}:${n}`);
+      return route.fulfill({ status: 200, headers: CORS, json: present.map((name) => ({ name })) });
+    }
+    if (path === "/rest/v1/rpc/orphan_originals" && method === "POST") {
+      return route.fulfill({ status: 200, headers: CORS, json: [] });
     }
 
     if (path === "/rest/v1/events" && method === "GET" && this.scenario.event) {
