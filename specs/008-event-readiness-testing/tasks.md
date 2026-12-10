@@ -101,6 +101,42 @@ are needed.
       questions §11e depends on: whether Pro is prorated (*assumption
       A6*), and whether a second project in the organization is charged
       compute (*assumption A13*).
+      *Documentation answers, 2026-12-10 (Claude, read-only; pages
+      fetched that day). The box stays open: the organizer confirms A6
+      on the billing page, and A13 and backups are not yet answered.*
+      - **Realtime caps, Free / Pro** (`supabase.com/docs/guides/
+        realtime/limits`):
+        - concurrent connections 200 / 10,000;
+        - messages per second 100 / 2,500;
+        - channel joins per second 100 / 2,500;
+        - channels per connection 100 / 100;
+        - broadcast payload 256 KB / 3,000 KB.
+
+        Enforced by refusal (`too_many_joins`) or disconnection. "Pro
+        and Team have the same limits, with or without a spend cap";
+        support can raise them on paid plans. The pricing page's Pro
+        quotas: 500 peak connections and 5 M messages a month, then
+        $2.50 per million. All well above the course's 50-80 viewers.
+      - **Proration (A6): not answered by the docs.** "The subscription
+        plan fee is charged upfront … usage-charges … in arrears"
+        (`…/platform/billing-faq`). **Organizer:** confirm the first
+        charge on the billing page before 01-22.
+      - **Does the upgrade restart anything?** The docs describe no
+        restart for the plan change itself. Compute is **not**
+        auto-upgraded ("because of the downtime incurred"), and a
+        compute change means "less than 2 minutes of downtime"
+        (`…/platform/compute-and-disk`). So: change the plan only, not
+        compute, on 01-22.
+      - **Spend cap:** on by default on Pro. When an item reaches its
+        cap, "further usage of that item is disallowed until the next
+        billing cycle" (`…/platform/cost-control`). It covers storage
+        size, egress, Realtime messages and peak connections, MAU,
+        disk size and others. It does not cover compute.
+        - Storage: 100 GB included, then about $0.021 per GB a month.
+        - Egress: 250 GB included, then $0.09 per GB.
+      - **Pausing:** Free projects pause "after 1 week of inactivity".
+        Pro: "Never" (`supabase.com/pricing`). The 01-04 wake check
+        is still needed, because the project is on Free until 01-22.
 - [ ] T0.6 Confirm how many free projects the organization may have. If
       the answer is one, design §9c's whole environment split falls
       back to "measure on production once, early, and answer T0.1 from
