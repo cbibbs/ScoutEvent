@@ -30,6 +30,19 @@ export type DeleteFailure = {
   fileDeleted: boolean;
 };
 
+export type DeleteOptions = {
+  /** After each chunk that reached its row step: photos handled so far, and the total (Feature 013 §7b B9). */
+  onProgress?: (done: number, total: number) => void;
+  /**
+   * Before each chunk's first step: which of these ids may still be deleted, or null
+   * when that could not be checked (§7b B3). Ids left out are not touched and are
+   * returned in `skippedIds`. null keeps this chunk and the rest, with
+   * REASON_MATCH_NOT_CHECKED, and ends the run; the sweep still runs. An empty set
+   * makes no request for that chunk.
+   */
+  stillMatching?: (ids: string[]) => Promise<Set<string> | null>;
+};
+
 export type DeleteResult = {
   /** Photos whose file is confirmed gone AND whose row is confirmed gone. */
   deletedIds: Set<string>;
@@ -42,6 +55,8 @@ export type DeleteResult = {
    * nothing to sweep (no photographs).
    */
   sweep?: SweepSummary;
+  /** Photos `stillMatching` left out, untouched. Present only when `stillMatching` was given. */
+  skippedIds?: Set<string>;
 };
 
 export type SweepSummary = {
@@ -78,6 +93,9 @@ export const REASON_UNCONFIRMED =
 export const REASON_ROW_FAILED =
   "The file was deleted but the photo record could not be removed, so this photo now " +
   "shows as a broken image. Delete it again to finish.";
+export const REASON_MATCH_NOT_CHECKED =
+  "Could not check that this photo still matches your filters, so it was kept. " +
+  "Nothing was lost or changed. Try again.";
 export const REASON_NOT_ATTEMPTED =
   "Not attempted — an earlier step failed and the rest were skipped. The photo was kept.";
 
@@ -224,7 +242,9 @@ const isMissingTable = (code: string | undefined) =>
 export async function deletePhotos(
   supabase: Supabase,
   photos: Photo[],
+  opts?: DeleteOptions,
 ): Promise<DeleteResult> {
+  void opts; // Feature 013 §7d: wired in T6.2.
   const deletedIds = new Set<string>();
   const failures: DeleteFailure[] = [];
   const fail = (batch: Photo[], reason: string, fileDeleted = false) => {

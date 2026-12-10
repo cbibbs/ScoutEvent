@@ -223,3 +223,51 @@ export async function fetchLibraryDays(
   if (!a || !b) return { ok: false };
   return { ok: true, days: daysBetween(a, b) };
 }
+
+// ---- Delete all matching: Phase B (§7) ------------------------------------
+
+export const MATCHING_PAGE = 500;
+
+/** Every matching row, paged by id with a count per page (§7b B2). */
+export async function fetchMatchingRows(
+  supabase: Db,
+  eventId: string,
+  f: LibraryFilters,
+): Promise<{ ok: true; rows: Photo[] } | { ok: false }> {
+  void [supabase, eventId, f];
+  throw new Error("not implemented");
+}
+
+/** Which of these ids still match, event first; null when the read fails (§7b B3). */
+export async function matchingIds(
+  supabase: Db,
+  eventId: string,
+  f: LibraryFilters,
+  ids: string[],
+): Promise<Set<string> | null> {
+  void [supabase, eventId, f, ids];
+  throw new Error("not implemented");
+}
+
+/** The prompt (§7b B4, B5). */
+export function deleteConfirmation(count: number, filters: string, onTv: number): string {
+  void [count, filters, onTv];
+  throw new Error("not implemented");
+}
+
+/** Whether the typed answer is the count; spaces and commas ignored (§7b B4). */
+export function typedCount(typed: string | null, count: number): boolean {
+  void [typed, count];
+  throw new Error("not implemented");
+}
+
+/** The result sentence (§7e). */
+export function describeDeleteMatching(a: {
+  confirmed: number;
+  deleted: number;
+  skipped: number;
+  failed: number;
+}): string {
+  void [a];
+  throw new Error("not implemented");
+}

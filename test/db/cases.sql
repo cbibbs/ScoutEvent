@@ -1412,3 +1412,65 @@ select t.eq($q$select count(*) from pg_policies where schemaname = 'realtime' an
   '2', 'both are to authenticated');
 select t.eq($q$select string_agg(cmd, ',' order by cmd) from pg_policies where schemaname = 'realtime' and tablename = 'messages' and policyname like 'tv-now: %'$q$,
   'INSERT,SELECT', 'one for select, one for insert');
+
+-- case: Feature 013 T6.1: every request deleting all matching makes is refused to all but the owner
+-- Phase B (delete all matching) adds no policy and no migration: the requests are the ones
+-- deletePhotos has always made. This pins that none of them is open to a co-approver (A), a session
+-- holding no place (X), another account (N) or a visitor, and that the owner's all work, so the
+-- case cannot pass on fixtures that hold nothing (design §7b B1, §7h).
+select t.seed_members();
+select t.seed_object('originals', t.reserve('p_rejected'), 10);
+
+-- A, X, N: each request is refused with no error of its own, and 0 rows.
+do $do$
+declare who text; anon boolean;
+begin
+  foreach who in array array['A', 'X', 'N'] loop
+    anon := who <> 'N';
+    perform t.login(who, anon);
+    perform t.eq($q$with d as (delete from public.photos where id in (t.id('p_shown'), t.id('p_hidden'), t.id('p_rejected')) returning 1) select count(*) from d$q$,
+      '0', who || ': a DELETE by ids deletes no photos row');
+    perform t.eq($q$with d as (delete from public.photos where event_id = t.id('E1') returning 1) select count(*) from d$q$,
+      '0', who || ': a DELETE by event deletes no photos row');
+    perform t.eq($q$with d as (delete from storage.objects where bucket_id = 'photos' and name = t.id('E1')::text || '/p1.jpg' returning 1) select count(*) from d$q$,
+      '0', who || ': a display copy is not deleted');
+    perform t.eq($q$with d as (delete from storage.objects where bucket_id = 'originals' returning 1) select count(*) from d$q$,
+      '0', who || ': an original is not deleted');
+    perform t.eq($q$select count(*) from public.photo_originals$q$, '0', who || ': reads no reservation');
+    perform t.throws_state(format($f$select public.orphan_originals(%L)$f$, t.id('E1')), '42501', who || ': orphan_originals raises 42501');
+    perform t.throws_state(format($f$select public.owner_objects_present('photos', array[%L])$f$, t.id('E1')::text || '/p1.jpg'), '42501',
+      who || ': owner_objects_present raises 42501');
+    perform t.reset();
+  end loop;
+end $do$;
+
+-- A visitor: nothing reaches a row, and the reservations and the two functions are not even granted.
+select t.visitor();
+select t.eq($q$with d as (delete from public.photos where id in (t.id('p_shown'), t.id('p_hidden'), t.id('p_rejected')) returning 1) select count(*) from d$q$,
+  '0', 'visitor: a DELETE by ids deletes no photos row');
+select t.eq($q$with d as (delete from public.photos where event_id = t.id('E1') returning 1) select count(*) from d$q$,
+  '0', 'visitor: a DELETE by event deletes no photos row');
+select t.eq($q$with d as (delete from storage.objects where bucket_id = 'photos' and name = t.id('E1')::text || '/p1.jpg' returning 1) select count(*) from d$q$,
+  '0', 'visitor: a display copy is not deleted');
+select t.eq($q$with d as (delete from storage.objects where bucket_id = 'originals' returning 1) select count(*) from d$q$,
+  '0', 'visitor: an original is not deleted');
+select t.throws($q$select count(*) from public.photo_originals$q$, 'permission denied', 'visitor: photo_originals is permission denied');
+select t.throws(format($f$select public.orphan_originals(%L)$f$, t.id('E1')), 'permission denied', 'visitor: orphan_originals is permission denied');
+select t.throws(format($f$select public.owner_objects_present('photos', array[%L])$f$, t.id('E1')::text || '/p1.jpg'), 'permission denied',
+  'visitor: owner_objects_present is permission denied');
+select t.reset();
+
+-- Nothing was lost.
+select t.eq($q$select count(*) from public.photos where event_id = t.id('E1')$q$, '4', 'every photos row is still there');
+select t.eq($q$select count(*) from storage.objects where bucket_id = 'originals'$q$, '1', 'the original is still there');
+select t.eq($q$select count(*) from storage.objects where bucket_id = 'photos' and name = t.id('E1')::text || '/p1.jpg'$q$, '1', 'the display copy is still there');
+select t.eq($q$select count(*) from public.photo_originals$q$, '1', 'the reservation is still there');
+
+-- The owner, in the order deletePhotos uses: every request works, so the refusals above are not an empty fixture.
+select t.login('O');
+select t.eq($q$select count(*) from public.photo_originals$q$, '1', 'owner: reads the reservation');
+select t.eq($q$with d as (delete from storage.objects where bucket_id = 'originals' returning 1) select count(*) from d$q$, '1', 'owner: deletes the original');
+select t.eq($q$with d as (delete from storage.objects where bucket_id = 'photos' and name = t.id('E1')::text || '/p1.jpg' returning 1) select count(*) from d$q$, '1', 'owner: deletes the display copy');
+select t.eq($q$with d as (delete from public.photos where id in (t.id('p_shown'), t.id('p_hidden'), t.id('p_rejected')) returning 1) select count(*) from d$q$, '3', 'owner: deletes the three photos rows by id');
+select public.orphan_originals(t.id('E1'));
+select t.reset();

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createFakeSupabase, type FakeResult, type Query } from "@/test/fakeSupabase";
 import type { Photo } from "@/lib/supabase/types";
 import {
+  REASON_MATCH_NOT_CHECKED,
   REASON_NOT_ATTEMPTED,
   REASON_ORIGINAL_NOT_CHECKED,
   REASON_ORIGINAL_REFUSED,
@@ -9,6 +10,7 @@ import {
   REASON_REFUSED,
   REASON_REFUSED_ORIGINAL_GONE,
   deletePhotos,
+  type DeleteOptions,
 } from "./deletePhotos";
 
 const EV = "11111111-2222-3333-4444-555555555555";
@@ -581,5 +583,167 @@ describe("deletePhotos: the whole flow", () => {
       "rpc:orphan_originals",
     ]);
     expect(result.deletedIds.has("p1")).toBe(true);
+  });
+});
+
+// ---- Feature 013 Phase B, design §7b B3 and B9, §7d ----------------------------
+
+async function runWith(photos: Photo[], results: FakeResult[], opts?: DeleteOptions) {
+  const { client, queries } = createFakeSupabase(results);
+  const result = await deletePhotos(client as unknown as Db, photos, opts);
+  return { result, queries, order: queries.map(label) };
+}
+
+const many = (n: number) => Array.from({ length: n }, (_, i) => photo(i));
+/** The answers of one chunk of `ps` where nothing has an original and everything is deleted. */
+const chunkOk = (ps: Photo[]): FakeResult[] => [
+  { data: [] }, // photo_originals
+  { data: names(...ps.map((p) => p.storage_path)) }, // photos remove
+  { data: ps.map((p) => ({ id: p.id })) }, // photos delete
+];
+const allOk = (ps: Photo[]): FakeResult[] => {
+  const out: FakeResult[] = [];
+  for (let i = 0; i < ps.length; i += 50) out.push(...chunkOk(ps.slice(i, i + 50)));
+  out.push({ data: [] }); // sweep
+  return out;
+};
+
+describe("deletePhotos: onProgress (§7b B9)", () => {
+  it("is called after each chunk's row delete, with the handled count and the total, in order", async () => {
+    const ps = many(120);
+    const { client, queries } = createFakeSupabase(allOk(ps));
+    const calls: { done: number; total: number; seen: string[] }[] = [];
+    await deletePhotos(client as unknown as Db, ps, {
+      onProgress: (done, total) => calls.push({ done, total, seen: queries.map(label) }),
+    });
+    expect(calls.map((c) => [c.done, c.total])).toEqual([[50, 120], [100, 120], [120, 120]]);
+    calls.forEach((c, i) => {
+      // Each call comes after that chunk's own photos DELETE in the call log.
+      expect(c.seen.filter((l) => l === "photos.delete")).toHaveLength(i + 1);
+      expect(c.seen[c.seen.length - 1]).toBe("photos.delete");
+    });
+  });
+
+  it("is not called when a Storage error ends the run in chunk 1", async () => {
+    const onProgress = vi.fn();
+    await runWith(many(120), [
+      { data: [] },
+      { error: { message: "gateway timeout", status: 504 } },
+      { data: [] },
+    ], { onProgress });
+    expect(onProgress).not.toHaveBeenCalled();
+  });
+
+  it("is called exactly once, (50, 120), when chunk 1 ends on a refusal", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true })));
+    const ps = many(120);
+    const onProgress = vi.fn();
+    await runWith(ps, [
+      { data: [] },
+      { data: names(...ps.slice(1, 50).map((p) => p.storage_path)) }, // p0 is not reported, and is still there
+      { data: ps.slice(1, 50).map((p) => ({ id: p.id })) },
+      { data: [] },
+    ], { onProgress });
+    expect(onProgress.mock.calls).toEqual([[50, 120]]);
+  });
+});
+
+describe("deletePhotos: stillMatching (§7b B3)", () => {
+  it("is called with each chunk's ids, before that chunk's reservation read", async () => {
+    const ps = many(120);
+    const { client, queries } = createFakeSupabase(allOk(ps));
+    const asked: { ids: string[]; before: number }[] = [];
+    await deletePhotos(client as unknown as Db, ps, {
+      stillMatching: async (ids) => {
+        asked.push({ ids, before: queries.length });
+        return new Set(ids);
+      },
+    });
+    expect(asked.map((a) => a.ids.length)).toEqual([50, 50, 20]);
+    expect(asked[0].ids).toEqual(ps.slice(0, 50).map((p) => p.id));
+    // Nothing of a chunk has been requested when it is asked: 0, then one chunk's three requests, then six.
+    expect(asked.map((a) => a.before)).toEqual([0, 3, 6]);
+  });
+
+  it("leaves ids out entirely: no Storage call, no row delete, no failure, and they are in skippedIds", async () => {
+    const ps = many(60);
+    const left = new Set(["p3", "p55"]);
+    const keep = ps.filter((p) => !left.has(p.id));
+    const { result, queries } = await runWith(
+      ps,
+      [...chunkOk(keep.slice(0, 49)), ...chunkOk(keep.slice(49)), { data: [] }],
+      { stillMatching: async (ids) => new Set(ids.filter((id) => !left.has(id))) },
+    );
+    expect(result.skippedIds).toEqual(left);
+    expect(result.failures).toEqual([]);
+    expect(result.deletedIds.size).toBe(58);
+    const text = JSON.stringify(queries);
+    for (const id of left) {
+      expect(text).not.toContain(`"${id}"`);
+      expect(text).not.toContain(`/${id}.jpg`);
+    }
+  });
+
+  it("an empty set makes no request for that chunk, and the next chunk still runs", async () => {
+    const ps = many(60);
+    const onProgress = vi.fn();
+    const { result, order } = await runWith(ps, [...chunkOk(ps.slice(50)), { data: [] }], {
+      onProgress,
+      stillMatching: async (ids) => (ids[0] === "p0" ? new Set<string>() : new Set(ids)),
+    });
+    expect(order).toEqual(["photo_originals.select", "storage:photos.remove", "photos.delete", "rpc:orphan_originals"]);
+    expect(result.skippedIds?.size).toBe(50);
+    expect(result.deletedIds.size).toBe(10);
+    // The emptied chunk still counts as handled (§7b B9).
+    expect(onProgress.mock.calls).toEqual([[50, 60], [60, 60]]);
+  });
+
+  it("null keeps the chunk and the rest, makes no Storage or row call for them, and the sweep still runs", async () => {
+    const ps = many(120);
+    const { result, order } = await runWith(ps, [...chunkOk(ps.slice(0, 50)), { data: [] }], {
+      stillMatching: async (ids) => (ids[0] === "p50" ? null : new Set(ids)),
+    });
+    expect(order).toEqual([
+      "photo_originals.select",
+      "storage:photos.remove",
+      "photos.delete",
+      "rpc:orphan_originals",
+    ]);
+    expect(result.deletedIds.size).toBe(50);
+    expect(result.failures).toHaveLength(70);
+    expect(result.failures.every((f) => f.reason === REASON_MATCH_NOT_CHECKED && !f.fileDeleted)).toBe(true);
+    expect(REASON_MATCH_NOT_CHECKED).toBe(
+      "Could not check that this photo still matches your filters, so it was kept. " +
+        "Nothing was lost or changed. Try again.",
+    );
+  });
+
+  it("accounts for every photo in exactly one of deletedIds, failures and skippedIds", async () => {
+    const ps = many(120);
+    const left = new Set(["p7", "p60", "p61"]);
+    const keep = ps.filter((p) => !left.has(p.id));
+    const { result } = await runWith(
+      ps,
+      [...chunkOk(keep.slice(0, 49)), ...chunkOk(keep.slice(49, 97)), ...chunkOk(keep.slice(97)), { data: [] }],
+      { stillMatching: async (ids) => new Set(ids.filter((id) => !left.has(id))) },
+    );
+    expect(result.skippedIds).toEqual(left);
+    const all = [...result.deletedIds, ...result.failures.map((f) => f.id), ...(result.skippedIds ?? [])];
+    expect(all).toHaveLength(120);
+    expect(new Set(all)).toEqual(new Set(ps.map((p) => p.id)));
+  });
+});
+
+describe("deletePhotos: no options (§7d)", () => {
+  it("returns no skippedIds key, as before", async () => {
+    const ps = many(2);
+    const { result } = await runWith(ps, allOk(ps));
+    expect("skippedIds" in result).toBe(false);
+    expect(result.deletedIds.size).toBe(2);
+  });
+  it("an options object with only onProgress adds no skippedIds either", async () => {
+    const ps = many(2);
+    const { result } = await runWith(ps, allOk(ps), { onProgress: () => {} });
+    expect("skippedIds" in result).toBe(false);
   });
 });
