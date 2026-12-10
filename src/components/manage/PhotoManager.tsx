@@ -276,6 +276,15 @@ export function PhotoManager({
   // an effect. Unticking a card ends it too: a filtered write cannot name an
   // exception.
   const [allMatching, setAllMatching] = useState<{ filters: LibraryFilters } | null>(null);
+  // The same value in a ref, written in the same handler by `setAllMatchingNow`, the
+  // only way all matching starts or ends. An action in flight compares it after its
+  // first await, which closes the search's 350 ms gap before `filters` changes
+  // (Feature 013 T4.10, design §7b B11).
+  const allMatchingRef = useRef<{ filters: LibraryFilters } | null>(null);
+  const setAllMatchingNow = (v: { filters: LibraryFilters } | null) => {
+    allMatchingRef.current = v;
+    setAllMatching(v);
+  };
   const allMatchingActive = allMatching !== null && allMatching.filters === filters;
   const [matchingBusy, setMatchingBusy] = useState(false);
   // Every filter change clears the Library's selection, the page's and "all
@@ -286,7 +295,7 @@ export function PhotoManager({
   const changeFilters = (change: Partial<LibraryFilters>) => {
     setFilters((f) => ({ ...f, ...change }));
     setLibrarySelected(new Set());
-    setAllMatching(null);
+    setAllMatchingNow(null);
   };
   // "Select all shown" can leave cards out; the note belongs to the selection it
   // was made with, so any later change to the selection drops it (P4).
@@ -597,7 +606,7 @@ export function PhotoManager({
       // The name search already cleared the selection as it was typed; this covers
       // anything selected in the 350 ms since.
       setLibrarySelected(new Set());
-      setAllMatching(null);
+      setAllMatchingNow(null);
     }, 350);
     return () => clearTimeout(t);
   }, [searchInput]);
@@ -1161,7 +1170,7 @@ export function PhotoManager({
     );
     setLibrarySelected(ids);
     setLibraryNote({ sel: ids, n: notShown });
-    setAllMatching(null);
+    setAllMatchingNow(null);
   }
 
   // The Library and the slideshow section again from their first page, replacing
@@ -1194,6 +1203,7 @@ export function PhotoManager({
     if (!allMatchingActive || matchingBusy) return;
     const matching = library.count;
     const f = filters;
+    const sel = allMatchingRef.current;
     setDecisionNotice(null);
     setMatchingBusy(true);
     try {
@@ -1202,7 +1212,9 @@ export function PhotoManager({
       const confirmed = await countMatching(supabase, { eventId, filters: f, action });
       // The filters changed while the count was being read: the controls on screen no
       // longer say what this action would act on. Stop, quietly (T4.9).
-      if (filtersRef.current !== f) return;
+      // Or all matching has ended since the click: a keystroke in the search ends it at
+      // once, though `filters` changes only at the 350 ms commit (T4.10).
+      if (filtersRef.current !== f || allMatchingRef.current !== sel) return;
       if (confirmed === null) {
         setDecisionNotice("Couldn't count those photos. Check your connection and try again.");
         return;
@@ -1220,7 +1232,7 @@ export function PhotoManager({
       }
       setDecisionNotice(describeMatching(action, confirmed, r.changed));
       setLibrarySelected(new Set());
-      setAllMatching(null);
+      setAllMatchingNow(null);
       await reloadFirstPages();
       void refreshCounts();
     } finally {
@@ -1688,7 +1700,7 @@ export function PhotoManager({
                   setSearchInput(e.target.value);
                   // On each keystroke, not at the debounce's commit.
                   setLibrarySelected(new Set());
-                  setAllMatching(null);
+                  setAllMatchingNow(null);
                 }}
               />
             </div>
@@ -1743,7 +1755,7 @@ export function PhotoManager({
               onClick={() => {
                 setLibrarySelectMode((v) => !v);
                 setLibrarySelected(new Set());
-                setAllMatching(null);
+                setAllMatchingNow(null);
               }}
               className={`select-chip ${librarySelectMode ? "bg-ink text-white" : ""}`}
             >
@@ -1804,7 +1816,7 @@ export function PhotoManager({
                   onSelectAll={selectAllShownLibrary}
                   onClear={() => {
                     setLibrarySelected(new Set());
-                    setAllMatching(null);
+                    setAllMatchingNow(null);
                   }}
                   busy={matchingBusy}
                   offer={
@@ -1820,7 +1832,7 @@ export function PhotoManager({
                           : library.items.length,
                       count: library.count,
                     })
-                      ? { count: library.count, onClick: () => setAllMatching({ filters }) }
+                      ? { count: library.count, onClick: () => setAllMatchingNow({ filters }) }
                       : null
                   }
                   allMatching={
@@ -1914,7 +1926,7 @@ export function PhotoManager({
                             if (!cardReady("lib", photo.id)) return;
                             // Unticking a card ends "all matching": a filtered write
                             // cannot express an exception.
-                            setAllMatching(null);
+                            setAllMatchingNow(null);
                             setLibrarySelected((prev) => {
                               const next = new Set(prev);
                               if (next.has(photo.id)) next.delete(photo.id);

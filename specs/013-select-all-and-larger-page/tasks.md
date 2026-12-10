@@ -455,7 +455,7 @@ change the spec before the code.
       with Feature 015 T5.7. Both new rows bite when their code is undone.
       Counts: `npm test` 645; `test:db` 116; `test:layout` 1041 passed,
       474 skipped, 0 failed.
-- [ ] T4.10 **Residual from round 3** (low; carry it in Phase B's push).
+- [x] T4.10 **Residual from round 3** (low; carry it in Phase B's push).
       **The cancel guard misses the name search.** A keystroke ends
       "all matching" at once, but `filters` changes only at the 350 ms
       commit. If the count read lands inside that window, the dialog
@@ -505,6 +505,21 @@ change the spec before the code.
         `setAllMatchingNow`. Record it.
       - **Breakage:** with the ref comparison deleted, the new row fails.
         Restore it.
+
+      **Done 2026-12-10** (the Delete half of the guard is T6.4's).
+      - *Row first, red:* the T4.10 row was written in T6.3's commit and
+        failed against the code then: `no confirmation once all matching has
+        ended: expected 0, received 1` (one dialog).
+      - *Fix:* `allMatchingRef` and `setAllMatchingNow` in
+        `PhotoManager.tsx`; every `setAllMatching(` call became
+        `setAllMatchingNow(`; `bulkAllMatching` captures the ref at the
+        click and stops after `countMatching` if the ref or `filtersRef`
+        changed. New row green; T4.9's row and T4.8's held-reads row green.
+      - *Diff check:* `grep "setAllMatching("` finds only the one inside
+        `setAllMatchingNow`.
+      - *Breakage:* with `|| allMatchingRef.current !== sel` deleted, the
+        row failed again (one dialog); restored, green. `tsc` and lint
+        clean.
 
 ## Phase 5 — Phase A: verify, review, ship
 
