@@ -2458,7 +2458,7 @@ event-update counter. Leave all of them alone (design §4c).
         tapped the slot marked "Now", and it left the TV at once. They
         put it back from the laptop. The phone's Library reads "Open
         on a computer for the full library", as designed: Feature 010
-        US-47 accepts that a photo taken off from a phone can be put
+        US-46 accepts that a photo taken off from a phone can be put
         back only from a computer. The step had bundled the clean-up
         into its action; the checklist skill now keeps clean-up on its
         own line.
