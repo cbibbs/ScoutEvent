@@ -1092,7 +1092,7 @@ loosening):
           read "Waiting for the first photo…" with no images.
         - **Design feedback from the organizer, for the planner:**
           T6.6.
-- [ ] T6.6 **Follow-ups from the owner's check** (US-67, US-68, US-69;
+- [x] T6.6 **Follow-ups from the owner's check** (US-67, US-68, US-69;
       design §15; P15, P16). **Status: specced 2026-12-11, build
       awaiting the organizer's agreement.** Nothing below is built. No
       code before T6.6.1 is ticked.
@@ -1366,8 +1366,8 @@ loosening):
         bar was 2.09:1 against the bar (WCAG AA needs 4.5:1), because
         `.btn-ghost`'s grey overrode the white utility. PR 6 (live as
         `bc51337`) sets it to white at 85% (about 10:1), with row C1
-        measuring it at rest and on hover; the organizer checks it on
-        the live site. The test event and its files were deleted
+        measuring it at rest and on hover; the organizer checked it on
+        the live site on 2026-12-11 ("looks great"). The test event and its files were deleted
         afterwards.
 
       Tick T6.6 when T6.6.1-T6.6.6 are ticked.
