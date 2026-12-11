@@ -183,11 +183,6 @@ const dayLabel = (day: string) => {
   });
 };
 
-/**
- * What an empty Slideshow or Library section says (Feature 011 T4.6, T4.7): that its
- * first page is loading while photos are known to be in it, that the load failed (with
- * a way to try again), or that there is nothing yet.
- */
 /** Who uploaded the photo: the name given, or an italic "Guest" (Feature 013 §16c, P17). */
 function Uploader({ name }: { name: string | null }) {
   const { text, guest } = uploaderLabel(name);
@@ -198,6 +193,11 @@ function Uploader({ name }: { name: string | null }) {
   );
 }
 
+/**
+ * What an empty Slideshow or Library section says (Feature 011 T4.6, T4.7): that its
+ * first page is loading while photos are known to be in it, that the load failed (with
+ * a way to try again), or that there is nothing yet.
+ */
 function EmptySection({
   waiting,
   failed,

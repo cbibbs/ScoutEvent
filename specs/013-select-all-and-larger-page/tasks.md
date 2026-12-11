@@ -1520,6 +1520,17 @@ loosening):
         no `/fixtures` route; `npm test` 823 passed (39 files);
         `npm run test:db` 125 passed, 0 failed; `npm run test:layout`
         all five projects, once: 1289 passed, 761 skipped, 0 failed.
+        **Item 2 done 2026-12-11, round 1 (`a208dea..4089f3f`): Go,
+        nothing blocking.** The reviewer re-ran everything and tried 14
+        breakages (italic, Guest fallback per grid, label, placeholder,
+        aria-label, 220px, truncate, contrast colour, ilike, trim and
+        others); each went red in the row meant to catch it. Non-blocking,
+        for the planner: the phone card's wording has no automated check;
+        U3's contrast check ignores the rejected cards' opacity (about
+        3.6:1 real); the T6.7 text above still says "not built" in places
+        and §16f's U1 fit formula should read rect width minus borders and
+        padding (the test's reading); the `EmptySection` doc comment was
+        misplaced (fixed). Item 3 (deploy) waits for the organizer.
         1. `npm run lint`; `npm run build`, with no `/fixtures` route in
            its output; `npm test`; `npm run test:db` (unchanged; expect
            125); `npm run test:layout` in all five projects. Record the
