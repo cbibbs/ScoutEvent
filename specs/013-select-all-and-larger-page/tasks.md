@@ -1266,8 +1266,8 @@ loosening):
           the committed code uses `pageDeleteNeedsCount(n)`.
         - *Item 5:* see T6.6.5 item 1 for the full run.
 
-  - [ ] T6.6.5 **Green, cold review, deploy.** *Item 1 done
-        2026-12-11 (below); items 2 and 3 outstanding.*
+  - [x] T6.6.5 **Green, cold review, deploy.** *Done 2026-12-11
+        (below); live-site check left to T6.6.6.*
         1. On a quiet machine: `npm run lint`; `npm run build`, with no
            `/fixtures` route in its output; `npm test`; `npm run
            test:db` (unchanged; expect T6.5's 125); `npm run
@@ -1320,9 +1320,16 @@ loosening):
            *Organizer's ruling on N1, 2026-12-11:* accepted as is. Events
            with more than 1,000 photos are not expected from past
            experience; if one looks likely, it is fixed on the fly.
+
+           **Item 3 done 2026-12-11:** PR 4 merged on the organizer's
+           word; `main` is `d34d581`. The Production deployment reached
+           `success`. Not verified from here: the deployment URL answers
+           302 (Vercel protection) for `/` and `/fixtures/manage`, so the
+           live 200 and the `/fixtures/manage` 404 are to be confirmed at
+           the owner's look. No migration.
            Item 3 (deploy) waits for the organizer's merge of the PR.
 
-  - [ ] T6.6.6 **The owner's look, about three minutes, on test data
+  - [x] T6.6.6 **The owner's look, about three minutes, on test data
         only** (US-66, US-67 to US-69). Never on a course event.
         - **Preparation** (outside the three minutes; Claude may do it
           from the build container at the organizer's request, as in
@@ -1345,6 +1352,23 @@ loosening):
              to delete them.
           5. Clear, tick 3 photos, Delete: a plain OK/Cancel. Cancel.
         - **A failure** goes to the planner, not to a quiet fix.
+
+        **Done 2026-12-11, organizer, desktop.** Test event "F013 T6.6
+        TEST (delete me)" (60 approved, 50 on the TV), made by Claude
+        through the Supabase connector. Steps 1, 3, 4 and 5: **Pass**.
+        Step 2: **Pass, with a finding:** the dark grey text on the
+        black selection bar does not meet accessibility contrast.
+        Step 4's note: the step bundled several checks, so a pass hides
+        which part would have failed; write future steps one check each.
+        The live-site check: `/fixtures/manage` answered 404 (as
+        required), and the home page loaded fine (organizer, later the
+        same day). **Contrast finding, fixed:** "Clear" on the dark
+        bar was 2.09:1 against the bar (WCAG AA needs 4.5:1), because
+        `.btn-ghost`'s grey overrode the white utility. PR 6 (live as
+        `bc51337`) sets it to white at 85% (about 10:1), with row C1
+        measuring it at rest and on hover; the organizer checks it on
+        the live site. The test event and its files were deleted
+        afterwards.
 
       Tick T6.6 when T6.6.1-T6.6.6 are ticked.
 
