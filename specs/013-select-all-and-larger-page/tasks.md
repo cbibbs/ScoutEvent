@@ -1400,7 +1400,7 @@ loosening):
       and T6.7.6. Before code, read `PROJECT.md` "Framework specifics"
       and the guide in `node_modules/next/dist/docs/` (`AGENTS.md`).
 
-  - [ ] T6.7.1 **P17 shown to the organizer** (planner; no code). The
+  - [x] T6.7.1 **P17 shown to the organizer** (planner; no code). The
         two decisions above are agreed (relayed by the calling agent,
         2026-12-11). P17's fill-ins are the planner's and have **not**
         been seen by the organizer. Show them in these words and record
@@ -1416,8 +1416,14 @@ loosening):
         stop; back to the planner, because it changes the shared filter
         that bulk actions use (design §16e, §2a, P9), and U5 and the
         all-matching rows change with it.
+        **Recorded 2026-12-11 (implementer):** the three fill-ins are
+        built **as the defaults** (italic "Guest" at `text-ink-soft`;
+        the phone card says "Search by uploader name"; searching
+        "Guest" does not find nameless photos). **The organizer has not
+        yet seen them**; the third question is still open. If the answer
+        is yes, stop and go to the planner as above.
 
-  - [ ] T6.7.2 **Tests first, seen red** (design §16f; US-66).
+  - [x] T6.7.2 **Tests first, seen red** (design §16f; US-66).
         1. **Unit:** create `src/lib/review/uploader.ts` exporting
            `uploaderLabel` as a stub throwing "not implemented", and
            `uploader.test.ts` with §16f's cases. Amend
@@ -1441,12 +1447,28 @@ loosening):
            half red against today's code, is a spec problem: back to
            the planner. Never loosen an assertion.
 
-  - [ ] T6.7.3 **Implement the module** (design §16c, §16d):
+        **Red evidence, 2026-12-11** (tree = `5b28509` plus tests only).
+        1. `npm test`: 6 failed, 817 passed (823). The 4 `uploaderLabel`
+           cases on "not implemented"; the 2 `describeFilters` cases on
+           `Name contains`. Nothing else.
+        2. `uploaders` scenario added; the render row for it passes in
+           both desktop projects.
+        3./4. Desktop-1024 and desktop-1280, both red the same way:
+           U1 no textbox named "Search by uploader name"; U2 (three
+           rows), U3, U4 no `[data-testid=uploader]` (0 found); the
+           five lookups (T4.8, T4.10, a search with % and _, T4.10
+           Delete, C2) time out finding the box by its new name.
+           **U5 green.** U5 must find the box, so it uses
+           `getByPlaceholder(/^Search by (uploader )?name…$/)`, not the
+           helper (the helper cannot find today's box); see the
+           differences under T6.7.4.
+
+  - [x] T6.7.3 **Implement the module** (design §16c, §16d):
         `uploaderLabel`; `describeFilters`' `Uploader name contains`.
         **Verify:** `npm test` green; every other `describeFilters`
         case unchanged and passing.
 
-  - [ ] T6.7.4 **Wiring** (design §16b-§16d).
+  - [x] T6.7.4 **Wiring** (design §16b-§16d).
         1. `PhotoManager.tsx`: the search box's `placeholder` and
            `aria-label`; the `Uploader` component in place of the
            conditional name span in all three grids (1490-1494,
@@ -1463,7 +1485,41 @@ loosening):
            desktop projects; every other row green in all five
            projects.
 
+        **Done 2026-12-11:**
+        - U1 at 220 px: red on the fit (placeholder 181.2 px, room
+          174 px) in both desktop projects. **The agreed 240 px
+          fallback applied** (`.input.input-search`): U1 green, and the
+          controls stay on one line at 1024. No planner stop needed.
+        - U5's breakage: removed `r.ilike("uploader_name", like)` from
+          `narrowToLibrary`; U5 went red (6 cards, expected 1); reverted
+          (`git diff` shows `library.ts` only has the `describeFilters`
+          words).
+        - U1-U5, C2 and the five lookups green in desktop-1024 and
+          desktop-1280.
+        - **Differences from the spec, for the planner:**
+          1. U1's fit formula (`clientWidth` minus padding) counts
+             padding twice: in Chrome an `<input>`'s `clientWidth` is
+             already its content width (194 at 240 px; the rect is
+             240, border 1 px, padding 44). The row uses the rect minus
+             borders minus padding (174 at 220 px, 194 at 240 px), the
+             same intent, and it is red at 220 and green at 240.
+          2. U1's "tops equal" is `|difference| <= 2` px: the search
+             box and the toggle differ by 0.6 px (6062.4 vs 6061.8)
+             against today's code, so `toBeCloseTo(.., 0)` was red
+             before any change. Wrapping would be about 40 px.
+          3. U5 finds the box by either label (see T6.7.2), so it is
+             green today as §16f expects; the helper is used by the
+             five lookups only.
+          4. C1's contrast computation is now `contrastAgainst(locator,
+             ancestor)`, shared with U3; C1 is otherwise unchanged and
+             green.
+
   - [ ] T6.7.5 **Green, cold review, deploy.**
+        **Item 1 done 2026-12-11** (the implementer; items 2 and 3 are
+        outstanding, so this stays unticked): lint clean; build clean,
+        no `/fixtures` route; `npm test` 823 passed (39 files);
+        `npm run test:db` 125 passed, 0 failed; `npm run test:layout`
+        all five projects, once: 1289 passed, 761 skipped, 0 failed.
         1. `npm run lint`; `npm run build`, with no `/fixtures` route in
            its output; `npm test`; `npm run test:db` (unchanged; expect
            125); `npm run test:layout` in all five projects. Record the

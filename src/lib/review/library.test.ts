@@ -338,12 +338,12 @@ describe("describeFilters, confirmMatching, describeMatching (§4e)", () => {
       "Uploaded <2026-12-05> · In the slideshow",
     );
     expect(describeFilters(F({ status: "approved", slideshow: "no", search: " Ann " }), label)).toBe(
-      "Approved · Not in the slideshow · Name contains “Ann”",
+      "Approved · Not in the slideshow · Uploader name contains “Ann”",
     );
     expect(describeFilters(F({ status: "rejected" }), label)).toBe("Rejected");
   });
   it("describes what is searched: a * that likeTerm drops is not shown (T4.8)", () => {
-    expect(describeFilters(F({ search: " a*b " }), label)).toBe("Name contains \u201cab\u201d");
+    expect(describeFilters(F({ search: " a*b " }), label)).toBe("Uploader name contains \u201cab\u201d");
     expect(describeFilters(F({ search: "*" }), label)).toBe("Every photo in the Library");
   });
   it("says so when nothing narrows the Library", () => {

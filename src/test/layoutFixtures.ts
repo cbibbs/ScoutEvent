@@ -206,7 +206,10 @@ export type ManageScenarioName =
   | "tvfail"
   // `busy`, with UUID ids on the TV's photos, because the now row's reports carry
   // UUIDs only (Feature 012 T7.4; `parseReport`).
-  | "tvnow";
+  | "tvnow"
+  // Who uploaded each photo: named, nameless, long-named and a typed "Guest"
+  // in every section (Feature 013 §16f).
+  | "uploaders";
 export const MANAGE_SCENARIOS: ManageScenarioName[] = [
   "busy",
   "curation",
@@ -217,6 +220,7 @@ export const MANAGE_SCENARIOS: ManageScenarioName[] = [
   "tvempty",
   "tvfail",
   "tvnow",
+  "uploaders",
 ];
 
 export const FIXTURE_ORIGIN = "https://scoutevent.fixture.test";
@@ -376,6 +380,31 @@ export function manageScenario(name: string): ManageScenario {
         slideshow: { items: tv, count: tv.length },
         library: { items: [...tv].sort(newestFirst), count: tv.length },
         tvRecent: tvRecentOf(tv, Infinity),
+        totalPhotoCount: db.length,
+        needsReviewCountKnown: true,
+        tvRecentOk: true,
+        db,
+        pageSize: 48,
+      };
+    }
+    case "uploaders": {
+      const names: (string | null)[] = ["Ann", null, LONG_NAME, "Guest"];
+      const pending = names.map((n, i) => fixturePhoto(i, { uploader_name: n }));
+      const tv = names.map((n, i) =>
+        fixturePhoto(TV_BASE + i, { status: "approved", in_slideshow: true, uploader_name: n }),
+      );
+      const rest = [
+        fixturePhoto(LIB_BASE, { status: "approved", in_slideshow: false, uploader_name: null }),
+        fixturePhoto(LIB_BASE + 1, { status: "rejected", in_slideshow: false, uploader_name: null }),
+      ];
+      const db = [...pending, ...tv, ...rest];
+      const nonPending = [...tv, ...rest];
+      return {
+        event: fixtureEvent(),
+        needsReview: { items: pending, count: pending.length },
+        slideshow: { items: [...tv].sort(byPlayingOrder), count: tv.length },
+        library: { items: [...nonPending].sort(newestFirst), count: nonPending.length },
+        tvRecent: tvRecentOf(tv),
         totalPhotoCount: db.length,
         needsReviewCountKnown: true,
         tvRecentOk: true,
