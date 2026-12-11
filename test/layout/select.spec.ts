@@ -1217,6 +1217,27 @@ test.describe("US-65: delete all matching (Phase B)", () => {
     await expect(stale).toHaveCount(0);
   });
 
+  test("C1: the selection bar's Clear text meets 4.5:1 against the bar, at rest and on hover", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await tick(page, 3);
+    const clear = toolbar(lib(page)).getByRole("button", { name: "Clear", exact: true });
+    const ratio = () =>
+      clear.evaluate((el) => {
+        const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+        const lum = ([r, g, b]: number[]) => {
+          const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+          return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+        };
+        const bar = el.closest('[role="toolbar"]') as HTMLElement;
+        const a = lum(rgb(getComputedStyle(el).color));
+        const b = lum(rgb(getComputedStyle(bar).backgroundColor));
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      });
+    expect(await ratio()).toBeGreaterThanOrEqual(4.5);
+    await clear.hover();
+    expect(await ratio()).toBeGreaterThanOrEqual(4.5);
+  });
+
   test("R8: typing the count deletes exactly the ticked photos", async ({ page, net }) => {
     await openManage(page, net, "curation");
     await tick(page, N);
