@@ -17,6 +17,9 @@ if the cold review passes, and only after Feature 012 T9.4 has passed
 *T6.6, 2026-12-11:* the organizer's follow-ups from the owner's
 check are specced (design §15). The build awaits the organizer's
 agreement (T6.6.1). Nothing in it is needed for S1.
+*T6.7, 2026-12-11:* the search box's label and the "Guest" tag
+(US-74, design §16), agreed by the organizer 2026-12-11, are specced.
+Not built. Nothing in it is needed for S1.
 
 **At the Fri 2027-01-08 capacity checkpoint** K4 is the last of K6,
 K5, K4 in the cut order put to the organizer (Feature 008 §15g). If it
@@ -39,7 +42,8 @@ order to cut within it. Record the organizer's decision here.
   rehearsal inside the dry run's D7 (P12). *Phase B, 2026-12-10:* plus
   the owner's five-minute check after the deploy (T6.5), and D10's use
   of it (P14). *T6.6, 2026-12-11:* plus the owner's three-minute look once
-  T6.6 is built (T6.6.6).
+  T6.6 is built (T6.6.6). *T6.7, 2026-12-11:* plus a one-minute look once T6.7
+  is built (T6.7.6).
 - **A row or case that cannot pass is a spec problem.** Stop and come
   back to the planner. Never loosen an assertion to fit the code.
 
@@ -1372,6 +1376,122 @@ loosening):
 
       Tick T6.6 when T6.6.1-T6.6.6 are ticked.
 
+- [ ] T6.7 **Who uploaded each photo, and the search's label** (US-74;
+      design §16; P17). **Status: specced 2026-12-11; the decisions were
+      agreed by the organizer 2026-12-11.** Nothing below is built.
+
+      *Raised 2026-12-11, kept as the record (the owner, on the
+      timeline):* "This looks odd." "What does that search box even do?
+      The images don't have text." "Relabel it. We should also put
+      something on the photos to show either the uploader name or
+      'guest' so it's clear that it might be providing value."
+
+      *Decided by the organizer, 2026-12-11:*
+      1. The search box reads **"Search by uploader name…"**, with an
+         accessible name to match.
+      2. Every card in Needs review, On the TV and the Library shows
+         the uploader's name or **"Guest"**; "Guest" looks different
+         from a name and truncates the same way. The confirmation's
+         filter words say "uploader name". (Checked: `describeFilters`
+         says `Name contains “…”` today, `library.ts` 157, so it
+         changes.)
+
+      **Order:** T6.7.1, then T6.7.2 to T6.7.4 in one push, then T6.7.5
+      and T6.7.6. Before code, read `PROJECT.md` "Framework specifics"
+      and the guide in `node_modules/next/dist/docs/` (`AGENTS.md`).
+
+  - [ ] T6.7.1 **P17 shown to the organizer** (planner; no code). The
+        two decisions above are agreed (relayed by the calling agent,
+        2026-12-11). P17's fill-ins are the planner's and have **not**
+        been seen by the organizer. Show them in these words and record
+        the answer and the date here:
+        - "'Guest' is in italics, in the same colour as names, so it
+          stays as easy to read. Someone who typed 'Guest' as their name
+          shows upright."
+        - "The phone's Library card says 'Search by uploader name'."
+        - "Searching for 'Guest' finds only people who typed 'Guest'.
+          It does not find the photos with no name. Do you want it to?"
+        T6.7.2 may start before the answer, since the first two only
+        set wording and a style. **If the answer to the third is yes:**
+        stop; back to the planner, because it changes the shared filter
+        that bulk actions use (design §16e, §2a, P9), and U5 and the
+        all-matching rows change with it.
+
+  - [ ] T6.7.2 **Tests first, seen red** (design §16f; US-66).
+        1. **Unit:** create `src/lib/review/uploader.ts` exporting
+           `uploaderLabel` as a stub throwing "not implemented", and
+           `uploader.test.ts` with §16f's cases. Amend
+           `library.test.ts` 341 and 346 (`Uploader name contains`).
+           Run `npm test` and record the failures: the `uploaderLabel`
+           cases on "not implemented", and the two `describeFilters`
+           cases on the old words. Nothing else fails.
+        2. **The scenario** `uploaders` (§16f), in `ManageScenarioName`
+           and `MANAGE_SCENARIOS`.
+        3. **Layout rows U1-U5**, in a new `describe` in
+           `test/layout/select.spec.ts`, and the five lookups of §16f's
+           second table (`select.spec.ts` 690, 725, 785, 1148, 1222)
+           moved to one helper finding the box by
+           `getByLabel("Search by uploader name", { exact: true })`.
+        4. Run them in the desktop projects against the T6.7.2 tree
+           (code still `5b28509`'s). Record each row's failure in one
+           line. Expected: U1-U4 and the five lookups red; **U5 green**
+           (it pins what must not change; its breakage is seen in
+           T6.7.4); the `uploaders` render row green.
+        5. A row that cannot be written as specified, or U1's one-line
+           half red against today's code, is a spec problem: back to
+           the planner. Never loosen an assertion.
+
+  - [ ] T6.7.3 **Implement the module** (design §16c, §16d):
+        `uploaderLabel`; `describeFilters`' `Uploader name contains`.
+        **Verify:** `npm test` green; every other `describeFilters`
+        case unchanged and passing.
+
+  - [ ] T6.7.4 **Wiring** (design §16b-§16d).
+        1. `PhotoManager.tsx`: the search box's `placeholder` and
+           `aria-label`; the `Uploader` component in place of the
+           conditional name span in all three grids (1490-1494,
+           1752-1756, 2075-2079 at `5b28509`), `data-testid="uploader"`,
+           italic for "Guest"; the phone Library card's first phrase
+           (2182). `alt`s unchanged.
+        2. If U1's fit check fails, apply §16b's remedy (240 px in
+           `.input.input-search`). If it still fails or the controls
+           group wraps, stop: back to the planner.
+        3. **U5's breakage, by hand, not committed:** remove the
+           `ilike` line from `narrowToLibrary`. U5 must go red. Revert,
+           and record it.
+        4. **Verify:** U1-U5, C2 and the updated lookups green in all
+           desktop projects; every other row green in all five
+           projects.
+
+  - [ ] T6.7.5 **Green, cold review, deploy.**
+        1. `npm run lint`; `npm run build`, with no `/fixtures` route in
+           its output; `npm test`; `npm run test:db` (unchanged; expect
+           125); `npm run test:layout` in all five projects. Record the
+           counts.
+        2. **Cold review** by the `reviewer` agent against US-74, design
+           §16, §11 P17 and this task, given the spec and the diff from
+           `5b28509`, **not** the implementer's account (`CLAUDE.md`).
+           Ask it to re-run U1-U5 against `5b28509`, check U5's recorded
+           breakage, and check that no row was loosened beyond §16f's
+           second table. Record each round here.
+        3. With the review's **Go**, deploy as T6.6.5 item 3 did (PR,
+           merged on the organizer's word). Record the live commit. No
+           migration.
+
+  - [ ] T6.7.6 **The owner's look, about a minute, on test data only**
+        (US-66, US-74). Never on a course event. One check per step
+        (T6.6.6's note). Record the date, the device and each result:
+        1. The Library's search box reads "Search by uploader name…",
+           in full.
+        2. A photo uploaded with a name shows that name on its card.
+        3. A photo uploaded without a name shows "Guest", in italics.
+        4. Both show in Needs review, On the TV and the Library.
+        **Preparation** (outside the minute): a throwaway event with
+        a few photos uploaded with and without a name, some approved
+        and on the TV, some waiting. **A failure** goes to the planner.
+
+      Tick T6.7 when T6.7.1-T6.7.6 are ticked.
+
 ## Records
 
 - [x] **Amendments, made while writing this feature** (design §13),
@@ -1411,6 +1531,16 @@ loosening):
         finished work, and their rows pick the option by value):
         Feature 012 tasks (R2 flow row); this feature's T4.8, T6.4a and
         T6.5 step 4's checklist.
+- [x] **Amendments, 2026-12-11, when T6.7 was specced** (design §13's
+      fourth table), so they can be checked. The behaviour is **not
+      built**; ticking this records that the text was changed.
+      - in this feature: requirements header box, US-66, US-74 (new)
+        and "Out of scope"; design header, §11 (P17), §13 (fourth
+        table) and §16 (new); tasks schedule, verification notes and
+        T6.7;
+      - elsewhere: Feature 008 tasks T1.6, item 1.
+      - checked and not amended: listed under design §13's fourth
+        table.
 
 ## Handed on, not done here
 

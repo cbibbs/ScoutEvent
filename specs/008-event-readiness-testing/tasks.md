@@ -273,6 +273,11 @@ follows them (design §15h).
       1. The Library's **name search** ("Search by name…", matching the
          uploader's name): a name finds that person's photos, a
          non-match empties the grid, clearing it restores.
+         *Amended 2026-12-11 (Feature 013 T6.7, US-74; specced, not
+         built):* once T6.7 is live the box reads "Search by uploader
+         name…", and a photo uploaded without a name shows "Guest" on
+         its card and is **not** found by searching "Guest" (Feature
+         013 P17). Use a name someone actually typed.
       2. The **sort** select: Newest first, then Oldest first, reverses
          the order.
       3. The **owner's own** "Review one at a time": one Reject, one

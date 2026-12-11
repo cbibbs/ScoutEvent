@@ -20,6 +20,13 @@ what is lost if it is cut.
 > this text (tasks T6.6.1). Until they are built, the page behaves as
 > US-60 to US-65 describe.
 
+> **A further follow-up, agreed by the organizer 2026-12-11 (tasks
+> T6.7).** US-74: the Library's search box says it searches the
+> uploader's name, and every photo card in the three grids says who
+> uploaded it, or "Guest". Specced 2026-12-11; not built. Until it is
+> built, the search box reads "Search by name…" and a card with no
+> uploader name shows no name at all.
+
 It is grounded in Feature 008 §5b ("select all matching the current
 filter, a larger review page size"), and it is what makes day-3
 recency curation (Feature 008 §7) and bulk clean-up (§8c) practical.
@@ -249,8 +256,9 @@ passes (Feature 009 tasks.md, Phase 1 status).
 
 - THE PROJECT SHALL have automated checks, run without anyone signing
   in and without contacting the live project, for every criterion of
-  US-60 to US-65, and of US-67 to US-69 *(added 2026-12-11)*, that does
-  not depend on the provider's live behaviour.
+  US-60 to US-65, and of US-67 to US-69 *(added 2026-12-11)* and US-74
+  *(added 2026-12-11, T6.7)*, that does not depend on the provider's
+  live behaviour.
 - THE CHECKS for new behaviour SHALL be written, and seen failing,
   before the behaviour is built. A check of behaviour that already
   exists SHALL be seen failing against a deliberate breakage.
@@ -271,6 +279,8 @@ passes (Feature 009 tasks.md, Phase 1 status).
 - WHEN US-67 to US-69 are live, THE PROJECT SHALL have the owner look
   at them once, on test data, in about three minutes (tasks T6.6.6).
   *(Added 2026-12-11.)*
+- WHEN US-74 is live, THE PROJECT SHALL have the owner look at it once,
+  on test data, in about a minute (tasks T6.7.6). *(Added 2026-12-11.)*
 
 ### US-67: Always know what is selected, and how to stop selecting
 
@@ -346,6 +356,43 @@ every matching photo is on the page the two are the same deletion.
 - WHEN the owner confirms, THE SYSTEM SHALL delete those photos exactly
   as a page deletion does today (Feature 004 US-13).
 
+### US-74: Who uploaded each photo, and what the search looks at
+
+*Added 2026-12-11 (tasks T6.7); agreed by the organizer 2026-12-11.
+Specced; not built.* Numbered 74 because US-70 to US-73 are taken by
+Features 014 and 015.
+
+The owner's note: "What does that search box even do? The images don't
+have text." The search looks only at the name a guest may type when
+uploading, and a photo uploaded without one shows nothing, so the box
+looks pointless.
+
+As the owner at the laptop, I want the Library's search box to say that
+it searches the uploader's name, and every photo to show who uploaded
+it, so that I can see what the search can find.
+
+- THE SYSTEM SHALL label the Library's search box "Search by uploader
+  name…", and SHALL give it the accessible name "Search by uploader
+  name".
+- THE SYSTEM SHALL show the whole label in the box at every desktop
+  width, without cutting it off.
+- THE SYSTEM SHALL show, on every photo card in Needs review, On the TV
+  and the Library, the name its uploader gave, or the word "Guest" when
+  none was given.
+- THE SYSTEM SHALL show "Guest" in a style that tells it apart from a
+  name an uploader gave, including an uploader who typed "Guest" as
+  their name, and SHALL keep it as readable as a name. *(P17)*
+- THE SYSTEM SHALL show the name or "Guest" on one line, shortening a
+  name too long to fit, as it shortens a long name today.
+- WHEN a question or result names the Library's filters in words, THE
+  SYSTEM SHALL name the search as the uploader name: "Uploader name
+  contains “…”".
+- WHERE the phone's Library card describes the search, THE SYSTEM SHALL
+  call it the uploader name search. *(P17)*
+- THE SYSTEM SHALL keep the search matching only names that uploaders
+  gave. A photo shown as "Guest" because no name was given SHALL NOT be
+  found by searching for "Guest". *(P17)*
+
 ## Out of scope (this feature)
 
 - **"Select all matching" in Needs review.** It would approve photos
@@ -368,3 +415,9 @@ every matching photo is on the page the two are the same deletion.
   typed count instead (US-69, 2026-12-11).
 - **Renaming the "On the TV" section**, or the "Take off TV" and "Put
   back on TV" actions. Only the Library's filter is renamed (US-68).
+- **"Guest" anywhere but the three grids' cards** (US-74, 2026-12-11):
+  not on the TV's caption, which the room sees; not on the phone's
+  one-at-a-time review; not on the phone's On the TV tiles or the
+  phone's Library preview, which show no name today.
+- **A search that finds photos with no uploader name** (US-74, P17).
+  The search stays a search of names given.
