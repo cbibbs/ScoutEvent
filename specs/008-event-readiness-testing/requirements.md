@@ -416,7 +416,12 @@ known to work at all before anyone measures how they work at scale.
 - WHEN uploads have been stopped and an unrelated setting is then
   saved, THE SYSTEM SHALL leave uploads stopped.
 - WHEN an event has reached its photograph limit, THE SYSTEM SHALL
-  refuse a guest's upload with an explanation and no retry affordance.
+  refuse a guest's upload with an explanation, and SHALL offer no
+  retry when the refusal is final; a guest whose page was already open
+  MAY be offered a retry that checks again, so uploading can continue
+  once the organizer raises the limit. *(Amended 2026-12-11: was "no
+  retry affordance" for every refusal, which the shipped pre-upload
+  check deliberately does not do. Feature 007 design §6; tasks T1.3.)*
 - WHEN uploads stop being possible while a slideshow is running, THE
   SYSTEM SHALL stop displaying the join invitation on that screen
   without anybody reloading it.

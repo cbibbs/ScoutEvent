@@ -99,6 +99,9 @@ where applicable, verified) — per `specs/CONSTITUTION.md`.
       the pre-upload advisory check (T6.4), and shown server-side on the
       guest page itself before the form ever renders (T6.6). Not
       exercised against a live `submit_photo()` call — needs T1.3.
+      *Stale, noted 2026-12-11:* T7.2 later removed `retryable: false`
+      from the advisory path, so that path shows the message **with**
+      Retry. Only `submit_photo()`'s refusal hides it (Feature 008 T1.3).
 - [x] T4.2 Confirm a stopped event reads as closed to the guest, reusing
       the existing closed-window copy. **This changed in this round**:
       pausing is no longer the same column as the window (T6.1), so
@@ -145,6 +148,9 @@ where applicable, verified) — per `specs/CONSTITUTION.md`.
       *Stale, noted 2026-12-10:* no longer blocked. T1.3 was done on
       2026-09-21. The check is scheduled as Feature 008 T1.3 (K1, by
       2027-01-15).
+      *Stale, noted 2026-12-11:* "offers no retry" holds only for
+      `submit_photo()`'s own refusal. The advisory path (T6.4, T7.2)
+      shows Retry by design; see the amended Feature 008 T1.3.
 - [ ] T5.7 Redeploy to production. Deliberately not done.
       *Stale, noted 2026-12-10:* since 2026-11-30 every push to `main`
       deploys (`PROJECT.md`, "Migrations and deploy order"). This

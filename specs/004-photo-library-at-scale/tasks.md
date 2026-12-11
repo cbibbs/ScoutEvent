@@ -67,6 +67,10 @@ where applicable, verified) — per `specs/CONSTITUTION.md`.
       production data; the organizer screens (Manage Event, Review one
       at a time) still need an authenticated in-browser pass — no login
       session was available in the sandbox that implemented this.
+      *Re-scoped 2026-12-11:* paging, filters, bulk actions and
+      co-approver review have since been shown live by later checks.
+      What is left (name search, sort, the owner's one-at-a-time review)
+      is Feature 008 T1.6, as amended.
 - [ ] T5.3 Redeploy to production.
       *Stale, noted 2026-12-10:* since 2026-11-30 every push to `main`
       deploys (`PROJECT.md`, "Migrations and deploy order"), and this
