@@ -1266,8 +1266,8 @@ loosening):
           the committed code uses `pageDeleteNeedsCount(n)`.
         - *Item 5:* see T6.6.5 item 1 for the full run.
 
-  - [ ] T6.6.5 **Green, cold review, deploy.** *Item 1 done
-        2026-12-11 (below); items 2 and 3 outstanding.*
+  - [x] T6.6.5 **Green, cold review, deploy.** *Done 2026-12-11
+        (below); live-site check left to T6.6.6.*
         1. On a quiet machine: `npm run lint`; `npm run build`, with no
            `/fixtures` route in its output; `npm test`; `npm run
            test:db` (unchanged; expect T6.5's 125); `npm run
@@ -1320,6 +1320,13 @@ loosening):
            *Organizer's ruling on N1, 2026-12-11:* accepted as is. Events
            with more than 1,000 photos are not expected from past
            experience; if one looks likely, it is fixed on the fly.
+
+           **Item 3 done 2026-12-11:** PR 4 merged on the organizer's
+           word; `main` is `d34d581`. The Production deployment reached
+           `success`. Not verified from here: the deployment URL answers
+           302 (Vercel protection) for `/` and `/fixtures/manage`, so the
+           live 200 and the `/fixtures/manage` 404 are to be confirmed at
+           the owner's look. No migration.
            Item 3 (deploy) waits for the organizer's merge of the PR.
 
   - [ ] T6.6.6 **The owner's look, about three minutes, on test data
