@@ -1361,10 +1361,14 @@ loosening):
         Step 4's note: the step bundled several checks, so a pass hides
         which part would have failed; write future steps one check each.
         The live-site check: `/fixtures/manage` answered 404 (as
-        required); the organizer's wording did not say whether `/` loaded,
-        to be confirmed. **Follow-up for the planner (not decided):**
-        the selection bars' text contrast (WCAG AA, 4.5:1) on the dark
-        bar. Delete the test event after use.
+        required), and the home page loaded fine (organizer, later the
+        same day). **Contrast finding, fixed:** "Clear" on the dark
+        bar was 2.09:1 against the bar (WCAG AA needs 4.5:1), because
+        `.btn-ghost`'s grey overrode the white utility. PR 6 (live as
+        `bc51337`) sets it to white at 85% (about 10:1), with row C1
+        measuring it at rest and on hover; the organizer checks it on
+        the live site. The test event and its files were deleted
+        afterwards.
 
       Tick T6.6 when T6.6.1-T6.6.6 are ticked.
 
