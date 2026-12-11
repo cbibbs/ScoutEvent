@@ -2514,7 +2514,7 @@ event-update counter. Leave all of them alone (design §4c).
         p.status = 'approved' and p.in_slideshow order by p.created_at
         desc limit 1;` *(T9.2b, 2026-12-07.)*
       - Recommended by Fri 12-18 (design §9's box).
-- [ ] T9.5 **Hand to the dry run** (Feature 008 §12c, D4 and D6; T6.8).
+- [x] T9.5 **Hand to the dry run** (Feature 008 §12c, D4 and D6; T6.8).
       Message the coordinator with three requests:
       - open the TV with "Open TV view" from the owner's signed-in
         browser;
@@ -2523,6 +2523,7 @@ event-update counter. Leave all of them alone (design §4c).
         reporting";
       - note whether the laptop's Needs review ever showed "Nothing
         waiting on you." while photos were waiting.
+      *Done 2026-12-11:* folded into the draft run book (008 runbook.md §4-§7) and staff hand-out (T6.8); the hand-off message is no longer a separate step.
 
       If T0.1 declined P14, the message also says that §7g's steps 1-4
       run there before staff use the row. A message, not code.

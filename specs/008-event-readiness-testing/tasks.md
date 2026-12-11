@@ -807,6 +807,7 @@ in front of them.
       - **The owner is on site throughout both sessions** (Q4,
         decided). Every owner-only control assumes that.
       - **The per-event meter trigger** (Free; design §11d).
+      *Drafted 2026-12-11:* `runbook.md` in this folder. Placeholders listed at its end; final by 01-20 after the dry run.
 - [ ] T6.10 **[both] Mon 2027-01-04, before any push of the year: is
       the project awake?** *Added 2026-12-10* (design §12a-i, "Pro";
       §15e, the 01-04 row). Until now this lived only in the design,
@@ -914,6 +915,7 @@ in front of them.
       4. **About the test photographs:** they are of staff, they stay in
          the dry-run event, and they are deleted the following week
          (D10).
+      *Drafted 2026-12-11:* as a shareable doc, Staff hand-out: dry-run weekend (DRAFT) (https://claude.ai/artifact/SMmSoWdjSjmzgCYYJ2weKF). Announcement wording, names, contact and weekend date are placeholders.
 - [ ] T6.9 **[Pro] Free-plan production pre-test of originals capture,
       before the upgrade** (design §15k; added 2026-11-30 after the Pro
       decision). Its purpose is to make the staff-weekend dry run the

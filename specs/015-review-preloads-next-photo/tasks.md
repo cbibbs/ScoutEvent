@@ -182,11 +182,12 @@ existing row green.
       site answers 200, and `/fixtures/review` is a 404 in production.
       No migration was involved.
 
-- [ ] T5.4 **Hand to the dry run** (Feature 008 §12c, D4): tell the
+- [x] T5.4 **Hand to the dry run** (Feature 008 §12c, D4): tell the
       coordinator that seconds per photo now include fetching ahead,
       and ask staff on iPhones to note any "Loading photo…" between
       decisions, since Safari is where §2c is unverified. A message,
       not code. Then tick Feature 008's K6.
+      *Done 2026-12-11:* folded into the draft run book (008 runbook.md §4-§7) and staff hand-out (T6.8); the hand-off message is no longer a separate step.
 
 - [x] T5.5 **Residuals from the cold review** (none blocks; carry them in
       the next push that touches `ReviewQueue.tsx`).
