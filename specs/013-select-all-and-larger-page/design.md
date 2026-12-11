@@ -1,7 +1,9 @@
 # Design: Select All, and a Larger Review Page
 
 Satisfies `requirements.md` US-60 to US-66, and US-67 to US-69 (§15,
-added 2026-12-11; specced, build awaiting the organizer's agreement).
+added 2026-12-11; specced, build awaiting the organizer's agreement),
+and US-74 (§16, added 2026-12-11; agreed by the organizer 2026-12-11,
+not built).
 Every section names the
 requirements it serves. Choices are **provisional defaults**, labelled
 **Pn** where they are made and collected in §11 with the main
@@ -1239,6 +1241,7 @@ of the controls until Feature 009 T5.3 adds its scenario.
 | P14 | *Added 2026-12-10.* With Phase B live before the staff weekend, **D10 uses it first** on the dry-run event, then the owner checks both buckets' folders for that event are empty in the dashboard, then the no-code path clears anything left and deletes the event (Feature 008 §12c, amended) | D10 as written: no-code path only, so the first use at volume is the retention date | The dry-run event is disposable, holds a real weekend's photos and originals, and is being deleted anyway; minutes of the owner's time inside D10 | Planner's call |
 | P15 | *Added 2026-12-11 (T6.6, US-69).* Page-level Delete asks for the **typed count from 10 photos up** (`PAGE_DELETE_TYPED_MIN = 10`); fewer than 10, and a card's own Delete, keep the plain `confirm` (§15e) | Always type the count (from 2 photos); or a higher threshold such as 25; or never, as before | The typed count is the organizer's decision (2026-12-11). The threshold is the planner's: under ten is a handful picked by hand, where typing is friction on routine clean-up, and a page is 48. It is one constant | **Confirm.** Provisional default; the organizer may change the number (T6.6.1) |
 | P16 | *Added 2026-12-11 (T6.6, US-67, US-68).* How the organizer's decisions are filled in: **every** selection row names its section ("Needs review", "On the TV", "Library"), not only the Library's; the idle summary reads **"Nothing selected"**; "Clear" sits right after the summary and is shown only while something is selected; the filter's words in a question are **"In the slideshow" / "Not in the slideshow"** (§15c, §15d) | Name only the Library's row; no idle summary; keep "On the TV" / "Off the TV" in questions | The first wrong attempt in the owner's check used the On the TV section's bar, so a name on that row helps as much as on the Library's; "always shows a summary" includes the idle state; a question should use the filter's own words | Planner's call, shown to the organizer with T6.6.1 |
+| P17 | *Added 2026-12-11 (T6.7, US-74).* How the organizer's two decisions are filled in: "Guest" is **italic in the name's own colour** (`text-ink-soft`, about 7.6:1 on the card), not a fainter grey; the phone's Library card says "Search by uploader name"; the search **does not** find "Guest" photos, so searching "Guest" finds only uploaders who typed it (§16c, §16e) | "Guest" in `text-ink-faint`; leave the phone card's words; make "Guest" searchable (an `or` with `uploader_name is null` in the shared filter) | `ink-faint` is about 3.6:1 on white, under the 4.5:1 the organizer's contrast finding (T6.6.6) held "Clear" to; the phone card names the same search; making "Guest" searchable changes the one definition of "matching" (§2a, P9) that bulk actions write through, which is more than a relabel | Planner's call; the searchable-"Guest" alternative is an open question for the organizer (T6.7.1) |
 
 **Put to the organizer in plain words:**
 
@@ -1367,6 +1370,24 @@ tasks T4.8 and T6.4a, which quote "In slideshow"; T6.5's owner
 checklist, which gets a dated note for any future run. Not amended:
 `CONSTITUTION.md` row 4, which already describes deletion "as a page
 selection" without naming its confirmation.
+
+**Amendments made 2026-12-11, when T6.7 was specced** (§16), each dated
+in place:
+
+| Spec | What changes |
+|---|---|
+| `specs/008` tasks T1.6, item 1 | The live check quotes "Search by name…"; once T6.7 is live the box reads "Search by uploader name…", and a photo with no name shows "Guest" and is not found by the search |
+
+Checked and **not** amended: Feature 001 requirements (the optional
+display name, a criterion of US-3, says nothing about how a missing one is
+shown); Feature 004 requirements US-13, which already says "search by
+uploader name"; Feature 004 tasks T5.2, which points to Feature 008
+T1.6; Feature 005 and the TV caption, unchanged (§16e); Feature 010
+design §4c (the phone tiles' accessible name "plus the uploader's name
+when there is one"), unchanged; Feature 011 tasks T4.6 item 2, a record
+quoting the phone card's filter words, not its search words;
+`PROJECT.md`, which holds no rule about names on cards;
+`CONSTITUTION.md`, no reach or cost change.
 
 ## 14. Deliberately not designed here
 
@@ -1637,3 +1658,219 @@ matching).
 **Owner's look (T6.6.6), about three minutes, on test data:** the
 toggle, the row's name, summary and Clear, the filter's words, and the
 typed count at 10 against the plain OK below it.
+
+## 16. Who uploaded each photo, and the search's label (T6.7) — US-74; P17
+
+> **Specced 2026-12-11 (planner role); the decisions were agreed by the
+> organizer 2026-12-11.** Not built. Until it is built, §1c and §2c
+> describe the search as it is, and the cards show a name only when
+> there is one.
+>
+> The decisions, as given (the owner, on the timeline: "What does that
+> search box even do? The images don't have text." Then: "Relabel it.
+> We should also put something on the photos to show either the
+> uploader name or 'guest' so it's clear that it might be providing
+> value."):
+> 1. The Library's search box reads **"Search by uploader name…"**,
+>    with an accessible name to match.
+> 2. **Every photo card** in Needs review, On the TV and the Library
+>    shows who uploaded it: the uploader's name, or **"Guest"** when
+>    there is none. "Guest" looks different from a real name and
+>    truncates the same way. A sentence that names the search filter
+>    says "uploader name", not "name".
+
+**Against the constitution.** Principle 2: nothing widens. The cards
+are on the organizer's screens only, and they already show a name
+whenever one was given; "Guest" says only that none was. No new read,
+column or request: `uploader_name` is already in every row these grids
+hold. Principles 1, 3, 4, 5: untouched. No migration, no `test:db`
+case.
+
+### 16a. What the code does today (read 2026-12-11, branch `claude/f013-search-layout` at `5b28509`)
+
+- **The search box** (`PhotoManager.tsx` 1802-1814): an `<input
+  className="input input-search">` with `placeholder="Search by
+  name…"` and **no `aria-label`**, so its accessible name is the
+  placeholder. `.input-search` (`globals.css` 233-237, added at
+  `5b28509`) sets `width: 220px`, padding `6px 12px 6px 32px` and
+  13.5 px text, leaving a 176 px content box. Row **C2**
+  (`select.spec.ts` 1220-1231, same commit) checks the left padding
+  clears the icon and the box matches the "Uploaded" pill's height.
+  **C2 is in no spec**; it is adopted here (§16f).
+- **What it matches** (`library.ts`): `likeTerm` (80-) feeds
+  `r.ilike("uploader_name", like)` (105) in `narrowToLibrary`;
+  `matchesLibrary` compares `uploader_name` (119). `uploader_name` is
+  the optional "Your name" of the guest upload form
+  (`UploadForm.tsx` 258), trimmed and turned to `null` when empty by
+  `submit_photo` (`nullif(trim(p_uploader_name), '')`, every migration
+  that defines it). So a stored name is `null` or non-empty.
+- **The cards' name**, the same block in each grid: `{photo.uploader_name
+  && (<span className="truncate text-xs text-ink-soft">…</span>)}` in
+  Needs review (1490-1494), On the TV, desktop grid (1752-1756), and the
+  Library (2075-2079, under the status badge). With no name, nothing is
+  rendered. *(The caller's brief called 1752 the "phone list"; it is the
+  desktop On the TV grid. The phone's On the TV tiles, 1649-1673, show
+  no name, only "Take off TV".)*
+- **`alt`** on each card's image is `uploader_name ?? "Uploaded photo"`
+  (1466, 1728, 2042). Dozens of layout rows find cards by it.
+- **`describeFilters`** (`library.ts` 147-159) words the search as
+  `Name contains “…”` (157).
+- **The phone's Library card** (2182): "Search by name, filter by status
+  or what's on the TV, sort, and bulk actions."
+- **Fixtures:** every `fixturePhoto` is named `Guest ${n}`
+  (`layoutFixtures.ts` 43), and no manage scenario has a photo without
+  a name. So no existing row ever renders the fallback.
+
+### 16b. The search box (US-74)
+
+- `placeholder="Search by uploader name…"` and
+  `aria-label="Search by uploader name"`. Same element, class, handler.
+- **It must fit.** At 13.5 px the label is near the 176 px content box,
+  and an estimate cannot settle it, so row U1 measures it. **Pre-agreed
+  remedy if it is cut off:** `.input.input-search` goes to `width:
+  240px` (content 196 px). Then the Library's controls group (search,
+  four selects, the Select toggle) must still sit on one line at a
+  1024 px viewport, as U1 also checks, with the toggle reading "Select"
+  and "Cancel selection" (the group's last child, the local-time note,
+  is full width by design and always takes its own line). If 240 px
+  does not fit the label, or the group wraps, stop and come back to the
+  planner. If the one-line half of U1 is already red against today's
+  code (before any change), that too is the planner's: record it and
+  stop. Do not shrink
+  the text, and do not shorten the decided label.
+
+### 16c. The uploader label (US-74) — P17
+
+A new pure module, `src/lib/review/uploader.ts`:
+
+```ts
+/** Who uploaded a photo, as a card shows it (Feature 013 §16c). */
+export type UploaderLabel = { text: string; guest: boolean };
+/** The trimmed name, or { text: "Guest", guest: true } when it is null, empty or blank. */
+export function uploaderLabel(name: string | null): UploaderLabel;
+```
+
+The server already stores blank names as `null` (§16a); treating blank
+as "Guest" on the client too costs nothing.
+
+In `PhotoManager.tsx`, one local component used by all three grids in
+place of today's conditional span, in the same place in each card:
+
+```tsx
+function Uploader({ name }: { name: string | null }) {
+  const { text, guest } = uploaderLabel(name);
+  return (
+    <span data-testid="uploader" className={`truncate text-xs text-ink-soft${guest ? " italic" : ""}`}>
+      {text}
+    </span>
+  );
+}
+```
+
+- **Always rendered**, so every card gains one line when it had no
+  name. Cards in a grid row therefore line up whatever their names. No
+  rule depends on card height (the settle interval, §5, is time-based).
+- **"Guest" is italic, same colour (P17).** `text-ink-soft` (#5b5347)
+  is about 7.6:1 on the card's white; `text-ink-faint` (#8a8171) would
+  be about 3.6:1, under WCAG AA's 4.5:1 for 12 px text, which is the bar
+  the organizer's contrast finding set (T6.6.6). Italic tells it apart
+  without colour. An uploader who typed "Guest" is shown upright.
+- **Same truncation**: the same `truncate` class (one line, ellipsis).
+- **Accessible:** plain text, read as it is shown. `alt` is **not**
+  changed (§16a): the label is next to the image, and changing `alt`
+  would rewrite every row that finds a card by it.
+- **Not used** on the phone's On the TV tiles, the phone's Library
+  preview, the phone's one-at-a-time review (`ReviewQueue.tsx`), the
+  "On the TV now" row, or the TV (requirements, out of scope).
+
+### 16d. The words for the search (US-74)
+
+- `describeFilters`: `Uploader name contains “${words}”`, replacing
+  `Name contains`. Everything else in it is unchanged.
+- The phone's Library card (P17): "Search by uploader name, filter by
+  status or what's on the TV, sort, and bulk actions." Only the first
+  phrase changes; its filter words are Feature 011 T4.6's, left alone.
+
+### 16e. Unchanged, on purpose
+
+- **What the search matches.** Still `uploader_name` only, through
+  `likeTerm` and `narrowToLibrary` (§2a, §2c), so a search for "Guest"
+  finds uploaders who typed it and **not** the photos labelled "Guest"
+  (P17). Making it find them would put an `or(... is.null)` into the one
+  definition of "matching" that the all-matching write and Delete use
+  (P9, §7). That is a filter change, not a label, and goes to the
+  organizer as a question (T6.7.1).
+- The image `alt`s; the TV's caption (Feature 005); `ReviewQueue`'s
+  name line; the phone tiles' accessible name (Feature 010 §4c); the
+  fixtures' `Guest ${n}` names.
+
+### 16f. Verification
+
+**Unit (`npm test`), written first, seen red.** Red is seen by
+exporting `uploaderLabel` as a stub that throws "not implemented", as
+T1.1 did.
+
+- New `src/lib/review/uploader.test.ts`: `"Ann"` → `{ text: "Ann",
+  guest: false }`; `"  Ann  "` → `{ text: "Ann", guest: false }`;
+  `null`, `""` and `"   "` → `{ text: "Guest", guest: true }`;
+  `"Guest"` → `{ text: "Guest", guest: false }`.
+- `src/lib/review/library.test.ts` 341 and 346: `Name contains` becomes
+  `Uploader name contains` in both expectations (red against today's
+  code).
+
+**A new manage scenario, `uploaders`**, in `layoutFixtures.ts`, added
+to `ManageScenarioName` and `MANAGE_SCENARIOS` (so the "every owner
+scenario renders" row runs it in all five projects). Built with
+`fixturePhoto`, overriding `uploader_name`:
+
+- Needs review: four pending photos named `"Ann"`, `null`, `LONG_NAME`,
+  `"Guest"` (typed).
+- On the TV: four approved, in the slideshow, named the same way.
+- The Library: those four, plus one approved not in the slideshow and
+  one rejected, both `null`.
+
+**Layout rows (`npm run test:layout`), desktop, written red**, in a new
+`describe` "US-74 (T6.7): who uploaded each photo" in
+`test/layout/select.spec.ts`:
+
+| Row | Requirement |
+|---|---|
+| **U1** `curation`, 1024 × 768: the Library has a textbox whose accessible name is exactly "Search by uploader name" and whose placeholder is exactly "Search by uploader name…"; nothing has the placeholder "Search by name…". The placeholder's width, measured in the page with a canvas `measureText` in the input's computed font, is at most the input's `clientWidth` minus its left and right padding. The search box's top equals the Select toggle's top (one line), both with the toggle reading "Select" and, after pressing it, "Cancel selection" | US-74 |
+| **U2** `uploaders`: in each of Needs review, On the TV and the Library (desktop grids), the `[data-testid=uploader]` count equals the card count, and their texts in grid order equal the scenario's names in that order with `null` as "Guest" | US-74 |
+| **U3** `uploaders`: each label whose photo has a `null` name has computed `font-style: italic`; every other label, including the typed "Guest", has `normal`. Every label's text colour is at least 4.5:1 against its `.card`'s background (C1's contrast computation, moved into a shared helper in the spec file) | US-74 (P17) |
+| **U4** `uploaders`, 1024 × 768: every label has computed `white-space: nowrap`, `overflow: hidden` and `text-overflow: ellipsis`; the `LONG_NAME` label's `scrollWidth` exceeds its `clientWidth` and its height equals a "Guest" label's; every label's box lies inside its card's | US-74 |
+| **U5** `uploaders`: type "Guest" in the search; after the commit the Library holds exactly one card, the typed "Guest" (upright), and the last Library list request carries `uploader_name=ilike.%Guest%` | US-74 (P17) |
+
+**Existing rows and cases to update**, signed off here as label
+renames, not loosenings (line numbers at `5b28509`). Each finds the box
+by its new accessible name, `lib(page).getByLabel("Search by uploader
+name", { exact: true })`, best through one helper:
+
+| Where | Change |
+|---|---|
+| `test/layout/select.spec.ts:690` | `getByPlaceholder("Search by name…")` becomes the helper |
+| `test/layout/select.spec.ts:725` | The same |
+| `test/layout/select.spec.ts:785` | The same; the request assertion (787-790) is unchanged |
+| `test/layout/select.spec.ts:1148` | The same |
+| `test/layout/select.spec.ts:1222` (row C2) | The same; C2's assertions are unchanged. C2 is adopted into this spec as it stands (§16a) |
+| `src/lib/review/library.test.ts:341, 346` | `Name contains` becomes `Uploader name contains` (the red cases above) |
+
+Checked and **not** changed: every row that finds a card by `alt`
+(`Guest ${n}`), since `alt` is unchanged; `approver-views.spec.ts`
+60/109/117 (`getByText("Guest upload")`, the share link's label, which
+"Guest" alone does not match); `guard.spec.ts` 159-165 and
+`select.spec.ts` 787-790, which test the `ilike` filter, not the label.
+No existing scenario has a nameless photo, so no other row sees the
+fallback.
+
+**Red first:** U1-U4 and the five updated lookups are run against
+`5b28509` and their failures recorded (U1 on the placeholder; U2-U4 on
+no `[data-testid=uploader]`; the lookups on no element labelled
+"Search by uploader name"). **U5 is expected to pass** against today's
+code: it pins what must not change. Record it as passing; once wired,
+break it by hand (drop the `ilike` line from `narrowToLibrary`) and see
+it fail. The render row for `uploaders` passes as soon as the scenario
+exists.
+
+**Owner's look (T6.7.6), about a minute, on test data:** the box's
+label, a named card and a "Guest" card in each grid.

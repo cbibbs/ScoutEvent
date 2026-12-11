@@ -20,6 +20,7 @@ import {
   type BulkAction,
   type PhotoAction,
 } from "@/lib/review/actions";
+import { uploaderLabel } from "@/lib/review/uploader";
 import { DECISION_DWELL_MS, settled } from "@/lib/review/decisionRule";
 import {
   afterCursorFilter,
@@ -181,6 +182,16 @@ const dayLabel = (day: string) => {
     month: "short",
   });
 };
+
+/** Who uploaded the photo: the name given, or an italic "Guest" (Feature 013 §16c, P17). */
+function Uploader({ name }: { name: string | null }) {
+  const { text, guest } = uploaderLabel(name);
+  return (
+    <span data-testid="uploader" className={`truncate text-xs text-ink-soft${guest ? " italic" : ""}`}>
+      {text}
+    </span>
+  );
+}
 
 /**
  * What an empty Slideshow or Library section says (Feature 011 T4.6, T4.7): that its
@@ -1487,11 +1498,7 @@ export function PhotoManager({
                       </button>
                     </div>
                     <div className="flex flex-col gap-2.5 p-3">
-                      {photo.uploader_name && (
-                        <span className="truncate text-xs text-ink-soft">
-                          {photo.uploader_name}
-                        </span>
-                      )}
+                      <Uploader name={photo.uploader_name} />
                       <div className="flex gap-2">
                         <button
                           disabled={busyIds.has(photo.id)}
@@ -1749,11 +1756,7 @@ export function PhotoManager({
                       </button>
                     </div>
                     <div className="flex flex-col gap-2 p-3">
-                      {photo.uploader_name && (
-                        <span className="truncate text-xs text-ink-soft">
-                          {photo.uploader_name}
-                        </span>
-                      )}
+                      <Uploader name={photo.uploader_name} />
                       <button
                         disabled={busyIds.has(photo.id)}
                         onClick={() => {
@@ -1800,9 +1803,10 @@ export function PhotoManager({
             <div className="relative">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--color-ink-faint)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2"><circle cx="11" cy="11" r="7" /><path d="M21 21 L16.5 16.5" /></svg>
               <input
-                className="input w-[220px] py-2 pl-8 text-[13.5px]"
+                className="input input-search"
                 disabled={deleteRunning}
-                placeholder="Search by name…"
+                placeholder="Search by uploader name…"
+                aria-label="Search by uploader name"
                 value={searchInput}
                 onChange={(e) => {
                   setSearchInput(e.target.value);
@@ -2072,11 +2076,7 @@ export function PhotoManager({
                       <span className={`badge ${photo.status === "approved" ? "badge-approved" : "badge-rejected"}`}>
                         {photo.status}
                       </span>
-                      {photo.uploader_name && (
-                        <span className="truncate text-xs text-ink-soft">
-                          {photo.uploader_name}
-                        </span>
-                      )}
+                      <Uploader name={photo.uploader_name} />
                       {photo.status === "approved" ? (
                         <>
                           <button
@@ -2179,7 +2179,7 @@ export function PhotoManager({
                   Open on a computer for the full library
                 </span>
                 <span className="text-xs text-ink-soft">
-                  Search by name, filter by status or what&apos;s on the TV, sort, and bulk actions.
+                  Search by uploader name, filter by status or what&apos;s on the TV, sort, and bulk actions.
                 </span>
               </div>
             </div>

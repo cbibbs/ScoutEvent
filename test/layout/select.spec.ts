@@ -3,6 +3,7 @@ import { test, expect, type Net } from "./net";
 import { boxOf, isPhoneProject, openManage } from "./helpers";
 import {
   CURATION_DAYS,
+  LONG_NAME,
   FIXTURE_EVENT_ID,
   FIXTURE_TZ,
   curationPhotos,
@@ -61,6 +62,23 @@ const docBox = (l: Locator) =>
     const r = el.getBoundingClientRect();
     return { x: r.x + window.scrollX, y: r.y + window.scrollY, width: r.width, height: r.height };
   });
+
+/** The Library's search box, by its accessible name (Feature 013 §16b). */
+const searchBox = (page: Page) => lib(page).getByLabel("Search by uploader name", { exact: true });
+
+/** WCAG contrast of an element's text colour against the background of its closest `ancestor`. */
+const contrastAgainst = (l: Locator, ancestor: string) =>
+  l.evaluate((el, sel) => {
+    const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+    const lum = ([r, g, b]: number[]) => {
+      const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    const bg = el.closest(sel) as HTMLElement;
+    const a = lum(rgb(getComputedStyle(el).color));
+    const b = lum(rgb(getComputedStyle(bg).backgroundColor));
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  }, ancestor);
 
 const libraryControl = (page: Page, value: string) =>
   lib(page).locator("select").filter({ has: page.locator(`option[value="${value}"]`) });
@@ -687,7 +705,7 @@ test.describe("US-63: all matching", () => {
     await page.getByLabel("Uploaded", { exact: true }).selectOption("2026-12-05");
     await noActions("day");
     await again();
-    await lib(page).getByPlaceholder("Search by name…").pressSequentially("G");
+    await searchBox(page).pressSequentially("G");
     // At once, not at the 350 ms commit.
     await noActions("search", 200);
     expect(net.patches()).toHaveLength(0);
@@ -722,7 +740,7 @@ test.describe("US-63: all matching", () => {
     });
     const release = net.holdCountReads();
     await toolbar(lib(page)).getByRole("button", { name: "Reject" }).click();
-    await lib(page).getByPlaceholder("Search by name…").pressSequentially("G");
+    await searchBox(page).pressSequentially("G");
     release(); // inside the search's 350 ms commit
     await page.waitForTimeout(600);
     expect(dialogs, "no confirmation once all matching has ended").toBe(0);
@@ -782,7 +800,7 @@ test.describe("US-63: all matching", () => {
 
   test("a search with % and _ is sent escaped, and matches literally", async ({ page, net }) => {
     await openManage(page, net, "curation");
-    await lib(page).getByPlaceholder("Search by name…").fill("50%_x");
+    await searchBox(page).fill("50%_x");
     await expect
       .poll(() => net.requests.some((r) => new URLSearchParams(r.query).get("uploader_name")?.startsWith("ilike.")))
       .toBe(true);
@@ -1145,7 +1163,7 @@ test.describe("US-65: delete all matching (Phase B)", () => {
     const release = net.holdListReads(/limit=500/);
     await deleteButton(page).click();
     await expect.poll(() => matchingReads(net).length).toBe(1);
-    await lib(page).getByPlaceholder("Search by name…").pressSequentially("G");
+    await searchBox(page).pressSequentially("G");
     release(); // inside the search's 350 ms commit
     await page.waitForTimeout(600);
     expect(dialogs).toBe(0);
@@ -1217,22 +1235,24 @@ test.describe("US-65: delete all matching (Phase B)", () => {
     await expect(stale).toHaveCount(0);
   });
 
+  test("C2: the Library's search box clears its icon and lines up with the filter pills", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    const search = searchBox(page);
+    const pill = lib(page).getByLabel("Uploaded");
+    await expect(search).toBeVisible();
+    const padLeft = await search.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
+    // The icon sits 10px in and is 15px wide.
+    expect(padLeft).toBeGreaterThanOrEqual(30);
+    const hs = (await search.boundingBox())!.height;
+    const hp = (await pill.boundingBox())!.height;
+    expect(Math.abs(hs - hp)).toBeLessThanOrEqual(2);
+  });
+
   test("C1: the selection bar's Clear text meets 4.5:1 against the bar, at rest and on hover", async ({ page, net }) => {
     await openManage(page, net, "curation");
     await tick(page, 3);
     const clear = toolbar(lib(page)).getByRole("button", { name: "Clear", exact: true });
-    const ratio = () =>
-      clear.evaluate((el) => {
-        const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
-        const lum = ([r, g, b]: number[]) => {
-          const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-          return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-        };
-        const bar = el.closest('[role="toolbar"]') as HTMLElement;
-        const a = lum(rgb(getComputedStyle(el).color));
-        const b = lum(rgb(getComputedStyle(bar).backgroundColor));
-        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-      });
+    const ratio = () => contrastAgainst(clear, '[role="toolbar"]');
     expect(await ratio()).toBeGreaterThanOrEqual(4.5);
     await clear.hover();
     expect(await ratio()).toBeGreaterThanOrEqual(4.5);
@@ -1476,5 +1496,123 @@ test.describe("US-60: phones", () => {
     // Hidden, not merely absent: a role query sees only what is shown.
     await expect(page.getByRole("combobox", { name: "Uploaded" })).toHaveCount(0);
     await expect(page.getByRole("toolbar")).toHaveCount(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+
+// Feature 013 T6.7 (design §16f), written before the code: U1-U5.
+test.describe("US-74 (T6.7): who uploaded each photo", () => {
+  test.beforeEach(desktopOnly);
+
+  const labels = (sec: Locator) => sec.locator('[data-testid="uploader"]');
+  const SHOWN = (names: (string | null)[]) => names.map((n) => n ?? "Guest");
+  const sc = manageScenario("uploaders");
+  const grid = {
+    "Needs review": { sec: nr, photos: sc.needsReview.items },
+    "the slideshow section": { sec: tv, photos: sc.slideshow.items },
+    "the Library": { sec: lib, photos: sc.library.items },
+  } as const;
+
+  test("U1: the search box is labelled 'Search by uploader name', the label fits, and the controls stay on one line", async ({ page, net }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await openManage(page, net, "curation");
+    const box = page.getByRole("textbox", { name: "Search by uploader name", exact: true });
+    await expect(box).toHaveCount(1);
+    await expect(box).toHaveAttribute("placeholder", "Search by uploader name…");
+    await expect(page.getByPlaceholder("Search by name…")).toHaveCount(0);
+    const fit = await box.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      const c = document.createElement("canvas").getContext("2d")!;
+      c.font = cs.font;
+      const text = c.measureText((el as HTMLInputElement).placeholder).width;
+      // The box less its borders and padding, from its rect: an input's clientWidth is
+      // already its content width in Chrome, so subtracting the padding again would count it twice.
+      const room =
+        el.getBoundingClientRect().width -
+        parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth) -
+        parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      return { text, room };
+    });
+    expect(fit.text).toBeLessThanOrEqual(fit.room);
+    const toggle = lib(page).getByRole("button", { name: "Select", exact: true });
+    await expect(toggle).toBeVisible();
+    expect(Math.abs((await boxOf(box)).y - (await boxOf(toggle)).y)).toBeLessThanOrEqual(2); // one line; the controls differ in height by under a pixel
+    await toggle.click();
+    const cancel = lib(page).getByRole("button", { name: "Cancel selection", exact: true });
+    await expect(cancel).toBeVisible();
+    expect(Math.abs((await boxOf(box)).y - (await boxOf(cancel)).y)).toBeLessThanOrEqual(2);
+  });
+
+  for (const [where, g] of Object.entries(grid)) {
+    test(`U2: every card in ${where} says who uploaded it, in grid order`, async ({ page, net }) => {
+      await openManage(page, net, "uploaders");
+      const sec = g.sec(page);
+      await expect(cardImages(sec)).toHaveCount(g.photos.length);
+      await expect(labels(sec)).toHaveCount(g.photos.length);
+      expect(await labels(sec).allTextContents()).toEqual(SHOWN(g.photos.map((p) => p.uploader_name)));
+    });
+  }
+
+  test("U3: 'Guest' for no name is italic, a typed name is upright, and every label is readable", async ({ page, net }) => {
+    await openManage(page, net, "uploaders");
+    for (const [where, g] of Object.entries(grid)) {
+      const ls = labels(g.sec(page));
+      await expect(ls, where).toHaveCount(g.photos.length);
+      for (let i = 0; i < g.photos.length; i++) {
+        const style = await ls.nth(i).evaluate((el) => getComputedStyle(el).fontStyle);
+        expect(style, `${where} #${i}`).toBe(g.photos[i].uploader_name === null ? "italic" : "normal");
+        expect(await contrastAgainst(ls.nth(i), ".card"), `${where} #${i}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  test("U4: a long name is cut to one line like a short one, inside its card", async ({ page, net }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await openManage(page, net, "uploaders");
+    for (const [where, g] of Object.entries(grid)) {
+      const ls = labels(g.sec(page));
+      await expect(ls, where).toHaveCount(g.photos.length);
+      const info = await ls.evaluateAll((els) =>
+        els.map((el) => {
+          const cs = getComputedStyle(el);
+          const r = el.getBoundingClientRect();
+          const c = el.closest(".card")!.getBoundingClientRect();
+          return {
+            text: el.textContent,
+            ws: cs.whiteSpace,
+            of: cs.overflow,
+            to: cs.textOverflow,
+            cut: el.scrollWidth > el.clientWidth,
+            h: r.height,
+            inside: r.left >= c.left && r.right <= c.right && r.top >= c.top && r.bottom <= c.bottom,
+          };
+        }),
+      );
+      for (const i of info) {
+        expect(i.ws, where).toBe("nowrap");
+        expect(i.of, where).toBe("hidden");
+        expect(i.to, where).toBe("ellipsis");
+        expect(i.inside, `${where} ${i.text}`).toBe(true);
+      }
+      const guestH = info.find((i) => i.text === "Guest")!.h;
+      const long = info.find((i) => i.text === LONG_NAME)!;
+      expect(long.cut, where).toBe(true);
+      expect(long.h, where).toBe(guestH);
+    }
+  });
+
+  test("U5: searching 'Guest' finds only the uploader who typed it, not the nameless photos", async ({ page, net }) => {
+    await openManage(page, net, "uploaders");
+    // Either label: this row pins the filter, and holds against today's box too (§16f).
+    await lib(page).getByPlaceholder(/^Search by (uploader )?name…$/).fill("Guest");
+    await expect(cardImages(lib(page))).toHaveCount(1);
+    await expect(lib(page).getByRole("img", { name: "Guest", exact: true })).toHaveCount(1);
+    // By text, not by test id, so this row also holds against today's cards (§16f).
+    const only = lib(page).locator(".card span").filter({ hasText: /^Guest$/ });
+    await expect(only).toHaveCount(1);
+    expect(await only.evaluate((el) => getComputedStyle(el).fontStyle)).toBe("normal");
+    const last = libraryListReads(net).at(-1)!;
+    expect(new URLSearchParams(last.query).get("uploader_name")).toBe("ilike.%Guest%");
   });
 });
