@@ -95,7 +95,7 @@ export function SelectionRow({
           type="button"
           disabled={busy}
           onClick={onClear}
-          className="btn btn-ghost btn-sm shrink-0 text-white/60"
+          className="btn btn-ghost btn-sm shrink-0"
         >
           Clear
         </button>
