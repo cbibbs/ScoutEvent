@@ -1217,6 +1217,19 @@ test.describe("US-65: delete all matching (Phase B)", () => {
     await expect(stale).toHaveCount(0);
   });
 
+  test("C2: the Library's search box clears its icon and lines up with the filter pills", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    const search = lib(page).getByPlaceholder("Search by name…");
+    const pill = lib(page).getByLabel("Uploaded");
+    await expect(search).toBeVisible();
+    const padLeft = await search.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
+    // The icon sits 10px in and is 15px wide.
+    expect(padLeft).toBeGreaterThanOrEqual(30);
+    const hs = (await search.boundingBox())!.height;
+    const hp = (await pill.boundingBox())!.height;
+    expect(Math.abs(hs - hp)).toBeLessThanOrEqual(2);
+  });
+
   test("C1: the selection bar's Clear text meets 4.5:1 against the bar, at rest and on hover", async ({ page, net }) => {
     await openManage(page, net, "curation");
     await tick(page, 3);

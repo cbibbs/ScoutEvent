@@ -1800,7 +1800,7 @@ export function PhotoManager({
             <div className="relative">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--color-ink-faint)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2"><circle cx="11" cy="11" r="7" /><path d="M21 21 L16.5 16.5" /></svg>
               <input
-                className="input w-[220px] py-2 pl-8 text-[13.5px]"
+                className="input input-search"
                 disabled={deleteRunning}
                 placeholder="Search by name…"
                 value={searchInput}

@@ -228,6 +228,13 @@ a:hover {
 .input::placeholder {
   color: var(--color-ink-faint);
 }
+/* A compact search box with a leading icon. Unlayered `.input` padding beats
+   Tailwind's utility layer, so the compact padding has to live here. */
+.input.input-search {
+  width: 220px;
+  padding: 6px 12px 6px 32px;
+  font-size: 13.5px;
+}
 .input:focus {
   outline: 2px solid var(--color-primary);
   outline-offset: 1px;
