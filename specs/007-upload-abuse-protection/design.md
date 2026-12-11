@@ -357,6 +357,12 @@ than a fault of the guest or an app error:
 can tell them apart from a network failure, which it already retries.
 A retry button on "the event is full" would be actively unhelpful.
 
+*Amended 2026-12-11:* that holds for `submit_photo()`'s own refusal
+only. §3's advisory check may not be stricter than the server, so its
+"full" message keeps Retry, which re-checks and succeeds once the
+organizer has raised the limit (US-22). A guest who opens the page
+while the event is full sees the message and no form (T6.6).
+
 ## 7. The organizer's counts must be live
 
 US-22 requires warning the organizer *before* the limit is reached, and

@@ -188,6 +188,40 @@ follows them (design §15h).
       (Feature 007 T5.2). The guest-facing message and the absent Retry
       (Feature 007 T5.6) were not. That half matters on the free branch,
       where the limit may genuinely be reached (design §3a).
+      *Amended 2026-12-11, before the December sitting: "no Retry" was
+      the wrong live expectation.* The shipped code has three paths, and
+      a guest can reach only two of them on purpose:
+      - **Page loaded while the event is full** (`src/app/e/[slug]/page.tsx`):
+        the card "This event has reached its photo limit — let the
+        organizer know." and **no upload form at all**.
+      - **Page already open when the event fills**: the pre-upload
+        advisory check (Feature 007 T6.4, T7.2) puts the same message in
+        that file's row **with a Retry button, by design**. Advisory may
+        be weaker than `submit_photo()`, never stricter, so it may not
+        set `retryable: false`. A Retry after the owner raises the limit
+        (Feature 007 US-22) re-checks and uploads.
+      - **`submit_photo()` itself refuses** (a race past the advisory
+        check): same message, **no Retry**. This cannot be produced
+        deliberately by hand. **No test covers it:**
+        `src/lib/originals/submit.test.ts` only shows the error is
+        passed through unchanged; nothing renders `UploadForm`. Follow-up
+        T1.3a.
+
+      **Live steps** (about 5 minutes, a test event with the window
+      open): set `photo_limit` to the current count + 1. On a phone,
+      open the guest page and upload one photo (it succeeds). Without
+      reloading, pick another: expect the message in its row and a
+      Retry. Reload: expect the card and no form. Restore the limit.
+      Record both. Runs in the organizer's December sitting.
+- [ ] T1.3a **Follow-up, proposed 2026-12-11 (implementer; not
+      scheduled).** A component test for `UploadForm` covering both
+      refusals with a faked Supabase client: the advisory "full" result
+      shows the message **with** Retry; a `submit_photo()` error
+      `'event photo limit reached'` shows it **without** Retry. Each seen
+      red first by flipping the `retryable` value it pins. This is the
+      only route to the third case above, so until it exists that case
+      is code-reviewed only. Small; the organizer decides whether it is
+      worth a slot before 01-15.
 - [ ] T1.4 **Feature 007 T5.4 / T5.5 / T6.9** — with a slideshow
       running, (a) disable moderation, (b) press Stop uploads, (c) hit
       the limit, and confirm the QR disappears in each case without
@@ -198,11 +232,56 @@ follows them (design §15h).
       dry run repeats (b) on a real TV (design §12c, D7).
 - [ ] T1.5 **Feature 007 T5.3** — confirm the bucket `file_size_limit`
       refuses an oversized object at the storage layer.
+      *Method, added 2026-12-11:* the browser form cannot produce an
+      oversized object (it compresses to a ~0.4 MB JPEG first), so the
+      practical caller is the dashboard: Storage → `photos` → upload
+      any JPEG over 10 MB. Expected: refused, "The object exceeded the
+      maximum allowed size" (413). The limit is `8388608`
+      (`20260921000000`), enforced by the Storage API whatever the
+      caller. Record the message and confirm nothing was added. If it
+      lands, delete it at once and tell the planner.
+      *How strong a proof this is:* adequate for the bucket limit
+      itself, which is what Feature 007 design §3 asks for ("regardless
+      of caller"). It is one caller (the dashboard, service role,
+      possibly resumable upload), not the anon key a hostile client
+      would use. The limit is per bucket, not per role, so the
+      difference should not matter, but that is read from the
+      provider's behaviour, not observed. If an anon-key check is wanted,
+      it is a one-line console upload like T6.9 step 6a's; not required.
 - [ ] T1.6 **Feature 004 T5.2** — the organizer screens live: paginated
       load, search/filter/sort, a bulk action, and one-at-a-time
       review, against real data with a signed-in organizer. Every
       moderation measurement in Phase 4 runs through these screens, so
       an unverified screen is an unmeasurable one.
+      *Re-scoped 2026-12-11, before the December sitting.* Most of it
+      has since been exercised live by later features' checks:
+      - **Paginated load / Load more:** Feature 013 T6.5's owner check
+        (2026-12-10) pressed Load more in the Library past 48; the
+        organizer's checklist step C1 (2026-12-06, "Load 48 more").
+        Feature 012 T9.4 passed too, but it checked the "On the TV now"
+        row, not paging.
+      - **Filters:** checklist C2 and C4; Feature 013 T6.5 ("On the TV:
+        Yes").
+      - **Bulk actions:** checklist C5 and C6; Feature 013 Phase B's
+        owner check (T6.5), "Delete all matching", passed.
+      - **Review as a co-approver:** Feature 009 T3.8 step B4
+        (2026-12-06), passed.
+      The checklist (C1-C6) is the organizer's artifact, not in the
+      repository; those steps are cited from it, not re-read here.
+      **Left, about 5 minutes, on a test event with some photos waiting
+      for review, on the owner's laptop:**
+      1. The Library's **name search** ("Search by name…", matching the
+         uploader's name): a name finds that person's photos, a
+         non-match empties the grid, clearing it restores.
+      2. The **sort** select: Newest first, then Oldest first, reverses
+         the order.
+      3. The **owner's own** "Review one at a time": one Reject, one
+         "Skip for now" (the laptop's label), one Approve, each landing
+         where expected.
+      "Hundreds of photos" is dropped: design §15h already says the
+      1500-photo seeding will not be run. Runs in the organizer's
+      December sitting (checklist page "December Live Checks", section
+      M). Tick this and Feature 004 T5.2 when it passes.
 - [ ] T1.7 **[Free] only if T2.2 is to be run.** Delete it before any
       Pro upgrade (*assumption A13*). Stand up the **disposable project** (design §9c): a second
       free project **in the same region as production**, a preview
@@ -907,6 +986,30 @@ in front of them.
             default. Anything above 0 with an empty listing means
             versioning has been turned on: stop, and tell the planner;
          5. delete the test event.
+            *Amended 2026-12-11:* the app has **no "delete event"
+            control**, for the owner or anyone. Do it in the dashboard's
+            Table Editor (`events`, the test event's row); its photos,
+            approver link and admissions cascade. First confirm no
+            object is left under its folder in either bucket:
+            `select bucket_id, count(*) from storage.objects where name
+            like '<test event id>/%' group by 1;` returns **no rows**.
+            Once the row is gone the app can no longer delete anything
+            there. This is design §8c's no-code path, and acceptable.
+            Skipping it is acceptable too if the folder query is clean;
+            an empty event with a closed window holds nothing. Record
+            which. Before deleting, run Feature 009 T3.8's idle repeat
+            (below), which needs this event's reviewer link.
+         **Paired with step 3's wait, added 2026-12-11: Feature 009
+         T3.8's idle-over-an-hour repeat.** Before step 2, create a
+         reviewer link on the test event if it has none. After step 2,
+         **close every app tab** in the owner's browser profile, all
+         windows; any open app tab refreshes the shared session token
+         and defeats the test. The Supabase dashboard is another site
+         and may stay open. After the wait (more than an hour in any
+         case), the first thing the owner opens is the test event's
+         reviewer link: expect "This is your event" with Manage, the
+         places count unchanged, then `/dashboard` listing the events.
+         Record it in Feature 009 T3.8.
       Not covered, and still first met at the dry run: the venue
       network, many phones at once, and staff's own phones.
       **Added 2026-12-01 (Feature 006 design §3c; T3P.20, T3P.21):

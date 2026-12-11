@@ -919,6 +919,13 @@ reviews, and their presence live is confirmed. Rounds so far:
       *2026-12-10:* item 2 is closed by the organizer's decision to
       accept the automated half (T3.3a). The idle-over-an-hour repeat
       and item 6 remain.
+      *2026-12-11, how the idle repeat runs:* paired with Feature 008
+      T6.9 step 8's wait (budget closed, then at least the lifetime
+      step 6a measured, 2 hours if 6a was not run). The owner closes
+      **every app tab** in that browser profile, waits, then opens the
+      test event's reviewer link first thing. Any other app tab in the
+      same profile refreshes the shared session token and defeats the
+      test. Expect item 1's result. Record it here.
 
       Note on B4, "images are shown in reverse order on my phone from what
       the slideshow is displaying". Decided as Feature 012's list order
