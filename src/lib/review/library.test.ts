@@ -25,6 +25,9 @@ import {
   matchesLibrary,
   matchingIds,
   narrowToLibrary,
+  PAGE_DELETE_TYPED_MIN,
+  pageDeleteConfirmation,
+  pageDeleteNeedsCount,
   typedCount,
   type LibraryFilters,
 } from "./library";
@@ -294,7 +297,7 @@ describe("allMatchingActions (P1, P2)", () => {
     expect(allMatchingActions(F(), true)).toEqual(["removeFromSlideshow", "reject", "delete"]);
   });
 
-  it("hides both for Rejected, and Remove for 'In slideshow: No'", () => {
+  it("hides both for Rejected, and Remove for 'Slideshow: Not in'", () => {
     expect(allMatchingActions(F({ status: "rejected" }), true)).toEqual(["delete"]);
     expect(allMatchingActions(F({ status: "rejected", slideshow: "yes" }), true)).toEqual(["delete"]);
     expect(allMatchingActions(F({ slideshow: "no" }), true)).toEqual(["reject", "delete"]);
@@ -332,10 +335,10 @@ describe("describeFilters, confirmMatching, describeMatching (§4e)", () => {
 
   it("says the filters in words", () => {
     expect(describeFilters(F({ day: "2026-12-05", slideshow: "yes" }), label)).toBe(
-      "Uploaded <2026-12-05> · On the TV",
+      "Uploaded <2026-12-05> · In the slideshow",
     );
     expect(describeFilters(F({ status: "approved", slideshow: "no", search: " Ann " }), label)).toBe(
-      "Approved · Off the TV · Name contains “Ann”",
+      "Approved · Not in the slideshow · Name contains “Ann”",
     );
     expect(describeFilters(F({ status: "rejected" }), label)).toBe("Rejected");
   });
@@ -349,8 +352,8 @@ describe("describeFilters, confirmMatching, describeMatching (§4e)", () => {
   });
 
   it("confirms Remove with the count, the filters and the consequence", () => {
-    expect(confirmMatching("removeFromSlideshow", 212, "Uploaded Fri 5 Feb · On the TV")).toBe(
-      "Take 212 photos off the TV? (Uploaded Fri 5 Feb · On the TV.) They stay approved and in the Library. Putting them back is done a page at a time.",
+    expect(confirmMatching("removeFromSlideshow", 212, "Uploaded Fri 5 Feb · In the slideshow")).toBe(
+      "Take 212 photos off the TV? (Uploaded Fri 5 Feb · In the slideshow.) They stay approved and in the Library. Putting them back is done a page at a time.",
     );
   });
   it("confirms Reject", () => {
@@ -638,6 +641,31 @@ describe("describeDeleteMatching (§7e)", () => {
   it("failed and left alone", () => {
     expect(d({ deleted: 789, failed: 22, skipped: 1 })).toBe(
       "Deleted 789 of 812 photos. 22 could not be deleted; the reasons are below. Once the cause is fixed, select them again and delete. 1 had changed or gone since you confirmed, and was left alone.",
+    );
+  });
+});
+
+describe("page-level delete (§15e, P15)", () => {
+  it("asks for the typed count from 10 photos up", () => {
+    expect(PAGE_DELETE_TYPED_MIN).toBe(10);
+    expect(pageDeleteNeedsCount(1)).toBe(false);
+    expect(pageDeleteNeedsCount(9)).toBe(false);
+    expect(pageDeleteNeedsCount(10)).toBe(true);
+    expect(pageDeleteNeedsCount(48)).toBe(true);
+  });
+  const base = "Permanently delete";
+  const tail = "Their original files are deleted too. This cannot be undone.";
+  it("with none on the TV, has no TV sentence", () => {
+    expect(pageDeleteConfirmation(10, 0)).toBe(`${base} 10 photos? ${tail}\n\nType 10 to delete them.`);
+  });
+  it("with one on the TV, says 'is' and 'it'", () => {
+    expect(pageDeleteConfirmation(12, 1)).toBe(
+      `${base} 12 photos? ${tail} 1 of them is on the TV now. Take it off the TV first if the room is watching.\n\nType 12 to delete them.`,
+    );
+  });
+  it("with 12 on the TV, says 'are' and 'them'", () => {
+    expect(pageDeleteConfirmation(48, 12)).toBe(
+      `${base} 48 photos? ${tail} 12 of them are on the TV now. Take them off the TV first if the room is watching.\n\nType 48 to delete them.`,
     );
   });
 });

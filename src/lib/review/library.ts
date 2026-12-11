@@ -150,8 +150,8 @@ export function describeFilters(f: LibraryFilters, dayLabel: (day: string) => st
   if (f.day) parts.push(`Uploaded ${dayLabel(f.day)}`);
   if (f.status === "approved") parts.push("Approved");
   if (f.status === "rejected") parts.push("Rejected");
-  if (f.slideshow === "yes") parts.push("On the TV");
-  if (f.slideshow === "no") parts.push("Off the TV");
+  if (f.slideshow === "yes") parts.push("In the slideshow");
+  if (f.slideshow === "no") parts.push("Not in the slideshow");
   // What is searched: trimmed, without the `*` likeTerm drops.
   const words = searchWords(f.search);
   if (words) parts.push(`Name contains “${words}”`);
@@ -290,16 +290,29 @@ export async function matchingIds(
   }
 }
 
+/** B5's sentence: some of them are on the TV now (§7b B5). Empty when none are. */
+function onTvWarning(onTv: number): string {
+  return onTv > 0
+    ? ` ${onTv} of them ${onTv === 1 ? "is" : "are"} on the TV now. Take ${onTv === 1 ? "it" : "them"} off the TV first if the room is watching.`
+    : "";
+}
+
 /**
  * The prompt (§7b B4, B5): the confirmation sentence; then, when some are on the TV,
  * a warning about the blank slide; then the number to type back.
  */
 export function deleteConfirmation(count: number, filters: string, onTv: number): string {
-  const tv =
-    onTv > 0
-      ? ` ${onTv} of them ${onTv === 1 ? "is" : "are"} on the TV now. Take ${onTv === 1 ? "it" : "them"} off the TV first if the room is watching.`
-      : "";
-  return `${confirmMatching("delete", count, filters)}${tv}\n\nType ${count} to delete them.`;
+  return `${confirmMatching("delete", count, filters)}${onTvWarning(onTv)}\n\nType ${count} to delete them.`;
+}
+
+/** Page-level Delete asks for the typed count from this many photos up (§15e, P15). */
+export const PAGE_DELETE_TYPED_MIN = 10;
+export function pageDeleteNeedsCount(n: number): boolean {
+  return n >= PAGE_DELETE_TYPED_MIN;
+}
+/** The page-level prompt (§15e): like `deleteConfirmation`, for photos selected by hand. */
+export function pageDeleteConfirmation(count: number, onTv: number): string {
+  return `Permanently delete ${photos(count)}? Their original files are deleted too. This cannot be undone.${onTvWarning(onTv)}\n\nType ${count} to delete them.`;
 }
 
 /** Whether the typed answer is the count; spaces and commas ignored (§7b B4). */
