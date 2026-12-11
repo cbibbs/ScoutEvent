@@ -566,7 +566,7 @@ change the spec before the code.
       `success`. The site answers 200, and `/fixtures/manage` is a 404 in
       production. No migration.
 
-- [ ] T5.4 **Hand to the dry run** (P12; Feature 008 §12c, D7). Message
+- [x] T5.4 **Hand to the dry run** (P12; Feature 008 §12c, D7). Message
       the coordinator: if Phase A is live, the owner rehearses day-3
       curation on the dry-run event during D7 (design §9d), and notes
       any stall on the laptop while the TV cuts through. A message, not
@@ -574,6 +574,12 @@ change the spec before the code.
       *Added 2026-12-10 (P14):* if Phase B is live by then, the same
       message asks that D10 use it first, as design §9d's four steps
       say, and report anything left after step 2.
+      **Done 2026-12-11.** The coordinator was messaged: both phases are
+      live (Phase A `7a2452c`, Phase B `a14d6eb`); D7 gets the day-3
+      curation rehearsal and the stall note; D10 uses Phase B first, then
+      reports anything left after step 2; the wording for the owner is
+      "the Library's own bar" and "don't press Load more". Feature 008's
+      K4 is ticked. T6.6 stays open: it is the organizer's to prioritize.
 
 ## Phase 6 — Phase B: delete all matching (US-65; design §7; P10)
 
