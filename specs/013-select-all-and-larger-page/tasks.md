@@ -1329,7 +1329,7 @@ loosening):
            the owner's look. No migration.
            Item 3 (deploy) waits for the organizer's merge of the PR.
 
-  - [ ] T6.6.6 **The owner's look, about three minutes, on test data
+  - [x] T6.6.6 **The owner's look, about three minutes, on test data
         only** (US-66, US-67 to US-69). Never on a course event.
         - **Preparation** (outside the three minutes; Claude may do it
           from the build container at the organizer's request, as in
@@ -1352,6 +1352,19 @@ loosening):
              to delete them.
           5. Clear, tick 3 photos, Delete: a plain OK/Cancel. Cancel.
         - **A failure** goes to the planner, not to a quiet fix.
+
+        **Done 2026-12-11, organizer, desktop.** Test event "F013 T6.6
+        TEST (delete me)" (60 approved, 50 on the TV), made by Claude
+        through the Supabase connector. Steps 1, 3, 4 and 5: **Pass**.
+        Step 2: **Pass, with a finding:** the dark grey text on the
+        black selection bar does not meet accessibility contrast.
+        Step 4's note: the step bundled several checks, so a pass hides
+        which part would have failed; write future steps one check each.
+        The live-site check: `/fixtures/manage` answered 404 (as
+        required); the organizer's wording did not say whether `/` loaded,
+        to be confirmed. **Follow-up for the planner (not decided):**
+        the selection bars' text contrast (WCAG AA, 4.5:1) on the dark
+        bar. Delete the test event after use.
 
       Tick T6.6 when T6.6.1-T6.6.6 are ticked.
 
