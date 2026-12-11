@@ -16,6 +16,7 @@ export type MatchingActionButton = {
 };
 
 export function SelectionRow({
+  name,
   label,
   selected,
   notShown,
@@ -27,6 +28,8 @@ export function SelectionRow({
   busy = false,
   children,
 }: {
+  /** The section's name, shown at the row's left: "Needs review", "On the TV", "Library" (§15c). */
+  name: string;
   /** Names the toolbar, e.g. "Library selection". */
   label: string;
   selected: number;
@@ -49,10 +52,11 @@ export function SelectionRow({
     <div
       role="toolbar"
       aria-label={label}
-      className={`mb-4 flex h-[52px] items-center gap-3 rounded-md px-4 ${
+      className={`mb-4 flex h-[52px] items-center gap-2 rounded-md px-4 ${
         live ? "bulkbar" : "border border-border-soft bg-white"
       }`}
     >
+      <span className="shrink-0 text-[13.5px] font-bold">{name}</span>
       <button
         type="button"
         onClick={onSelectAll}
@@ -73,28 +77,38 @@ export function SelectionRow({
         <span className="shrink-0 text-[13.5px] font-bold">
           All {allMatching.count} matching selected
         </span>
-      ) : (
+      ) : selected > 0 || notShown > 0 ? (
         <>
-          {(selected > 0 || notShown > 0) && (
-            <span className="shrink-0 text-[13.5px] font-bold">{selected} selected</span>
-          )}
+          <span className="shrink-0 text-[13.5px] font-bold">{selected} selected</span>
           {notShown > 0 && (
             <span className={`shrink-0 text-[13px] ${live ? "text-white/70" : "text-ink-soft"}`}>
               {" "}
-              · {notShown} haven&apos;t loaded
+              · {notShown} not loaded
             </span>
           )}
-          {offer && (
-            <button
-              type="button"
-              onClick={offer.onClick}
-              disabled={busy}
-              className="btn btn-sm shrink-0 border border-white/35 bg-transparent text-white"
-            >
-              Select all {offer.count} matching
-            </button>
-          )}
         </>
+      ) : (
+        <span className="shrink-0 text-[13.5px] font-bold">Nothing selected</span>
+      )}
+      {live && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onClear}
+          className="btn btn-ghost btn-sm shrink-0 text-white/60"
+        >
+          Clear
+        </button>
+      )}
+      {!progress && !allMatching && offer && (
+        <button
+          type="button"
+          onClick={offer.onClick}
+          disabled={busy}
+          className="btn btn-sm shrink-0 border border-white/35 bg-transparent text-white"
+        >
+          Select all {offer.count} matching
+        </button>
       )}
       <div className="min-w-0 flex-grow" />
       {allMatching ? (
@@ -122,16 +136,6 @@ export function SelectionRow({
         </>
       ) : (
         selected > 0 && children
-      )}
-      {live && (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onClear}
-          className="btn btn-ghost btn-sm shrink-0 text-white/60"
-        >
-          Clear
-        </button>
       )}
     </div>
   );

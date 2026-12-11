@@ -92,7 +92,7 @@ test("a restore beyond the held range changes only the count, and Load more reac
   await expect.poll(() => guestNumbers(tv(page))).toEqual(SIX);
 });
 
-// The Library's "Off the TV" view (the filter "On the TV: No"), in reverse.
+// The Library's "Off the TV" view (the filter "Slideshow: Not in"), in reverse.
 const { approved } = curationPhotos();
 const onTv = approved.filter((p) => p.in_slideshow);
 const newestFirst = (a: { created_at: string; id: string }, b: { created_at: string; id: string }) =>

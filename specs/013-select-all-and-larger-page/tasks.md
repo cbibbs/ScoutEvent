@@ -1131,7 +1131,7 @@ loosening):
       specifics" and "Organizer screens on phones", and the guide in
       `node_modules/next/dist/docs/` (`AGENTS.md`).
 
-  - [ ] T6.6.1 **The organizer's agreement** (planner; no code). Put
+  - [x] T6.6.1 **The organizer's agreement** (planner; no code). Put
         design §15 to the organizer in these words, and record the
         answer and the date here:
         - "While you are selecting in the Library, the button reads
@@ -1150,13 +1150,19 @@ loosening):
           and a single photo, it is still OK or Cancel. Is 10 right?"
           (P15)
 
+        **Recorded 2026-12-11:** the organizer agreed to design §15 as
+        put above: threshold 10 (P15), the P16 additions (every bar
+        named, "Nothing selected", "In the slideshow" / "Not in the
+        slideshow"), and the width-fix order (a) then (b). Relayed to
+        the implementer by the calling agent; nothing changed.
+
         **If P15's number changes:** change `PAGE_DELETE_TYPED_MIN` in
         design §15e and §11, and the requirement's "10" in US-69. The
         rows use the constant, so none changes. **If any P16 choice is
         overturned:** back to the planner to rewrite §15c or §15d and
         their rows before T6.6.2.
 
-  - [ ] T6.6.2 **Tests first, seen red** (design §15f; US-66).
+  - [x] T6.6.2 **Tests first, seen red** (design §15f; US-66).
         1. **Unit:** in `library.ts`, export `PAGE_DELETE_TYPED_MIN = 0`
            and `pageDeleteNeedsCount` and `pageDeleteConfirmation` as
            stubs throwing "not implemented". In `library.test.ts`, write
@@ -1178,7 +1184,43 @@ loosening):
         4. A row that cannot be written as specified is a spec problem:
            back to the planner. Never loosen an assertion.
 
-  - [ ] T6.6.3 **Implement the modules** (design §15d, §15e). In
+        **Done 2026-12-11 (red evidence).** Baseline: `416bc73` (`main`,
+        code unchanged by the stubs; `48c748f`/`36751c8` are ancestors).
+        - *Unit, `npm test`:* 5 failed, 814 passed (819). The failures:
+          `describeFilters` "says the filters in words" (old words);
+          "asks for the typed count from 10 photos up" (constant 0, and
+          "not implemented"); the three `pageDeleteConfirmation` cases
+          ("not implemented"). Nothing else failed. (The two old
+          `describeFilters` expectations at 335/338 are in one case.)
+        - *Layout, desktop-1024 and desktop-1280, with the constant
+          stubbed at 0:* 30 failed (15 per project), 209 passed.
+          Failing: R1 (no "Cancel selection"), R2 (no section name),
+          R3 and R3-held (no "Library", no "Nothing selected", Clear
+          last), R6-R9, **R5** and the amended rows `select.spec.ts`
+          459, 480, 615 (the `getByText` one), 849 and
+          `manage.spec.ts` 594. R5 was red *only because*
+          `PAGE_DELETE_TYPED_MIN - 1` is -1 with the stub at 0 (the tick
+          helper cannot tick -1 cards); R6-R9 were red for the same
+          reason plus the missing prompt. **See the spec notes below.**
+        - *Re-run with the constant temporarily 10 and `bulkDelete`
+          unchanged* (not committed): **R5 green**, R6, R7, R8, R9
+          red ("confirm" received, not "prompt"; R9 "Delete 48
+          photo(s) permanently?" received). R1-R3 as above.
+        - **R4 was green against the old code**, not red as expected
+          above: the old row fits at 1024 px and R4 does not look at
+          names. R4 exists to catch the *new* row overflowing, which it
+          did (T6.6.4 item 3).
+        - *Spec notes for the planner:* (1) with the stub constant at 0,
+          "R5 green" cannot hold (see above); the evidence above uses
+          10. (2) The page-level actions are "Take off TV", "Put back on
+          TV" and "Delete"; there is no page-level "Reject", so R4 names
+          those three. (3) §15e's `bulkDelete` shows no success notice
+          for a page-level delete today (`runDelete` is silent), so R8
+          asserts the rows gone from the fake and the grid, not a
+          notice. (4) The line numbers in §15f's second table are one
+          off after R-imports; the rows were found by content.
+
+  - [x] T6.6.3 **Implement the modules** (design §15d, §15e). In
         `library.ts`: `PAGE_DELETE_TYPED_MIN = 10`,
         `pageDeleteNeedsCount`, `pageDeleteConfirmation` with B5's
         sentence moved into one private helper shared with
@@ -1186,7 +1228,7 @@ loosening):
         `npm test` green, with every existing `deleteConfirmation` case
         unchanged and passing.
 
-  - [ ] T6.6.4 **Wiring** (design §15b-§15e).
+  - [x] T6.6.4 **Wiring** (design §15b-§15e).
         1. `SelectionRow.tsx`: the required `name` prop and the order of
            §15c (name, Select all shown, summary, Clear, offer, spacer,
            actions); "Nothing selected" when idle; Clear only while
@@ -1204,11 +1246,40 @@ loosening):
         5. **Verify:** R1-R9 and the amended rows green in all desktop
            projects, and every other row green in all five projects.
 
-  - [ ] T6.6.5 **Green, cold review, deploy.**
+        **Done 2026-12-11.**
+        - *Item 3:* R4 overflowed. At 1024 px the row's content box is
+          944 px. Remedy (a) ("not loaded") took `scrollWidth` from 1019
+          to 995 against a 976 `clientWidth`: still over. Remedy (b)
+          needed more than the utility class: `.bulkbar` in
+          `globals.css` sets `gap: 12px` and beats `gap-2` on a live
+          row, so the gap was changed in **both** (`gap-2` in
+          `SelectionRow.tsx`, `gap: 8px` in `.bulkbar`; only
+          `SelectionRow` uses `.bulkbar`). R4 then passed with
+          `scrollWidth` 976 = `clientWidth`, the last button ending
+          exactly at the content box (984 px). That is no slack: any
+          widening of the row's text will break R4, which is its job.
+          Remedy (a) also changed `select.spec.ts` 148, 156, 172 to
+          `/not loaded/`, as §15f lists, and R4's own regex.
+        - *Item 4, R5's breakage by hand:* with `pageDeleteNeedsCount(n)`
+          replaced by `true` in `bulkDelete`, R5 failed in both desktop
+          projects ("confirm" expected, "prompt" received). Reverted;
+          the committed code uses `pageDeleteNeedsCount(n)`.
+        - *Item 5:* see T6.6.5 item 1 for the full run.
+
+  - [ ] T6.6.5 **Green, cold review, deploy.** *Item 1 done
+        2026-12-11 (below); items 2 and 3 outstanding.*
         1. On a quiet machine: `npm run lint`; `npm run build`, with no
            `/fixtures` route in its output; `npm test`; `npm run
            test:db` (unchanged; expect T6.5's 125); `npm run
            test:layout` in all five projects. Record the counts.
+
+           **Item 1 done 2026-12-11, on the committed tree:**
+           `npm run lint` clean; `npm run build` clean, route list has
+           no `/fixtures`; `npm test` 819 passed (38 files, including the 4
+           new cases); `npm run test:db` 125 passed, 0
+           failed; `npm run test:layout` 1264 passed, 731 skipped, 0
+           failed, all five projects. (Not a quiet machine: the
+           container; no row was flaky.)
         2. **Cold review** by the `reviewer` agent, against US-67 to
            US-69, design §15, §11 P15 and P16, and this task. Give it
            the spec and the diff from `48c748f`, **not** the

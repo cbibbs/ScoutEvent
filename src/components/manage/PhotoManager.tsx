@@ -34,6 +34,8 @@ import {
   deleteConfirmation,
   describeDeleteMatching,
   describeFilters,
+  pageDeleteConfirmation,
+  pageDeleteNeedsCount,
   describeMatching,
   fetchLibraryDays,
   fetchMatchingRows,
@@ -1149,9 +1151,21 @@ export function PhotoManager({
   }
 
   async function bulkDelete(ids: Set<string>, items: Photo[]) {
-    if (ids.size === 0) return;
-    if (!confirm(`Delete ${ids.size} photo(s) permanently?`)) return;
     const photos = items.filter((p) => ids.has(p.id));
+    const n = photos.length;
+    if (n === 0) return;
+    if (!pageDeleteNeedsCount(n)) {
+      if (!confirm(`Delete ${n} photo(s) permanently?`)) return;
+    } else {
+      // A large page-level Delete asks for the count, as all-matching does (§15e, P15).
+      const onTv = photos.filter((p) => p.status === "approved" && p.in_slideshow).length;
+      const typed = window.prompt(pageDeleteConfirmation(n, onTv));
+      if (typed === null) return;
+      if (!typedCount(typed, n)) {
+        setDecisionNotice("Nothing was deleted: the number typed didn't match.");
+        return;
+      }
+    }
     await runDelete(
       photos,
       (deleted) =>
@@ -1413,6 +1427,7 @@ export function PhotoManager({
               {view.body === "grid" ? (
                 <>
               <SelectionRow
+                name="Needs review"
                 label="Needs review selection"
                 selected={needsReviewSelected.size}
                 notShown={needsReviewNote && needsReviewNote.sel === needsReviewSelectedRaw ? needsReviewNote.n : 0}
@@ -1684,6 +1699,7 @@ export function PhotoManager({
             {/* Desktop */}
             <div className="hidden lg:block">
               <SelectionRow
+                name="On the TV"
                 label="Slideshow selection"
                 selected={slideshowSelected.size}
                 notShown={slideshowNote && slideshowNote.sel === slideshowSelectedRaw ? slideshowNote.n : 0}
@@ -1824,15 +1840,16 @@ export function PhotoManager({
             </select>
             <select
               className="select-chip appearance-none"
+              aria-label="Slideshow"
               disabled={deleteRunning}
               value={filters.slideshow}
               onChange={(e) =>
                 changeFilters({ slideshow: e.target.value as LibraryFilters["slideshow"] })
               }
             >
-              <option value="any">On the TV: Any</option>
-              <option value="yes">On the TV: Yes</option>
-              <option value="no">On the TV: No</option>
+              <option value="any">Slideshow: Any</option>
+              <option value="yes">Slideshow: In</option>
+              <option value="no">Slideshow: Not in</option>
             </select>
             <select
               className="select-chip appearance-none"
@@ -1855,8 +1872,10 @@ export function PhotoManager({
               }}
               className={`select-chip ${librarySelectMode ? "bg-ink text-white" : ""}`}
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M8 12 L11 15 L16 9" /></svg>
-              {librarySelectMode ? "Done" : "Select"}
+              {!librarySelectMode && (
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M8 12 L11 15 L16 9" /></svg>
+              )}
+              {librarySelectMode ? "Cancel selection" : "Select"}
             </button>
             <p className="w-full text-right text-xs text-ink-faint">
               Days are in this device&apos;s local time.
@@ -1906,6 +1925,7 @@ export function PhotoManager({
             <div className="hidden lg:block">
               {librarySelectMode && (
                 <SelectionRow
+                  name="Library"
                   label="Library selection"
                   selected={librarySelected.size}
                   notShown={libraryNote && libraryNote.sel === librarySelectedRaw ? libraryNote.n : 0}

@@ -296,7 +296,7 @@ a:hover {
 .bulkbar {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   padding: 10px 16px;
   background: var(--color-ink);
   color: #fff;

@@ -9,6 +9,7 @@ import {
   fixturePhoto,
   manageScenario,
 } from "../../src/test/layoutFixtures";
+import { PAGE_DELETE_TYPED_MIN } from "../../src/lib/review/library";
 
 // Feature 013 Phase A, written before the code (design §9c): select all shown,
 // the 48-card page and the settle interval, the day control, all matching,
@@ -144,7 +145,7 @@ test.describe("US-60 (P4): Select all shown", () => {
     await loadImages(nr(page), 45);
     await selectAllShown(nr(page)).click();
     await expect(toolbar(nr(page)).getByText("45 selected", { exact: true })).toBeVisible();
-    await expect(toolbar(nr(page)).getByText(/3 haven.t loaded/)).toBeVisible();
+    await expect(toolbar(nr(page)).getByText(/3 not loaded/)).toBeVisible();
     // The three cards left out are the held and the failed ones.
     const selected = await nr(page).locator(".pick.on").count();
     expect(selected).toBe(45);
@@ -152,7 +153,7 @@ test.describe("US-60 (P4): Select all shown", () => {
     await loadImages(nr(page), 47);
     await selectAllShown(nr(page)).click();
     await expect(toolbar(nr(page)).getByText("47 selected", { exact: true })).toBeVisible();
-    await expect(toolbar(nr(page)).getByText(/1 haven.t loaded/)).toBeVisible();
+    await expect(toolbar(nr(page)).getByText(/1 not loaded/)).toBeVisible();
     net.failImages(false);
   });
 
@@ -168,7 +169,7 @@ test.describe("US-60 (P4): Select all shown", () => {
       await selectAllShown(grid(page)).click();
       await expect(toolbar(grid(page)).getByText(`${n} selected`, { exact: true })).toBeVisible();
       await expect(grid(page).locator(".pick.on")).toHaveCount(n);
-      await expect(toolbar(grid(page)).getByText(/haven.t loaded/)).toHaveCount(0);
+      await expect(toolbar(grid(page)).getByText(/not loaded/)).toHaveCount(0);
     });
   }
 
@@ -456,14 +457,14 @@ test.describe("US-63: all matching", () => {
     await pickAllMatching(page);
     await expect(allSelected(page, 280)).toBeVisible();
     const t = toolbar(lib(page));
-    await expect(t.getByRole("button")).toHaveText(["Select all shown", "Take off TV", "Reject", "Delete", "Clear"]);
+    await expect(t.getByRole("button")).toHaveText(["Select all shown", "Clear", "Take off TV", "Reject", "Delete"]);
     await expect(t.getByText("To put photos on the TV, select them on the page.")).toBeVisible();
     for (const name of ["Approve", "Put back on TV", "Restore"]) {
       await expect(t.getByRole("button", { name: new RegExp(name) })).toHaveCount(0);
     }
   });
 
-  test("the status 'Rejected' hides both; 'On the TV: No' hides Remove", async ({ page, net }) => {
+  test("the status 'Rejected' hides both; 'Slideshow: Not in' hides Remove", async ({ page, net }) => {
     await openManage(page, net, "curation");
     await pickAllMatching(page, { status: "rejected", count: 60 });
     await expect(allSelected(page, 60)).toBeVisible();
@@ -486,7 +487,7 @@ test.describe("US-63: all matching", () => {
     });
     await toolbar(lib(page)).getByRole("button", { name: "Take off TV" }).click();
     await expect.poll(() => messages.length).toBe(1);
-    expect(messages[0]).toMatch(/^Take 147 photos off the TV\? \(On the TV\.\) /);
+    expect(messages[0]).toMatch(/^Take 147 photos off the TV\? \(In the slideshow\.\) /);
     await page.waitForTimeout(300);
     expect(net.patches()).toHaveLength(0);
     await expect(allSelected(page, 147)).toBeVisible();
@@ -629,7 +630,8 @@ test.describe("US-63: all matching", () => {
       expect(new URLSearchParams(r.query).has("or")).toBe(false);
     }
     // The selection is gone and the Library shows its first page again.
-    await expect(toolbar(lib(page)).getByText(/selected/)).toHaveCount(0);
+    await expect(toolbar(lib(page)).getByText(/\d+ selected|matching selected/)).toHaveCount(0);
+    await expect(toolbar(lib(page)).getByText("Nothing selected", { exact: true })).toBeVisible();
     await expect(tv(page).getByText("Nothing is live yet.")).toBeVisible();
     await expect(page.getByRole("alert").getByText(/off the TV/)).toBeVisible();
   });
@@ -848,7 +850,7 @@ test.describe("US-65: delete all matching (Phase B)", () => {
     await openManage(page, net, "curation");
     await pickAll(page, { status: "rejected", count: 60 });
     await expect(allSelected(page, 60)).toBeVisible();
-    await expect(toolbar(lib(page)).getByRole("button")).toHaveText(["Select all shown", "Delete", "Clear"]);
+    await expect(toolbar(lib(page)).getByRole("button")).toHaveText(["Select all shown", "Clear", "Delete"]);
   });
 
   test("the prompt names the count, the filters, the originals, 'cannot be undone' and the number to type; dismissing it sends nothing and keeps the selection", async ({ page, net }) => {
@@ -908,7 +910,7 @@ test.describe("US-65: delete all matching (Phase B)", () => {
     await expect(toolbar(lib(page)).getByText("Deleting… 50 of 60", { exact: true })).toBeVisible();
     await expect.poll(() => photosDeletes(net).length).toBe(2);
 
-    // Locked: the search, the four selects, Select / Done, and every button in the Library.
+    // Locked: the search, the four selects, Select / Cancel selection, and every button in the Library.
     await expect(lib(page).locator("input:not([disabled]), select:not([disabled])")).toHaveCount(0);
     await expect(lib(page).locator("button:not([disabled])")).toHaveCount(0);
     expect(await beforeUnloadPrevented(page), "the leave-page prompt while it runs").toBe(true);
@@ -1148,6 +1150,237 @@ test.describe("US-65: delete all matching (Phase B)", () => {
     await page.waitForTimeout(600);
     expect(dialogs).toBe(0);
     nothingDeleteRelated(net);
+  });
+
+  // ---- T6.6 (design §15f): R5-R9, the typed count for a large page-level Delete ----
+
+  /** Ticks the first n loaded cards of the Library, in Select mode. */
+  async function tick(page: Page, n: number) {
+    await enterSelectMode(page);
+    await loadImages(lib(page));
+    for (let i = 0; i < n; i++) await picks(lib(page)).nth(i).click();
+    await expect(toolbar(lib(page)).getByText(`${n} selected`, { exact: true })).toBeVisible();
+  }
+  const N = PAGE_DELETE_TYPED_MIN;
+
+  test("R5: below the threshold, page Delete is a plain confirm, and dismissing it sends nothing", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await tick(page, N - 1);
+    const seen = answer(page, null);
+    await deleteButton(page).click();
+    await expect.poll(() => seen.length).toBe(1);
+    expect(seen[0].type).toBe("confirm");
+    expect(seen[0].message).toBe(`Delete ${N - 1} photo(s) permanently?`);
+    await page.waitForTimeout(300);
+    nothingDeleteRelated(net);
+    await expect(toolbar(lib(page)).getByText(`${N - 1} selected`, { exact: true })).toBeVisible();
+  });
+
+  test("R6: at the threshold, page Delete asks for the count; dismissing it sends nothing and keeps the selection", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await tick(page, N);
+    const seen = answer(page, null);
+    await deleteButton(page).click();
+    await expect.poll(() => seen.length).toBe(1);
+    expect(seen[0].type).toBe("prompt");
+    expect(seen[0].message).toContain(`Permanently delete ${N} photos?`);
+    expect(seen[0].message).toContain("Their original files are deleted too");
+    expect(seen[0].message).toContain("This cannot be undone");
+    expect(seen[0].message).toContain(`Type ${N} to delete them.`);
+    await page.waitForTimeout(300);
+    nothingDeleteRelated(net);
+    await expect(toolbar(lib(page)).getByText(`${N} selected`, { exact: true })).toBeVisible();
+  });
+
+  test("R7: typing one less: nothing is deleted, it says why, and the selection stays", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await tick(page, N);
+    const seen = answer(page, String(N - 1));
+    await deleteButton(page).click();
+    await expect(page.getByRole("alert").getByText("Nothing was deleted: the number typed didn't match.", { exact: true })).toBeVisible();
+    expect(seen).toHaveLength(1);
+    await page.waitForTimeout(300);
+    nothingDeleteRelated(net);
+    await expect(toolbar(lib(page)).getByText(`${N} selected`, { exact: true })).toBeVisible();
+  });
+
+  test("R8: typing the count deletes exactly the ticked photos", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await tick(page, N);
+    const before = net.scenario.db.length;
+    const seen = answer(page, String(N));
+    await deleteButton(page).click();
+    await expect.poll(() => photosDeletes(net).length).toBe(1);
+    expect(seen[0].type).toBe("prompt");
+    const q = new URLSearchParams(photosDeletes(net)[0].query);
+    const sent = q.get("id")!.replace(/^in\.\(/, "").replace(/\)$/, "").split(",");
+    expect(sent).toHaveLength(N);
+    await expect.poll(() => net.scenario.db.length).toBe(before - N);
+    for (const id of sent) {
+      expect(net.scenario.db.some((p) => p.id === id), id).toBe(false);
+      await expect(lib(page).getByAltText(`Guest ${Number(id.slice(1))}`, { exact: true }), id).toHaveCount(0);
+    }
+    await expect(toolbar(lib(page)).getByText(`${N} selected`)).toHaveCount(0);
+  });
+
+  test("R9: the prompt counts the selected photos that are on the TV; under Rejected it has no such sentence", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await enterSelectMode(page);
+    await loadImages(lib(page));
+    await selectAllShown(lib(page)).click();
+    const shown = await guestNumbers(lib(page));
+    const rows = shown.map((n) => net.scenario.db.find((r) => r.id === `p${String(n).padStart(5, "0")}`)!);
+    expect(rows.every(Boolean)).toBe(true);
+    const k = rows.filter((r) => r.status === "approved" && r.in_slideshow).length;
+    expect(k).toBeGreaterThan(0);
+    const seen = answer(page, null);
+    await deleteButton(page).click();
+    await expect.poll(() => seen.length).toBe(1);
+    expect(seen[0].message).toContain(`Permanently delete ${shown.length} photos?`);
+    expect(seen[0].message).toContain(`${k} of them ${k === 1 ? "is" : "are"} on the TV now.`);
+    nothingDeleteRelated(net);
+
+    await libraryControl(page, "rejected").selectOption("rejected");
+    await expect(page.getByText("Library · 60", { exact: true })).toBeVisible();
+    await loadImages(lib(page));
+    await selectAllShown(lib(page)).click();
+    const seen2 = answer(page, null);
+    await deleteButton(page).click();
+    await expect.poll(() => seen2.length).toBe(1);
+    expect(seen2[0].message).toContain("Permanently delete 48 photos?");
+    expect(seen2[0].message).not.toMatch(/on the TV now/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+
+// Feature 013 T6.6 (design §15f), written before the code: R1-R4. R5-R9 are in
+// the Phase B describe above, to reuse its helpers.
+test.describe("US-67, US-68 (T6.6): the toggle, the row's name and summary", () => {
+  test.beforeEach(desktopOnly);
+
+  const parts = (sec: Locator) =>
+    toolbar(sec)
+      .locator(":scope > *")
+      .evaluateAll((els) => els.map((e) => (e.textContent ?? "").trim()).filter((t) => t !== ""));
+
+  test("R1: 'Cancel selection' ends the selection, all matching included, and stops selecting", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await enterSelectMode(page);
+    await expect(lib(page).getByRole("button", { name: "Cancel selection", exact: true })).toBeVisible();
+    await expect(lib(page).getByRole("button", { name: "Done" })).toHaveCount(0);
+    await loadImages(lib(page));
+    await selectAllShown(lib(page)).click();
+    await offer(lib(page)).click();
+    await expect(toolbar(lib(page)).getByText("All 280 matching selected", { exact: true })).toBeVisible();
+    await lib(page).getByRole("button", { name: "Cancel selection", exact: true }).click();
+    await expect(picks(lib(page))).toHaveCount(0);
+    await expect(toolbar(lib(page))).toHaveCount(0);
+    await expect(lib(page).getByRole("button", { name: "Select", exact: true })).toBeVisible();
+    await enterSelectMode(page);
+    await expect(toolbar(lib(page)).getByText("Nothing selected", { exact: true })).toBeVisible();
+    await expect(toolbar(lib(page)).getByText(/matching selected/)).toHaveCount(0);
+    await expect(lib(page).locator(".pick.on")).toHaveCount(0);
+  });
+
+  test("R2: each grid's toolbar holds its section's name", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await enterSelectMode(page);
+    for (const [name, grid] of [
+      ["Needs review", nr],
+      ["On the TV", tv],
+      ["Library", lib],
+    ] as const) {
+      await expect(toolbar(grid(page)).getByText(name, { exact: true }), name).toBeVisible();
+    }
+  });
+
+  test("R3: the Library's row, in order, in each state; Needs review idle", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await expect(toolbar(nr(page)).getByText("Nothing selected", { exact: true })).toBeVisible();
+    await enterSelectMode(page);
+    await loadImages(lib(page));
+    expect(await parts(lib(page))).toEqual(["Library", "Select all shown", "Nothing selected"]);
+    await expect(toolbar(lib(page)).getByRole("button", { name: "Clear", exact: true })).toHaveCount(0);
+
+    await picks(lib(page)).first().click();
+    expect((await parts(lib(page))).slice(0, 4)).toEqual(["Library", "Select all shown", "1 selected", "Clear"]);
+
+    await selectAllShown(lib(page)).click();
+    await offer(lib(page)).click();
+    expect((await parts(lib(page))).slice(0, 4)).toEqual([
+      "Library",
+      "Select all shown",
+      "All 280 matching selected",
+      "Clear",
+    ]);
+  });
+
+  test("R3: during a held deletion the summary is 'Deleting… 0 of 60' and Clear is disabled", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await enterSelectMode(page);
+    await libraryControl(page, "rejected").selectOption("rejected");
+    await expect(page.getByText("Library · 60", { exact: true })).toBeVisible();
+    await loadImages(lib(page));
+    await selectAllShown(lib(page)).click();
+    await offer(lib(page)).click();
+    const hold = net.holdPhotoDeletes();
+    page.once("dialog", (d) => void d.accept("60"));
+    await toolbar(lib(page)).getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(toolbar(lib(page)).getByText("Deleting… 0 of 60", { exact: true })).toBeVisible();
+    expect((await parts(lib(page))).slice(0, 4)).toEqual(["Library", "Select all shown", "Deleting… 0 of 60", "Clear"]);
+    await expect(toolbar(lib(page)).getByRole("button", { name: "Clear", exact: true })).toBeDisabled();
+    hold();
+  });
+
+  test("R4: at 1024 x 768 the widest rows stay on one line, 52 px tall, and every button is inside", async ({ page, net }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const items = manageScenario("curation").library.items;
+    for (const p of [items[2], items[3]]) {
+      const file = p.storage_path.split("/").pop()!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      net.holdImages(new RegExp(`/${file}$`));
+    }
+    await openManage(page, net, "curation");
+    await enterSelectMode(page);
+    await loadImages(lib(page), 46);
+    await selectAllShown(lib(page)).click();
+    const t = toolbar(lib(page));
+    const check = async (what: string) => {
+      const box = await t.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return {
+          h: r.height,
+          sw: el.scrollWidth,
+          cw: el.clientWidth,
+          buttons: [...el.querySelectorAll("button")].map((b) => {
+            const q = b.getBoundingClientRect();
+            return { name: b.textContent, l: q.left, r: q.right, t: q.top, b: q.bottom };
+          }),
+          l: r.left,
+          r: r.right,
+          t: r.top,
+          b: r.bottom,
+        };
+      });
+      expect(box.h, `${what}: height`).toBe(52);
+      expect(box.sw, `${what}: scrollWidth`).toBeLessThanOrEqual(box.cw);
+      for (const b of box.buttons) {
+        expect(b.l, `${what}: ${b.name} left`).toBeGreaterThanOrEqual(box.l);
+        expect(b.r, `${what}: ${b.name} right`).toBeLessThanOrEqual(box.r);
+        expect(b.t, `${what}: ${b.name} top`).toBeGreaterThanOrEqual(box.t);
+        expect(b.b, `${what}: ${b.name} bottom`).toBeLessThanOrEqual(box.b);
+      }
+    };
+    await expect(t.getByText("46 selected", { exact: true })).toBeVisible();
+    await expect(t.getByText(/not loaded/)).toBeVisible();
+    await expect(offer(lib(page))).toBeVisible();
+    for (const name of ["Take off TV", "Put back on TV", "Delete"]) {
+      await expect(t.getByRole("button", { name, exact: true }), name).toBeVisible();
+    }
+    await check("page selection");
+    await offer(lib(page)).click();
+    await expect(t.getByText("All 280 matching selected", { exact: true })).toBeVisible();
+    await check("all matching");
   });
 });
 
