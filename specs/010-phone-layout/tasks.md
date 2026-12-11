@@ -570,11 +570,12 @@ design §8). If T0.1 overturns one, change the spec before the code.
       Live commit: `2ed82a6`. The T5.5 item 1 tile-shift fix (`414f8d8`)
       was merged straight after the check, as `e5af508`.
       Target: live by **2027-01-15**, before the staff weekend.
-- [ ] T5.4 **Hand to the dry run** (Feature 008 §12c, D4; T6.8): ask
+- [x] T5.4 **Hand to the dry run** (Feature 008 §12c, D4; T6.8): ask
       the coordinator to have approvers use Exit review and take one
       photo off the TV from their own phones, and to report anything
       that scrolled sideways, hid a button or was hard to tap, with the
       phone model. A message, not code.
+      *Done 2026-12-11:* folded into the draft run book (008 runbook.md §4-§7) and staff hand-out (T6.8); the hand-off message is no longer a separate step.
 
 - [x] T5.6 **Settings' Save shows whether there is anything to save**
       (organizer feedback, 2026-12-03, from the live check on a phone).

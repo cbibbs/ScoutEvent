@@ -379,10 +379,11 @@ changes before T1.1.
         at its refresh, by design (§1c).
       - **The owner's check is complete.** Every step, A1-A6, passed.
       - Its two other notes go to T4.5.
-- [ ] T4.4 **Hand to the dry run** (Feature 008 §12c, D6): ask the
+- [x] T4.4 **Hand to the dry run** (Feature 008 §12c, D6): ask the
       coordinator to have the TV opened from the owner's signed-in
       browser (P2), and to note any jump when photos are approved and
       how quickly a pulled photo leaves the TV. A message, not code.
+      *Done 2026-12-11:* folded into the draft run book (008 runbook.md §4-§7) and staff hand-out (T6.8); the hand-off message is no longer a separate step.
 
 ## Phase 5 — Follow-on, not on C26's critical path
 
