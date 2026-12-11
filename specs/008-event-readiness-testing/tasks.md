@@ -1188,6 +1188,8 @@ verified by the organizer**, not when it is merged. IDs match §15f.
       open for Phase A's hand-off (F013 T5.4).
       *Ticked 2026-12-11:* Phase A's hand-off is done (F013 T5.4).
       Only F013 T6.6, the organizer's design follow-ups, remains open.
+      *2026-12-11:* T6.6 is specced (F013 US-67 to US-69, design §15);
+      its build awaits the organizer's agreement (F013 T6.6.1).
 - [x] K5 Bounded slideshow poll (new spec, design §2b-i). **[Pro] 01-15;
       [Free] 02-26.**
       *Specced 2026-12-05 as **Feature 014**.* Builds after C26. If cut,

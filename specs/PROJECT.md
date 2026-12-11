@@ -818,6 +818,10 @@ and the organizer's laptop is busy running the TV.
     layout effect, so no click can see the new layout first. **A
     selection never moves the grid**: the selection control and the
     bulk actions share one fixed-height row above it.
+    *Added 2026-12-11 (Feature 013 §15c, US-67; specced, build
+    awaiting the organizer's agreement):* that row names its section
+    and always says what is selected, "Nothing selected" included,
+    with Clear right after it.
 - Keyboard hints only at `lg` with a fine pointer.
 - **Hide on a plain wrapper, never on a component class.** `.chip`,
   `.select-chip`, `.btn` and `.section-label` are unlayered CSS that set
@@ -861,6 +865,12 @@ once, bulk download's selection included.*
   The reason: a filtered `DELETE` would remove rows before their files,
   the order "Where the data lives" forbids. It would also act on
   whatever matches at that moment, not on what the owner confirmed.
+- **Deleting 10 or more photos in one action asks for the typed count,
+  by either path.** *Added 2026-12-11 (Feature 013 §15e, US-69, P15;
+  specced, build awaiting the organizer's agreement).* Once every
+  matching photo is on the page, a page selection and "all matching"
+  are the same deletion, so the cheaper confirmation must not be the
+  way round the dearer one. The threshold is provisional.
 
 ## Automated checks
 

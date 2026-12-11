@@ -1,6 +1,8 @@
 # Design: Select All, and a Larger Review Page
 
-Satisfies `requirements.md` US-60 to US-66. Every section names the
+Satisfies `requirements.md` US-60 to US-66, and US-67 to US-69 (§15,
+added 2026-12-11; specced, build awaiting the organizer's agreement).
+Every section names the
 requirements it serves. Choices are **provisional defaults**, labelled
 **Pn** where they are made and collected in §11 with the main
 alternative. Other specs cite them as "Feature 013 Pn".
@@ -200,6 +202,12 @@ search; nothing extra is ever matched.
 - A card's own box still toggles one photo, as today, ungated by load
   state.
 
+> **Amended 2026-12-11 (T6.6; specced, build awaiting the organizer's
+> agreement).** The row gains the section's name, a summary in every
+> state ("Nothing selected" when idle), and "Clear" moves to sit right
+> after the summary. The Library's "Done" becomes "Cancel selection".
+> See §15b-§15c. Until built, the text above is what is live.
+
 ## 4. All matching (US-63) — P1, P2, P7, P9
 
 ### 4a. Only off the screen — P1
@@ -309,6 +317,13 @@ confirmed (§7).
 > **Put back on TV**, and the filter words "In the slideshow" are **On the
 > TV**. The quotations below keep the old words where they record what
 > was decided.
+>
+> **Wording, 2026-12-11 (T6.6, US-68; specced, build awaiting the
+> organizer's agreement):** the Library's **filter** leaves the TV
+> words. Its options become **Slideshow: Any / In / Not in**, and its
+> words in a question become **In the slideshow / Not in the
+> slideshow**. The "On the TV" section and the Take off TV / Put back
+> on TV actions keep their names (§15d).
 
 ### 4e. Confirmation, result, reload — P7
 
@@ -601,6 +616,12 @@ organizer, because none takes anything away from what they asked for.
   would destroy a whole event, originals included, beyond recovery.
   Typing the number forces it to be read. Page-level Delete (at most
   48 photos) keeps its plain `confirm`.
+  *Amended 2026-12-11 (T6.6, US-69; specced, build awaiting the
+  organizer's agreement):* page-level Delete of **10 or more** photos
+  also asks for the typed count. Fewer than 10, and a card's own
+  Delete, keep the plain `confirm` (§15e, P15). The owner's check
+  showed why: once every matching photo is on the page, the
+  all-matching offer goes, and the same deletion was one OK away.
 - **B5. The question names the TV.** When some of the rows are approved
   and on the TV, it adds: "12 of them are on the TV now. Take them off
   the TV first if the room is watching." This is because of §7a's blank
@@ -619,7 +640,8 @@ organizer, because none takes anything away from what they asked for.
 - **B7. What is locked while it runs.** Every control in the Library is
   disabled:
   - the search box and the four selects;
-  - Select / Done;
+  - Select / Done (to be labelled "Cancel selection" while selecting,
+    §15b);
   - the selection row's buttons;
   - "N new · Show" and Load more;
   - every card button and selection box.
@@ -1047,6 +1069,16 @@ new control sits in a plain wrapper hidden below `lg` (`PROJECT.md`,
 > - `confirmMatching`'s optional fourth argument, the total matching,
 >   used for "(N of the M matching already are.)".
 
+> **Added 2026-12-11 (T6.6, §15; specced, build awaiting the
+> organizer's agreement):**
+> - `library.ts`: `PAGE_DELETE_TYPED_MIN`, `pageDeleteNeedsCount` and
+>   `pageDeleteConfirmation` (§15e); `describeFilters` says "In the
+>   slideshow" / "Not in the slideshow" (§15d).
+> - `SelectionRow.tsx`: a required `name` prop, the summary in every
+>   state, "Clear" after the summary (§15c).
+> - `PhotoManager.tsx`: the toggle's label, the filter's options and
+>   `aria-label`, `bulkDelete`'s typed count (§15b, §15d, §15e).
+
 ## 9. Verification (US-66)
 
 ### 9a. Unit tests (`npm test`), written first
@@ -1126,7 +1158,7 @@ projects unless stated.
 | The day control lists the three fixture days in order and "Any day"; choosing one sends `created_at=gte.` and `lt.` at that day's local midnights; the count and cards follow | US-62 (P5) |
 | A day whose first photo arrives after the page opened is offered when the control is next focused | US-62 |
 | "Select all 212 matching" appears only once every shown card is selected and more match; never in Needs review; not for a co-approver (once Feature 009 T5.3's scenario exists) | US-63 (P2) |
-| With all matching selected: Remove and Reject only, with the note; "Rejected" status hides both; "In slideshow: No" hides Remove | US-63 (P1) |
+| With all matching selected: Remove and Reject only, with the note; "Rejected" status hides both; "In slideshow: No" (to be "Slideshow: Not in", §15d) hides Remove | US-63 (P1) |
 | Cancel on the confirmation sends nothing | US-63 (P7) |
 | Accepting sends exactly one PATCH: `event_id=eq.` first, the filters, `status=eq.approved`, `in_slideshow=eq.true` for Remove, `Prefer: count=exact`, no `id=in.`, and the patch body | US-63 (P9) |
 | The result sentence for equal, fewer and more (the fake's count), and the error case keeping the selection | US-63 |
@@ -1146,7 +1178,9 @@ to the planner.
 
 If Phase A is live by the staff weekend, the owner rehearses day-3
 curation on the dry-run event during D7 (the owner's controls), about
-three minutes: filter to one day and "In slideshow: Yes", "Select all
+three minutes: filter to one day and "In slideshow: Yes" (live as "On
+the TV: Yes" since 2026-12-06; "Slideshow: In" once §15d is built),
+"Select all
 matching", take them off, watch the TV cut through, then put one page
 back with "Select all shown" and "Add to slideshow". Note any stall on
 the laptop (§4f). This is S1's day-3 procedure, run once before S1
@@ -1201,8 +1235,10 @@ of the controls until Feature 009 T5.3 adds its scenario.
 | P10 | Delete all matching, owner only, ~~built in the gap by 02-26~~ built now | Not built; the no-code path (Feature 008 §8c) | Retention deletion is one person's job; the no-code path stays the fallback | **Decided 2026-12-10 by the organizer:** build now, owner-only, T4.10 in the same push, deploy if the cold review passes (held until Feature 012 T9.4 passes, T6.5) |
 | P11 | The name search matches literally | Wildcards as today | A bulk action keyed on a name must not catch other names | Planner's call |
 | P12 | Day-3 curation rehearsed once on the dry-run event, inside D7 | No rehearsal: first used on S1's day 3 | Three minutes inside a sitting that already exists | Planner's call |
-| P13 | *Added 2026-12-10.* Delete all matching asks the owner to **type the count** back (`window.prompt`), and names the photos on the TV (§7b B4, B5) | One OK, as page-level Delete | A slipped filter and one OK would destroy a whole event, originals included, beyond recovery; typing forces the number to be read. Page-level Delete (≤48) keeps `confirm` | Planner's call |
+| P13 | *Added 2026-12-10.* Delete all matching asks the owner to **type the count** back (`window.prompt`), and names the photos on the TV (§7b B4, B5) | One OK, as page-level Delete | A slipped filter and one OK would destroy a whole event, originals included, beyond recovery; typing forces the number to be read. Page-level Delete (≤48) keeps `confirm` (*amended 2026-12-11: below P15's threshold only*) | Planner's call |
 | P14 | *Added 2026-12-10.* With Phase B live before the staff weekend, **D10 uses it first** on the dry-run event, then the owner checks both buckets' folders for that event are empty in the dashboard, then the no-code path clears anything left and deletes the event (Feature 008 §12c, amended) | D10 as written: no-code path only, so the first use at volume is the retention date | The dry-run event is disposable, holds a real weekend's photos and originals, and is being deleted anyway; minutes of the owner's time inside D10 | Planner's call |
+| P15 | *Added 2026-12-11 (T6.6, US-69).* Page-level Delete asks for the **typed count from 10 photos up** (`PAGE_DELETE_TYPED_MIN = 10`); fewer than 10, and a card's own Delete, keep the plain `confirm` (§15e) | Always type the count (from 2 photos); or a higher threshold such as 25; or never, as before | The typed count is the organizer's decision (2026-12-11). The threshold is the planner's: under ten is a handful picked by hand, where typing is friction on routine clean-up, and a page is 48. It is one constant | **Confirm.** Provisional default; the organizer may change the number (T6.6.1) |
+| P16 | *Added 2026-12-11 (T6.6, US-67, US-68).* How the organizer's decisions are filled in: **every** selection row names its section ("Needs review", "On the TV", "Library"), not only the Library's; the idle summary reads **"Nothing selected"**; "Clear" sits right after the summary and is shown only while something is selected; the filter's words in a question are **"In the slideshow" / "Not in the slideshow"** (§15c, §15d) | Name only the Library's row; no idle summary; keep "On the TV" / "Off the TV" in questions | The first wrong attempt in the owner's check used the On the TV section's bar, so a name on that row helps as much as on the Library's; "always shows a summary" includes the idle state; a question should use the filter's own words | Planner's call, shown to the organizer with T6.6.1 |
 
 **Put to the organizer in plain words:**
 
@@ -1312,6 +1348,26 @@ Not amended: `CONSTITUTION.md`. Phase B shortens persistence and
 widens no reach. Its row 4 (retention) is not decided by a tool that
 makes deleting easier.
 
+**Amendments made 2026-12-11, when T6.6 was specced** (§15), each
+dated in place and marked "build awaiting the organizer's agreement":
+
+| Spec | What changes |
+|---|---|
+| `specs/004` requirements US-13 | Page-level Delete of 10 or more photos asks for the typed count (P15) |
+| `specs/008` design §7 (the 2026-12-05 box) | The day-3 procedure's filter and action words: "Slideshow: In", "Take off TV" |
+| `specs/008` tasks K4 | T6.6 specced; build awaits agreement |
+| `specs/010` tasks T5.7 | Its rename of the Library filter to "On the TV" is superseded for the filter only |
+| `specs/011` tasks T4.6, item 2 | Its "On the TV" / "Off the TV" in `library.ts`'s filter words is superseded |
+| `specs/PROJECT.md` "Organizer screens on phones" (the desktop grids' bullet); "Bulk actions on photos nobody has looked at" | The selection row names its section and always says what is selected; deleting 10 or more photos in one action asks for the typed count, by either path |
+
+Checked and **not** amended, because they are records of finished work
+whose rows find the filter by its option value, not its label: Feature
+012 tasks (the R2 flow row, "set 'On the TV' to No"); this feature's
+tasks T4.8 and T6.4a, which quote "In slideshow"; T6.5's owner
+checklist, which gets a dated note for any future run. Not amended:
+`CONSTITUTION.md` row 4, which already describes deletion "as a page
+selection" without naming its confirmation.
+
 ## 14. Deliberately not designed here
 
 - **Thumbnails** (Feature 004 §5; Feature 008 W4).
@@ -1322,3 +1378,262 @@ makes deleting easier.
 - **Bulk download** (Feature 008 W1), which can reuse "all matching"
   as its selection when it is specced.
 - **A day filter in Needs review or the slideshow section.**
+
+## 15. Follow-ups from the owner's check (T6.6) — US-67, US-68, US-69; P15, P16
+
+> **Specced 2026-12-11 (planner role)** from the organizer's decisions
+> of 2026-12-11 on tasks T6.6's three items. **The build awaits the
+> organizer's agreement to this section** (tasks T6.6.1). Until it is
+> built, §3, §7b B4 and B7, and §11 P13 describe the live code; their
+> dated notes point here.
+>
+> The decisions, as given:
+> 1. The Library's Select/Done toggle reads **"Cancel selection"**
+>    while selecting, and pressing it clears the page selection and all
+>    matching. The selection row **always shows a summary** of what is
+>    selected, with an explicit **Clear** next to it.
+> 2. The Library's "On the TV: Any/Yes/No" filter is renamed in
+>    slideshow words (**"Slideshow: Any / In / Not in"**). The top "On
+>    the TV" section keeps its name. The Library's selection bar names
+>    the Library.
+> 3. Page-level Delete of **10 or more** photos asks for the typed
+>    count, like all-matching Delete (§7b B4, P13). Fewer than 10 keeps
+>    OK/Cancel. The threshold is a provisional default (P15) the
+>    organizer may change.
+
+**Against the constitution.** Nothing here widens reach, adds cost or
+touches the live path's fallbacks. Decision 3 makes the one
+irreversible action harder to do by a slip (principle 2's spirit:
+nothing is lost that was meant to be kept). No migration and no
+`test:db` case: no request the page makes changes.
+
+### 15a. What the code does today (read 2026-12-11, `src/` at `36751c8`, unchanged at `48c748f`)
+
+- **The toggle** (`PhotoManager.tsx` 1848-1860): one `select-chip`
+  button, "Select" or "Done". Pressing it flips `librarySelectMode`,
+  empties `librarySelected` and calls `setAllMatchingNow(null)`. It is
+  disabled while a deletion runs (B7).
+- **The row** (`SelectionRow.tsx`), left to right: "Select all shown";
+  the summary (progress, or "All N matching selected", or "N selected"
+  shown only when something is selected or some cards had not loaded,
+  then "· K haven't loaded"); the offer "Select all N matching"; a
+  spacer; the note and all-matching actions, or the page actions;
+  **"Clear" last, at the far right**, shown only while something is
+  selected. The toolbar's `aria-label` names the section ("Library
+  selection"), but **nothing visible does**. With nothing selected
+  there is no summary at all.
+- **The filter** (`PhotoManager.tsx` 1825-1836): options "On the TV:
+  Any/Yes/No" with values `any`/`yes`/`no`, and no `aria-label`.
+  `describeFilters` (`library.ts` 153-154) says "On the TV" / "Off the
+  TV".
+- **Page-level Delete** (`bulkDelete`, 1151-1160), owner only
+  (`canDelete`): `confirm(`Delete ${ids.size} photo(s) permanently?`)`,
+  then `runDelete(photos, …)`, where `photos` is the held items whose
+  id is selected. A card's own Delete (`deleteOne`) asks `confirm("Delete
+  this photo permanently?")`.
+
+### 15b. The toggle (US-67)
+
+- **Label:** "Select" when not selecting; **"Cancel selection"** while
+  selecting. Same button, same place, same handler as today: stop
+  selecting, empty the page selection, `setAllMatchingNow(null)`. Its
+  accessible name is its text. The checkbox icon stays on "Select" and
+  is dropped from "Cancel selection".
+- Still disabled while a deletion runs (B7). That list now reads
+  "Select / Cancel selection".
+- **Clear stays as well.** Clear ends the selection and keeps the
+  person selecting, to pick a different set. Cancel selection ends it
+  and stops selecting. Both end all matching.
+
+### 15c. The selection row (US-67, US-68) — P16
+
+In all three grids, left to right:
+
+1. **The section's name**, a plain text element (not a heading, not a
+   button): "Needs review", "On the TV", "Library". New required prop
+   `name` on `SelectionRow`. The `aria-label` stays as it is.
+2. **"Select all shown"**, unchanged.
+3. **The summary**, exactly one of:
+   - "Deleting… N of M" while a deletion runs;
+   - "All N matching selected";
+   - "N selected", when N > 0, or when N = 0 and some cards had not
+     loaded (as today), followed by "· K haven't loaded" when K > 0;
+   - **"Nothing selected"** otherwise.
+4. **"Clear"**, immediately after the summary, while anything is
+   selected (a page selection or all matching), as today's `live`.
+   Same handler. Disabled while busy.
+5. The offer "Select all N matching", unchanged.
+6. The spacer, then the note and all-matching actions, or the page
+   actions, unchanged.
+
+The name and summary take the row's tone: white on the dark live bar,
+ink on the idle row. `.bulkbar` still marks a live row only.
+
+**One line, 52 px, every state, every desktop width.** At a 1024 px
+viewport the section's box is 976 px wide (`max-w-6xl`, `sm:px-6`),
+and the row's content box is 944 px after its `px-4`. The widest state
+is the owner's Library with a page selection of 46 of 48 shown, "· 2
+haven't loaded", the offer, and the three page actions. A rough
+estimate puts it near the limit, so a layout row measures it (§15f).
+**Pre-agreed remedies if it overflows, in this order:**
+(a) the not-loaded note reads "· 2 not loaded";
+(b) the row's gap goes from 12 px to 8 px.
+If it still overflows, stop and come back to the planner. Never let the
+row wrap or grow: that is P6.
+
+*Why every row is named (P16):* the first wrong attempt in the owner's
+check used the On the TV section's bar. A name on that row tells the
+person where they are as much as one on the Library's. *Why "Nothing
+selected" (P16):* "always shows a summary" includes the idle state, so
+the row never leaves the selection's state to be inferred.
+
+### 15d. The filter's words (US-68) — P16
+
+- **Options:** "Slideshow: Any" (`any`), "Slideshow: In" (`yes`),
+  "Slideshow: Not in" (`no`). **The values do not change**, so
+  `LibraryFilters`, every query, and every row that picks an option by
+  value are unaffected. The `<select>` gains `aria-label="Slideshow"`,
+  as the day control has "Uploaded".
+- **In a question or result:** `describeFilters` says "In the
+  slideshow" / "Not in the slideshow". This reverses Feature 011 T4.6
+  item 2 for these two phrases only; that task gets a dated note.
+- **Unchanged:** the section heading "On the TV · N" and its phone
+  title; the phone's "On the TV" list and its "Off the TV" tiles; the
+  "On the TV now" row; the actions "Take off TV" and "Put back on TV";
+  the all-matching note "To put photos on the TV, select them on the
+  page."; B5's "N of them are on the TV now."; the result "Took N
+  photos off the TV."
+
+### 15e. A large page-level Delete asks for the count (US-69) — P15
+
+In `library.ts`, next to `deleteConfirmation`:
+
+```ts
+/** Page-level Delete asks for the typed count from this many photos up (P15). */
+export const PAGE_DELETE_TYPED_MIN = 10;
+export function pageDeleteNeedsCount(n: number): boolean; // n >= PAGE_DELETE_TYPED_MIN
+/**
+ * "Permanently delete N photos? Their original files are deleted too. This cannot be
+ * undone." then, when onTv > 0, B5's sentence exactly as deleteConfirmation gives it,
+ * then "\n\nType N to delete them."
+ */
+export function pageDeleteConfirmation(count: number, onTv: number): string;
+```
+
+B5's sentence moves into one private helper used by both
+`deleteConfirmation` and `pageDeleteConfirmation`.
+`deleteConfirmation`'s output stays byte for byte the same; its unit
+cases pass unchanged.
+
+`bulkDelete(ids, items)` becomes:
+
+1. `photos` = the held items whose id is selected; `n = photos.length`.
+   Return if 0. (Today's `confirm` names `ids.size`. The two are equal
+   in practice, because the selection is intersected with the held
+   cards at render (§1a), but `n` is the number that is deleted, so
+   both branches name `n`.)
+2. **`n < PAGE_DELETE_TYPED_MIN`:** `confirm(`Delete ${n} photo(s)
+   permanently?`)`, as today.
+3. **Otherwise:** `typed = window.prompt(pageDeleteConfirmation(n,
+   onTv))`, where `onTv` counts `photos` that are approved and
+   `in_slideshow`.
+   - `null` (Cancel): return. Nothing is said, and the selection stays.
+   - `!typedCount(typed, n)`: decision notice "Nothing was deleted: the
+     number typed didn't match.", B4's wording. The selection stays.
+4. Then `runDelete(photos, …)` exactly as today: the same busy state,
+   the same failure notice, the same reconcile.
+
+**Not added to page-level Delete**, and why:
+
+- the re-check before each group (B3): the photos are ones the owner
+  selected by hand on the page, not a filter's set;
+- progress in the row, the Library lock and the leave-page prompt (B7,
+  B9): at most 48 photos is one `deletePhotos` chunk of 50, and the
+  cards already show "Deleting…".
+
+A card's own Delete keeps its `confirm`. Co-approvers still have no
+Delete of any kind (Feature 009 §0a). The database's refusal (§7f) is
+unchanged.
+
+*Why 10 (P15, provisional):* the typed count was the organizer's
+decision. The threshold is the planner's. Under ten is a handful
+picked by hand, often routine clean-up, where typing is friction. A
+page is 48. The organizer may move it, and it is one constant.
+
+### 15f. Verification
+
+**Unit (`npm test`, `library.test.ts`), written first, seen red:**
+
+- `describeFilters` with `slideshow: "yes"` and `"no"`: "In the
+  slideshow" and "Not in the slideshow". These are the existing cases'
+  expectations (lines 335 and 338 at `48c748f`), amended. They are red
+  against today's code.
+- `PAGE_DELETE_TYPED_MIN` is 10. `pageDeleteNeedsCount`: 1 and 9 false;
+  10 and 48 true.
+- `pageDeleteConfirmation`, exact text:
+  - (10, 0): "Permanently delete 10 photos? Their original files are
+    deleted too. This cannot be undone.\n\nType 10 to delete them."
+  - (12, 1): "…cannot be undone. 1 of them is on the TV now. Take it
+    off the TV first if the room is watching.\n\nType 12 to delete
+    them."
+  - (48, 12): "…cannot be undone. 12 of them are on the TV now. Take
+    them off the TV first if the room is watching.\n\nType 48 to delete
+    them."
+- Every existing `deleteConfirmation` case passes unchanged.
+
+Red is seen by exporting the two functions as stubs that throw "not
+implemented", and the constant as 0, as T1.1 did.
+
+**Layout rows (`npm run test:layout`), desktop, written red.** New rows
+in `test/layout/select.spec.ts` unless named otherwise. Rows about the
+threshold use `PAGE_DELETE_TYPED_MIN` and `PAGE_DELETE_TYPED_MIN - 1`,
+never a literal, so changing P15 changes no row.
+
+| Row | Requirement |
+|---|---|
+| **R1** While selecting, the Library's toggle is named "Cancel selection", and no button in the Library is named "Done". With all matching selected, pressing it leaves no "Select photo" box and no toolbar in the Library, and the toggle reads "Select". Selecting again shows "Nothing selected", no "All N matching selected", and no card selected (`.pick.on` count 0) | US-67 |
+| **R2** Each grid's toolbar holds its section's name as exact text: "Needs review", "On the TV", "Library" | US-67 (P16) |
+| **R3** The Library's toolbar, as the texts of its child elements in order, empty ones (the spacer) left out: idle `["Library", "Select all shown", "Nothing selected"]` and no Clear; one card ticked `["Library", "Select all shown", "1 selected", "Clear", …]`; all matching `["Library", "Select all shown", "All 280 matching selected", "Clear", …]`; during a held deletion the summary is "Deleting… 0 of 60" and Clear is disabled. Needs review idle reads "Nothing selected" | US-67 (P16) |
+| **R4** At a 1024 × 768 viewport, owner, `curation`, Library in Select mode, two cards' images held (as the "45 selected, 3 haven't loaded" row does), "Select all shown": the summary shows the not-loaded note, the offer and all three page actions are visible, the toolbar is 52 px tall, its `scrollWidth` is at most its `clientWidth`, and every button's box lies inside the toolbar's. The same in the all-matching state | US-67, US-60 (P6) |
+| **R5** Owner, default filters, `PAGE_DELETE_TYPED_MIN - 1` cards ticked, page Delete: one dialog of type `confirm` reading "Delete N photo(s) permanently?"; dismissed, no reservations read, no Storage call and no photos DELETE | US-69 (P15) |
+| **R6** `PAGE_DELETE_TYPED_MIN` cards ticked, page Delete: one dialog of type `prompt` containing "Permanently delete N photos?", "Their original files are deleted too", "This cannot be undone" and "Type N to delete them."; dismissed, nothing deletion-related is sent and "N selected" stays | US-69 (P15) |
+| **R7** The same, answered `N - 1`: nothing deletion-related is sent, the alert says "Nothing was deleted: the number typed didn't match.", and "N selected" stays | US-69 (P15) |
+| **R8** The same, answered `N` (the dialog's type is `prompt`): one photos DELETE whose `id=in.` holds exactly the N ticked ids, those rows gone from the fake and from the grid, every other row still there | US-69 |
+| **R9** Default filters, "Select all shown" on the first page: the prompt contains "K of them are on the TV now.", where K is the number of those cards that are approved and in the slideshow in the fixture (computed from `net.scenario.db` in the row). Under "Rejected", no such sentence | US-69 (P15, B5) |
+
+Existing rows to update, text only, signed off here as label renames,
+not loosenings (line numbers at `48c748f`):
+
+| Where | Change |
+|---|---|
+| `test/layout/select.spec.ts:459` | Button order becomes `["Select all shown", "Clear", "Take off TV", "Reject", "Delete"]` |
+| `test/layout/select.spec.ts:851` | Becomes `["Select all shown", "Clear", "Delete"]` |
+| `test/layout/select.spec.ts:632` | `getByText(/selected/)` would now match "Nothing selected". It becomes `getByText(/\d+ selected\|matching selected/)` with count 0, **and** "Nothing selected" visible, which is stronger |
+| `test/layout/select.spec.ts:466` (title) | "'On the TV: No' hides Remove" becomes "'Slideshow: Not in' hides Remove" |
+| `test/layout/select.spec.ts:489` | The prompt begins "Take 147 photos off the TV? (In the slideshow.) " |
+| `test/layout/select.spec.ts`, comment above the lock assertions (~911) | "Select / Done" becomes "Select / Cancel selection" |
+| `test/layout/manage.spec.ts:598` ("the Library's TV filter…", Feature 010 T5.7) | Options read `["Slideshow: Any", "Slideshow: In", "Slideshow: Not in"]`; the select is found by `getByLabel("Slideshow", { exact: true })`; the section heading still reads "On the TV · N". Retitle "the Library's slideshow filter…" |
+| `test/layout/rejoin.spec.ts:95` (comment) | "(the filter "On the TV: No")" becomes "(the filter "Slideshow: Not in")". The row titles "the Off the TV view" may stay |
+| `src/lib/review/library.test.ts:297` (title) | "'In slideshow: No'" becomes "'Slideshow: Not in'" |
+| `src/lib/review/library.test.ts:335, 338` | "On the TV" / "Off the TV" become "In the slideshow" / "Not in the slideshow" (the red cases above) |
+| `src/lib/review/library.test.ts:352-353` | The literal filter words passed in become "Uploaded Fri 5 Feb · In the slideshow", so the example matches the product |
+| Only if remedy (a) of §15c is used: `select.spec.ts:147, 155, 171` | `/haven.t loaded/` becomes `/not loaded/` |
+
+Every row picks the slideshow filter by its option value (`yes`/`no`),
+so no other row changes. No row clicks a button named "Done". No row
+exercised page-level Delete before R5-R9.
+
+**Red first:** R1-R9 and the amended rows are run against `48c748f`
+and their failures recorded. R5 is expected to **pass** against today's
+code: it pins what must not change. Record it as passing. Once wired,
+break it by hand (make `bulkDelete` ask for the count whatever `n`) and
+see it fail. R8 asserts the
+dialog's type, so it is red today. The new rows sit in the Phase B
+`describe` of `select.spec.ts`, so they reuse `answer`,
+`nothingDeleteRelated`, `photosDeletes` and `deleteButton`'s pattern
+(the page-level Delete is the toolbar's "Delete" outside all
+matching).
+
+**Owner's look (T6.6.6), about three minutes, on test data:** the
+toggle, the row's name, summary and Clear, the filter's words, and the
+typed count at 10 against the plain OK below it.

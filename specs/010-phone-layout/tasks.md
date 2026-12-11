@@ -719,6 +719,11 @@ design §8). If T0.1 overturns one, change the spec before the code.
       - That covers the desktop Slideshow and Library cards, page and
         all-matching bulk actions, and their result notices. The
         Library's "In slideshow" filter becomes **"On the TV"**.
+        *Superseded for the filter only, 2026-12-11 (Feature 013 T6.6,
+        US-68; build awaiting the organizer's agreement):* it becomes
+        "Slideshow: Any / In / Not in", because the "On the TV" section
+        and the filter shared a name. The actions keep "Take off TV"
+        and "Put back on TV".
       - Reject is a different action and keeps its name.
       - Rows that find these buttons by name change with them: a label
         rename, signed off here, not a loosening.
