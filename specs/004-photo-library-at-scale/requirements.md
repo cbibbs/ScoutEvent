@@ -102,6 +102,11 @@ photo hundreds of times.
   before anything is deleted *(Feature 013 P13)*. Only photos counted
   and still matching when their turn comes are deleted. Photos waiting
   for review are not in the Library, so they are not included.
+- **Amended by Feature 013 (US-69), 2026-12-11; specced, build awaiting
+  the organizer's agreement.** Delete for 10 or more photos selected in
+  the Library also asks the owner to type the count back *(Feature 013
+  P15, a provisional threshold)*. Fewer than 10, and a single photo,
+  keep a plain yes or no.
 
 ### US-14: Fast one-at-a-time triage
 

@@ -539,6 +539,10 @@ changes before T1.1.
          - "In the slideshow"/"Not in the slideshow" in the
            confirmation's filter words (`library.ts`) become "On the
            TV"/"Off the TV".
+           *Reversed 2026-12-11 (Feature 013 §15d, US-68; build
+           awaiting the organizer's agreement):* back to "In the
+           slideshow"/"Not in the slideshow", to match the renamed
+           filter. The heading and counts below are unchanged.
          - The section heading "In the slideshow ·" becomes "On the TV ·".
          - "N in slideshow" and "Showing 1–N of M in slideshow" become
            "N on the TV" and "Showing 1–N of M on the TV".

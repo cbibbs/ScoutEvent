@@ -971,6 +971,12 @@ for exactly this.
 > owner** (Feature 013 P2, to confirm), or the owner's own devices under
 > the Q3 fallback. It is rehearsed once on the dry-run event, inside D7
 > (§12c).
+>
+> *Wording, 2026-12-11 (Feature 013 §15d):* "Remove from slideshow" has
+> been "Take off TV" since 2026-12-06, and "In slideshow: Yes" has been
+> "On the TV: Yes". Once Feature 013 T6.6 is built (it awaits the
+> organizer's agreement), the filter reads **"Slideshow: In"**, and
+> "Done" reads "Cancel selection". The procedure is unchanged.
 
 ## 8. Getting the photographs out, and the retention window (US-30)
 

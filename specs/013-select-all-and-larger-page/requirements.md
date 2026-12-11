@@ -14,6 +14,12 @@ what is lost if it is cut.
 > deploys if its cold review passes, and only after Feature 012 T9.4
 > has passed (tasks T6.5).
 
+> **Follow-ups specced, 2026-12-11 (the organizer's decisions on tasks
+> T6.6).** US-67 to US-69 come from the owner's check of Phase B. They
+> are **specced, and the build awaits the organizer's agreement** to
+> this text (tasks T6.6.1). Until they are built, the page behaves as
+> US-60 to US-65 describe.
+
 It is grounded in Feature 008 §5b ("select all matching the current
 filter, a larger review page size"), and it is what makes day-3
 recency curation (Feature 008 §7) and bulk clean-up (§8c) practical.
@@ -243,8 +249,8 @@ passes (Feature 009 tasks.md, Phase 1 status).
 
 - THE PROJECT SHALL have automated checks, run without anyone signing
   in and without contacting the live project, for every criterion of
-  US-60 to US-65 that does not depend on the provider's live
-  behaviour.
+  US-60 to US-65, and of US-67 to US-69 *(added 2026-12-11)*, that does
+  not depend on the provider's live behaviour.
 - THE CHECKS for new behaviour SHALL be written, and seen failing,
   before the behaviour is built. A check of behaviour that already
   exists SHALL be seen failing against a deliberate breakage.
@@ -262,6 +268,83 @@ passes (Feature 009 tasks.md, Phase 1 status).
   the owner rehearse day-3 curation once on the dry-run event, inside
   the dry run's existing check of the owner's controls (Feature 008
   §12c, D7). *(P12)*
+- WHEN US-67 to US-69 are live, THE PROJECT SHALL have the owner look
+  at them once, on test data, in about three minutes (tasks T6.6.6).
+  *(Added 2026-12-11.)*
+
+### US-67: Always know what is selected, and how to stop selecting
+
+*Added 2026-12-11 from the owner's check of 2026-12-10 (tasks T6.6,
+item 1 and the bar half of item 2), on the organizer's decisions of
+2026-12-11. Specced; the build awaits the organizer's agreement.*
+
+As the owner at the laptop, I want the selection row to say which
+section it belongs to and what is selected, and the control that stops
+selecting to say that it ends the selection, so that I am never unsure
+whether "every matching photo" is still armed.
+
+- WHILE the person is selecting in the Library, THE SYSTEM SHALL label
+  the control that stops selecting "Cancel selection".
+- WHEN the person chooses "Cancel selection", THE SYSTEM SHALL end both
+  the selection of photos on the page and the selection of all
+  matching photos, and stop selecting.
+- THE SYSTEM SHALL show in each selection row, in every state, a
+  summary of what is selected: nothing; a number of photos, with how
+  many were left out because they had not loaded; every matching
+  photo, with how many; or, while a deletion runs, how far it has got.
+  *(P16)*
+- WHILE anything is selected, THE SYSTEM SHALL show "Clear" immediately
+  after that summary. Clear ends the selection and leaves the person
+  selecting.
+- THE SYSTEM SHALL name, in each selection row, the section it belongs
+  to. The Library's row SHALL say "Library". *(P16 for the other two
+  sections.)*
+- THE SYSTEM SHALL keep each selection row the size and place US-60
+  requires in every one of these states, on one line, at every desktop
+  width.
+
+### US-68: One name for each thing
+
+*Added 2026-12-11 (tasks T6.6, item 2), on the organizer's decision of
+2026-12-11. Specced; the build awaits the organizer's agreement.*
+
+As the owner, I want the section near the top and the Library's filter
+not to share a name, so that I can tell which one I am using.
+
+- THE SYSTEM SHALL label the Library's filter by slideshow membership
+  in slideshow words: "Slideshow: Any", "Slideshow: In" and
+  "Slideshow: Not in".
+- THE SYSTEM SHALL keep "On the TV" as the name of the section that
+  lists the photos in the slideshow, and SHALL keep the names of the
+  actions "Take off TV" and "Put back on TV".
+- WHEN a question or a result names the Library's filters in words,
+  THE SYSTEM SHALL name this filter in the same slideshow words: "In
+  the slideshow" or "Not in the slideshow". *(P16)*
+
+### US-69: A large page deletion asks for the count too
+
+*Added 2026-12-11 (tasks T6.6, item 3), on the organizer's decision of
+2026-12-11. Specced; the build awaits the organizer's agreement.*
+
+As the owner, I want deleting many photos selected on the page to be as
+hard to do by a slip as deleting every matching photo, because once
+every matching photo is on the page the two are the same deletion.
+
+- WHEN the owner chooses Delete for at least 10 photos selected on the
+  page, THE SYSTEM SHALL first ask, naming exactly how many photos will
+  be deleted, saying that their original files go too and that it
+  cannot be undone, and saying how many of them are on the TV now when
+  any are. *(P15)*
+- THE SYSTEM SHALL NOT delete anything unless the owner types that
+  number back. IF the owner cancels, THE SYSTEM SHALL change nothing
+  and keep the selection. IF the owner types anything else, THE SYSTEM
+  SHALL change nothing, keep the selection, and say that nothing was
+  deleted because the number did not match. *(P15)*
+- WHEN the owner chooses Delete for fewer than 10 photos selected on
+  the page, or for one photo on its card, THE SYSTEM SHALL ask a plain
+  yes or no, as it does today. *(P15)*
+- WHEN the owner confirms, THE SYSTEM SHALL delete those photos exactly
+  as a page deletion does today (Feature 004 US-13).
 
 ## Out of scope (this feature)
 
@@ -280,3 +363,8 @@ passes (Feature 009 tasks.md, Phase 1 status).
 - **Bulk download** (Feature 008 W1).
 - **Phones.** The Library's tools stay desktop-only (Feature 004
   US-16).
+- **Making the page-level and all-matching Delete look different**,
+  the other option raised in tasks T6.6 item 3. The organizer chose the
+  typed count instead (US-69, 2026-12-11).
+- **Renaming the "On the TV" section**, or the "Take off TV" and "Put
+  back on TV" actions. Only the Library's filter is renamed (US-68).

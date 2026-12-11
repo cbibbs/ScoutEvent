@@ -14,6 +14,9 @@ frees. **Phase B** (Phase 6 below) ~~is built in the gap, **live by Fri
 by the organizer:* built now, with T4.10 in the same push. It deploys
 if the cold review passes, and only after Feature 012 T9.4 has passed
 (T6.5).
+*T6.6, 2026-12-11:* the organizer's follow-ups from the owner's
+check are specced (design §15). The build awaits the organizer's
+agreement (T6.6.1). Nothing in it is needed for S1.
 
 **At the Fri 2027-01-08 capacity checkpoint** K4 is the last of K6,
 K5, K4 in the cut order put to the organizer (Feature 008 §15g). If it
@@ -35,7 +38,8 @@ order to cut within it. Record the organizer's decision here.
 - **No live check by the organizer**, apart from the three-minute
   rehearsal inside the dry run's D7 (P12). *Phase B, 2026-12-10:* plus
   the owner's five-minute check after the deploy (T6.5), and D10's use
-  of it (P14).
+  of it (P14). *T6.6, 2026-12-11:* plus the owner's three-minute look once
+  T6.6 is built (T6.6.6).
 - **A row or case that cannot pass is a spec problem.** Stop and come
   back to the planner. Never loosen an assertion to fit the code.
 
@@ -566,7 +570,7 @@ change the spec before the code.
       `success`. The site answers 200, and `/fixtures/manage` is a 404 in
       production. No migration.
 
-- [ ] T5.4 **Hand to the dry run** (P12; Feature 008 §12c, D7). Message
+- [x] T5.4 **Hand to the dry run** (P12; Feature 008 §12c, D7). Message
       the coordinator: if Phase A is live, the owner rehearses day-3
       curation on the dry-run event during D7 (design §9d), and notes
       any stall on the laptop while the TV cuts through. A message, not
@@ -574,6 +578,12 @@ change the spec before the code.
       *Added 2026-12-10 (P14):* if Phase B is live by then, the same
       message asks that D10 use it first, as design §9d's four steps
       say, and report anything left after step 2.
+      **Done 2026-12-11.** The coordinator was messaged: both phases are
+      live (Phase A `7a2452c`, Phase B `a14d6eb`); D7 gets the day-3
+      curation rehearsal and the stall note; D10 uses Phase B first, then
+      reports anything left after step 2; the wording for the owner is
+      "the Library's own bar" and "don't press Load more". Feature 008's
+      K4 is ticked. T6.6 stays open: it is the organizer's to prioritize.
 
 ## Phase 6 — Phase B: delete all matching (US-65; design §7; P10)
 
@@ -1072,7 +1082,9 @@ loosening):
           - *Third attempt:* reloaded, 48 shown, "Select all 60
             matching": the row offered Take off TV, Reject and Delete.
           - *For any future run of this check:* say "the Library's own
-            bar" and "don't press Load more".
+            bar" and "don't press Load more". *Once T6.6 is built
+            (2026-12-11):* "On the TV: Yes" in step 2 reads "Slideshow:
+            In", and the question in step 3 names "(In the slideshow)".
         - **3-4. The typed count: passed** (59 refused, then 60).
           **5. Recovery: passed,** confirmed independently by Claude.
           The co-approver view read Needs review, On the TV and Library
@@ -1080,9 +1092,12 @@ loosening):
           read "Waiting for the first photo…" with no images.
         - **Design feedback from the organizer, for the planner:**
           T6.6.
-- [ ] T6.6 **Follow-ups from the owner's check (planner, to be
-      planned; raised 2026-12-10).** None blocks, and none is decided
-      yet. The organizer prioritizes.
+- [ ] T6.6 **Follow-ups from the owner's check** (US-67, US-68, US-69;
+      design §15; P15, P16). **Status: specced 2026-12-11, build
+      awaiting the organizer's agreement.** Nothing below is built. No
+      code before T6.6.1 is ticked.
+
+      *Raised 2026-12-10, kept as the record:*
       1. **"Done", the Select toggle, doesn't say that it ends the
          selection.** The organizer's note on step 2: "The checkbox with
          'Done' isn't clear that it takes off the select all. We need to
@@ -1098,6 +1113,139 @@ loosening):
          kept that plain confirm on purpose. Revisit whether a large
          page-level delete should also ask for the typed count, or
          whether the two paths should look different.
+
+      *Decided by the organizer, 2026-12-11:*
+      1. The toggle reads **"Cancel selection"** while selecting, and
+         clears the page selection and all matching. The selection row
+         **always shows a summary** ("All 60 matching selected"), with
+         **Clear** next to it (US-67).
+      2. The Library's filter becomes **"Slideshow: Any / In / Not
+         in"**. The "On the TV" section keeps its name. The Library's
+         selection bar names the Library (US-67, US-68).
+      3. Page-level Delete of **10 or more** photos asks for the typed
+         count; fewer keeps OK/Cancel. The threshold is provisional
+         (P15) (US-69).
+
+      **Order:** T6.6.1, then T6.6.2 to T6.6.4 in one push, then
+      T6.6.5 and T6.6.6. Before code, read `PROJECT.md` "Framework
+      specifics" and "Organizer screens on phones", and the guide in
+      `node_modules/next/dist/docs/` (`AGENTS.md`).
+
+  - [ ] T6.6.1 **The organizer's agreement** (planner; no code). Put
+        design §15 to the organizer in these words, and record the
+        answer and the date here:
+        - "While you are selecting in the Library, the button reads
+          'Cancel selection'. Pressing it ends the selection, including
+          'all matching', and stops selecting. 'Clear' ends the
+          selection but leaves you selecting."
+        - "Every selection bar says which section it belongs to
+          ('Needs review', 'On the TV', 'Library') and what is selected,
+          including 'Nothing selected'. Clear sits right after that."
+          (P16: the other two bars are named too.)
+        - "The Library's filter reads 'Slideshow: Any / In / Not in'.
+          When a question lists your filters, it says 'In the
+          slideshow' or 'Not in the slideshow'." (P16)
+        - "Deleting 10 or more photos from the page asks you to type
+          the number, as deleting every matching photo does. Under 10,
+          and a single photo, it is still OK or Cancel. Is 10 right?"
+          (P15)
+
+        **If P15's number changes:** change `PAGE_DELETE_TYPED_MIN` in
+        design §15e and §11, and the requirement's "10" in US-69. The
+        rows use the constant, so none changes. **If any P16 choice is
+        overturned:** back to the planner to rewrite §15c or §15d and
+        their rows before T6.6.2.
+
+  - [ ] T6.6.2 **Tests first, seen red** (design §15f; US-66).
+        1. **Unit:** in `library.ts`, export `PAGE_DELETE_TYPED_MIN = 0`
+           and `pageDeleteNeedsCount` and `pageDeleteConfirmation` as
+           stubs throwing "not implemented". In `library.test.ts`, write
+           §15f's new cases and amend lines 297 (title), 335, 338 and
+           352-353. Run `npm test` and record the failures: the new
+           cases fail on "not implemented" or the constant, and the two
+           `describeFilters` cases on the old words. Nothing else fails.
+        2. **Layout rows R1-R9** (§15f's table), in
+           `test/layout/select.spec.ts`, R5-R9 inside the Phase B
+           `describe` to reuse its helpers. Then the amended rows from
+           §15f's second table: `select.spec.ts` 459, 851, 632, 466
+           (title), 489 and the lock comment; `manage.spec.ts` 598;
+           `rejoin.spec.ts` 95 (comment).
+        3. Run them against the T6.6.2 tree (code still `36751c8`'s) in
+           the desktop projects. Record each row's failure in one line.
+           Expected: R1-R4, R6-R9 and every amended row red; **R5
+           green** (it pins what must not change); its breakage is
+           seen in T6.6.4.
+        4. A row that cannot be written as specified is a spec problem:
+           back to the planner. Never loosen an assertion.
+
+  - [ ] T6.6.3 **Implement the modules** (design §15d, §15e). In
+        `library.ts`: `PAGE_DELETE_TYPED_MIN = 10`,
+        `pageDeleteNeedsCount`, `pageDeleteConfirmation` with B5's
+        sentence moved into one private helper shared with
+        `deleteConfirmation`; `describeFilters`' two phrases. **Verify:**
+        `npm test` green, with every existing `deleteConfirmation` case
+        unchanged and passing.
+
+  - [ ] T6.6.4 **Wiring** (design §15b-§15e).
+        1. `SelectionRow.tsx`: the required `name` prop and the order of
+           §15c (name, Select all shown, summary, Clear, offer, spacer,
+           actions); "Nothing selected" when idle; Clear only while
+           something is selected. Pass `name` from all three grids.
+        2. `PhotoManager.tsx`: the toggle's label ("Select" / "Cancel
+           selection", the icon on "Select" only); the filter's three
+           options and `aria-label="Slideshow"`, values unchanged;
+           `bulkDelete` as §15e's four steps.
+        3. If R4 overflows, apply §15c's remedies in order, (a) then
+           (b), updating the rows §15f lists for (a). If it still
+           overflows, stop: back to the planner.
+        4. **R5's breakage, by hand, not committed:** in `bulkDelete`,
+           replace `pageDeleteNeedsCount(n)` with `true`. R5 must go
+           red. Revert, and record it.
+        5. **Verify:** R1-R9 and the amended rows green in all desktop
+           projects, and every other row green in all five projects.
+
+  - [ ] T6.6.5 **Green, cold review, deploy.**
+        1. On a quiet machine: `npm run lint`; `npm run build`, with no
+           `/fixtures` route in its output; `npm test`; `npm run
+           test:db` (unchanged; expect T6.5's 125); `npm run
+           test:layout` in all five projects. Record the counts.
+        2. **Cold review** by the `reviewer` agent, against US-67 to
+           US-69, design §15, §11 P15 and P16, and this task. Give it
+           the spec and the diff from `48c748f`, **not** the
+           implementer's account (`CLAUDE.md`). Ask it to re-run R1-R9
+           against `48c748f`, check R5's recorded breakage, and check
+           that no row was loosened beyond §15f's second table. Record
+           each round here. Spec problems go to the planner.
+        3. With the review's **Go**, push to `main` (standing approval,
+           as T6.5). Confirm a Production deployment reached a terminal
+           state, the live site serves it, and `/fixtures/manage` is a
+           404. No migration. Record the live commit.
+
+  - [ ] T6.6.6 **The owner's look, about three minutes, on test data
+        only** (US-66, US-67 to US-69). Never on a course event.
+        - **Preparation** (outside the three minutes; Claude may do it
+          from the build container at the organizer's request, as in
+          T6.5): a throwaway event with about 60 junk photos, approved,
+          so more than 48 match.
+        - **The checklist.** Record the date, the device and each
+          result:
+          1. Library, Select: the button now reads "Cancel selection",
+             and the Library's bar reads "Library … Nothing selected".
+             The On the TV section's bar reads "On the TV".
+          2. "Select all shown", then "Select all 60 matching": the bar
+             reads "All 60 matching selected" with Clear right after it.
+             Press "Cancel selection", then Select again: nothing is
+             selected.
+          3. The filter reads "Slideshow: Any", "Slideshow: In",
+             "Slideshow: Not in". The top section is still "On the TV".
+          4. Tick 10 photos (without "Select all matching"), Delete: it
+             asks to type 10. Type 9: "Nothing was deleted…", and the
+             10 are still selected. Cancel the next one too, or type 10
+             to delete them.
+          5. Clear, tick 3 photos, Delete: a plain OK/Cancel. Cancel.
+        - **A failure** goes to the planner, not to a quiet fix.
+
+      Tick T6.6 when T6.6.1-T6.6.6 are ticked.
 
 ## Records
 
@@ -1120,6 +1268,24 @@ loosening):
         and §15g, and tasks K4; Feature 009 tasks T5.3; `PROJECT.md`,
         "Bulk actions on photos nobody has looked at" and "Automated
         checks".
+- [x] **Amendments, 2026-12-11, when T6.6 was specced** (design §13's
+      third table), so they can be checked. Each is dated in place and
+      says the build awaits the organizer's agreement. The behaviour
+      they describe is **not built**; ticking this records that the text
+      was changed, nothing more.
+      - in this feature: requirements header box, US-66, US-67, US-68,
+        US-69 and "Out of scope"; design header, §3 (box), §4d (wording
+        box), §7b B4 and B7, §8 (box), §9c (the P1 row's label), §9d,
+        §11 (P13 note, P15, P16), §13 (third table) and §15 (new);
+        tasks T6.5 (note for a future run) and T6.6;
+      - elsewhere: Feature 004 requirements US-13; Feature 008 design
+        §7 (the 2026-12-05 box) and tasks K4; Feature 010 tasks T5.7;
+        Feature 011 tasks T4.6; `PROJECT.md`, "Organizer screens on
+        phones" and "Bulk actions on photos nobody has looked at".
+      - checked and left as records (they quote the old filter label in
+        finished work, and their rows pick the option by value):
+        Feature 012 tasks (R2 flow row); this feature's T4.8, T6.4a and
+        T6.5 step 4's checklist.
 
 ## Handed on, not done here
 

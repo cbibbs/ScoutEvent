@@ -1171,7 +1171,7 @@ verified by the organizer**, not when it is merged. IDs match §15f.
       *Ticked 2026-12-10: F011 T4.3 is done.* Live 2026-12-05
       (`3b7c43c`). The owner's check passed A1-A6 on 2026-12-06. Its
       follow-ups went live as `e499c73` the same day.
-- [ ] K4 Select-all and a larger review page (new spec, design §5b).
+- [x] K4 Select-all and a larger review page (new spec, design §5b).
       Specced by 12-04. **[Pro] live 01-15; [Free] live 02-26.**
       *Specced 2026-12-05 as **Feature 013**, a day late.* Phase A
       (day filter, "Select all shown", "Select all matching" for
@@ -1186,6 +1186,10 @@ verified by the organizer**, not when it is merged. IDs match §15f.
       *2026-12-10, later:* Phase B is live (`a14d6eb`), and the owner's
       check passed (F013 T6.5). Phase B's part is done. The box stays
       open for Phase A's hand-off (F013 T5.4).
+      *Ticked 2026-12-11:* Phase A's hand-off is done (F013 T5.4).
+      Only F013 T6.6, the organizer's design follow-ups, remains open.
+      *2026-12-11:* T6.6 is specced (F013 US-67 to US-69, design §15);
+      its build awaits the organizer's agreement (F013 T6.6.1).
 - [x] K5 Bounded slideshow poll (new spec, design §2b-i). **[Pro] 01-15;
       [Free] 02-26.**
       *Specced 2026-12-05 as **Feature 014**.* Builds after C26. If cut,
