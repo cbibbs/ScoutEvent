@@ -1292,6 +1292,27 @@ loosening):
            state, the live site serves it, and `/fixtures/manage` is a
            404. No migration. Record the live commit.
 
+           **Item 2 done 2026-12-11, round 1 (`416bc73..a14eea6`): Go,
+           nothing blocking.** The reviewer re-ran build, lint, `npm test`
+           (819) and the select, manage and rejoin rows, and tried
+           breakages: threshold `>=` to `>`, a wrong typed number
+           deleting, Cancel selection not clearing either selection, and
+           "Nothing selected" blanked. Each went red in the row meant to
+           catch it. Non-blocking findings, for the planner:
+           - **N1:** at four- and five-digit counts at 1024 px, "Delete"
+             runs 7-15 px into the bar's right padding. It does not wrap
+             and the height stays 52 px. R4 cannot see it (it compares
+             against the border box). The note under T6.6.4 that any
+             widening breaks R4 is wrong. Needs one more remedy or R4
+             measured at 4 digits against the content box.
+           - **N2:** R6 does not assert that Cancel on the prompt says
+             nothing.
+           - **N3:** R9's "Under Rejected" half cannot fail on a dropped
+             status check (rejected fixture rows are off the TV).
+           - **N4:** `answer()` uses `page.once`, so a second dialog is
+             not recorded.
+           Item 3 (deploy) waits for the organizer's merge of the PR.
+
   - [ ] T6.6.6 **The owner's look, about three minutes, on test data
         only** (US-66, US-67 to US-69). Never on a course event.
         - **Preparation** (outside the three minutes; Claude may do it
