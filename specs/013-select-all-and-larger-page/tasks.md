@@ -1317,6 +1317,9 @@ loosening):
            before `runDelete`; row R7b seen red first, then green. Lint
            clean; select and manage rows green at desktop-1280,
            desktop-1024 and phone-390 (253 passed, 140 skipped).
+           *Organizer's ruling on N1, 2026-12-11:* accepted as is. Events
+           with more than 1,000 photos are not expected from past
+           experience; if one looks likely, it is fixed on the fly.
            Item 3 (deploy) waits for the organizer's merge of the PR.
 
   - [ ] T6.6.6 **The owner's look, about three minutes, on test data
