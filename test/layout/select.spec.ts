@@ -1204,6 +1204,19 @@ test.describe("US-65: delete all matching (Phase B)", () => {
     await expect(toolbar(lib(page)).getByText(`${N} selected`, { exact: true })).toBeVisible();
   });
 
+  test("R7b: after a wrong count, retrying with the right one clears the 'Nothing was deleted' notice", async ({ page, net }) => {
+    await openManage(page, net, "curation");
+    await tick(page, N);
+    answer(page, String(N - 1));
+    await deleteButton(page).click();
+    const stale = page.getByRole("alert").getByText("Nothing was deleted: the number typed didn't match.", { exact: true });
+    await expect(stale).toBeVisible();
+    answer(page, String(N));
+    await deleteButton(page).click();
+    await expect.poll(() => photosDeletes(net).length).toBe(1);
+    await expect(stale).toHaveCount(0);
+  });
+
   test("R8: typing the count deletes exactly the ticked photos", async ({ page, net }) => {
     await openManage(page, net, "curation");
     await tick(page, N);

@@ -1166,6 +1166,7 @@ export function PhotoManager({
         return;
       }
     }
+    setDecisionNotice(null);
     await runDelete(
       photos,
       (deleted) =>

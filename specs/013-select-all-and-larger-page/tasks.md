@@ -1311,6 +1311,12 @@ loosening):
              status check (rejected fixture rows are off the TV).
            - **N4:** `answer()` uses `page.once`, so a second dialog is
              not recorded.
+           *Review of the PR (Devin, yellow), 2026-12-11:* after a wrong
+           typed count, the "Nothing was deleted" notice stayed after a
+           successful retry. Fixed: `bulkDelete` clears `decisionNotice`
+           before `runDelete`; row R7b seen red first, then green. Lint
+           clean; select and manage rows green at desktop-1280,
+           desktop-1024 and phone-390 (253 passed, 140 skipped).
            Item 3 (deploy) waits for the organizer's merge of the PR.
 
   - [ ] T6.6.6 **The owner's look, about three minutes, on test data
